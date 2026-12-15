@@ -9,6 +9,22 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+### Añadido
+- **Secciones de la canción (PRD 0009):** intervalos de compases con nombre (Intro, Verso, Estribillo…).
+  - **Crear:** marca un bucle (Mayús+arrastrar) y pulsa «Guardar el bucle como sección…» en el panel «Secciones». Los extremos se
+    redondean al compás más cercano y el panel avisa antes de qué compases serían. Hace falta cuadrícula. El nombre se puede repetir
+    (varios «Estribillo»), no pueden cruzarse y puede haber huecos.
+  - **Ver:** franja con el nombre de cada sección sobre la línea de tiempo (mismo nombre o misma primera palabra = mismo color; la
+    actual, resaltada) y panel «Secciones» en Ver, Ralentizar, Rasgueos y Práctica. El rótulo del vídeo (y el exportado) dice la
+    sección: «Estribillo · Compás 15 · Pulso 2» (se apaga en los ajustes de la superposición).
+  - **Moverse:** clic = ir al inicio, doble clic = practicarla en bucle, `[` y `]` (o Reproducción → Sección anterior / siguiente).
+  - **Editar:** clic derecho para renombrar, ajustar compases o borrar; todo se puede deshacer y rehacer.
+  - **Práctica:** elegir una sección la hace el bucle de la subida (y la reinicia); «Anterior» y «Siguiente» mueven el bucle.
+  - **Exportar:** nueva opción de tramo «Una sección» en el diálogo de exportar; el nombre del archivo incluye la sección.
+  - **Se guardan con la canción** (en el `.strum.json`, ligadas a números de compás), se conservan al reanalizar y siguen a la
+    cuadrícula: si el tempo cambia dejan de coincidir los segundos pero no los compases; si quedan menos compases se recorta o se
+    quita (con aviso) lo que se sale. Los ficheros anteriores se abren igual, sin secciones.
+
 
 ## [0.3.0] - 2026-12-15
 

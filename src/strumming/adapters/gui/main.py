@@ -844,6 +844,8 @@ class MainWindow(QMainWindow):
         g = self.analysis.grid if self.analysis else None
         started = t >= self._song_start() - 1e-6        # antes del inicio de la canción no se dibuja nada
         pos = self.timeline.position_at(t) if (g and started) else None
+        if pos is not None and pos.bar >= 1:
+            pos = dataclasses.replace(pos, section=self.sections.name_at(t))
         return pos, self._chord_info(t)
 
     def _real_speed(self) -> float:

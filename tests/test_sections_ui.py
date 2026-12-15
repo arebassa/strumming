@@ -219,3 +219,55 @@ def test_in_practice_choosing_a_section_makes_it_the_loop_and_restarts_the_ramp(
     w.set_workmode("ver")
     w.sections_panel.clicked.emit(1)
     assert w.timeline.loop is not None                                           # fuera de la Práctica un clic solo salta (el bucle ya estaba)
+
+
+def test_the_overlay_label_names_the_section_and_can_be_turned_off(win):
+    import dataclasses
+    from strumming.adapters.gui.overlay import overlay_text
+    from strumming.adapters.gui.exporter import render_overlay_frame
+    w = win
+    e, n = bars(w)
+    w.analysis.sections = [Section("Estribillo", 2, 3)]
+    w.sections.refresh()
+    inside, outside = w._overlay_state(e[2] + 0.3)[0], w._overlay_state(e[5] + 0.3)[0]
+    cfg = w.overlay_cfg
+    assert overlay_text(cfg, inside, 2).startswith("Estribillo  ·  Compás 2  ·  Pulso ")
+    assert overlay_text(cfg, outside, 2).startswith("Compás ")                        # fuera de toda sección, como siempre
+    off = dataclasses.replace(cfg, show_section=False)
+    assert overlay_text(off, inside, 2).startswith("Compás 2")
+    size = (640, 360)
+    a = render_overlay_frame(size, cfg, inside, 4, 2, None, None)                     # el mismo dibujo que usa la exportación
+    b = render_overlay_frame(size, off, inside, 4, 2, None, None)
+    assert a != b
+
+
+def test_export_dialog_offers_one_section_as_the_range(win, monkeypatch, tmp_path):
+    from strumming.adapters.gui.exporter import ExportDialog
+    from strumming.domain.timecodes import VideoInfo
+    import strumming.adapters.gui.exporter as ex
+    monkeypatch.setattr(ex.bootstrap.services().probe, "info", lambda v: VideoInfo(320, 240, 30.0, 20.0, True, "", "", ""))
+    w = win
+    e, n = bars(w)
+    w.analysis.sections = [Section("Verso", 1, 2), Section("Estribillo", 3, 3), Section("Estribillo", 4, 5)]
+    w.sections.refresh()
+    choices = w.exporter._section_choices()
+    assert [c[0] for c in choices] == ["Verso · compases 1–2", "Estribillo · compás 3", "Estribillo · compases 4–5"]
+    assert [c[3] for c in choices] == ["Verso", "Estribillo compases 3", "Estribillo compases 4-5"]       # nombres repetidos: se distinguen
+    d = ExportDialog(w.video, 100, None, w.overlay_cfg, True, False, w.settings, spans=w._spans, current=e[4] + 0.3, sections=choices)
+    assert d.r_section.isEnabled() and d.cmb_section.currentIndex() == 2                                  # la sección en la que estás
+    assert not d.r_section.isChecked() and d.start == 0.0                                                 # por defecto, todo el vídeo
+    d.r_section.setChecked(True)
+    assert abs(d.start - e[4]) < 1e-6 and abs(d.end - e[6]) < 1e-6 and d.label == "Estribillo compases 4-5"
+    d.cmb_section.setCurrentIndex(0)
+    assert abs(d.start - e[1]) < 1e-6 and d.label == "Verso" and "Durará" in d.lbl_summary.text()
+    none = ExportDialog(w.video, 100, None, w.overlay_cfg, True, False, w.settings, spans=w._spans, current=0.0)
+    assert not none.r_section.isEnabled() and "aún no hay" in none.r_section.text()
+
+
+def test_exporting_a_section_gives_the_right_duration(tone_video, tmp_path):
+    import subprocess
+    from strumming.domain import quality as Q
+    out = bootstrap.services().export_video.run(tone_video, tmp_path / "s.mp4", speed=1.0, start=1.0, end=3.0, quality=Q.FAST)
+    d = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(out)],
+                             capture_output=True, text=True, check=True).stdout)
+    assert abs(d - 2.0) < 0.2

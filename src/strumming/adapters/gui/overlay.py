@@ -33,6 +33,7 @@ class OverlayConfig:
     metro_y: float = -1.0
     chord_x: float = -1.0      # ídem para los acordes
     chord_y: float = -1.0
+    show_section: bool = True      # nombre de la sección delante del compás («Estribillo · Compás 15 · Pulso 2»)
     show_bar: bool = True
     show_beat: bool = True
     show_sub: bool = False
@@ -148,6 +149,8 @@ def xy_from_topleft(video: QRectF, cfg: OverlayConfig, which: str, w: float, h: 
 
 def overlay_text(cfg: OverlayConfig, pos, subs: int) -> str:
     parts = []
+    if cfg.show_section and getattr(pos, "section", None):
+        parts.append(pos.section)
     if cfg.show_bar:
         parts.append(f"Compás {pos.bar}" if pos.bar >= 1 else "Compás –")
     if cfg.show_beat:
@@ -574,7 +577,7 @@ class Element:
 
 ELEMENTS = (
     Element("metro", "Metrónomo", "enabled", "anchor", "metro_x", "metro_y", "flash", "Destello en cada pulso", "flash_color",
-            (("show_bar", "Número de compás"), ("show_beat", "Pulso"), ("show_sub", "Subdivisión (y, e, a)"),
+            (("show_section", "Nombre de la sección"), ("show_bar", "Número de compás"), ("show_beat", "Pulso"), ("show_sub", "Subdivisión (y, e, a)"),
              ("show_dots", "Puntos de pulso")), extra_colors=(("accent_color", "Primer pulso"),)),
     Element("chords", "Acordes", "chord_enabled", "chord_anchor", "chord_x", "chord_y", "chord_flash",
             "Destello en cada cambio", "chord_color",

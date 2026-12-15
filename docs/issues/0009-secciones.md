@@ -1,19 +1,19 @@
 # Fases (tracer bullets) del PRD 0009 — Secciones de la canción
 
-Estado a 2026-12-15: ninguna fase empezada. Archivo local, igual que las fases de los PRD anteriores (`README.md`).
+Estado a 2026-12-15: las 8 fases están implementadas en la rama `secciones` y probadas sin pantalla; lo marcado como «sin validar» necesita que una persona lo vea. Archivo local, igual que las fases de los PRD anteriores (`README.md`).
 Padre: `docs/prd/0009-secciones.md`. Vocabulario: `CONTEXT.md` (Sección, Cuadrícula, Bucle, Superposición, Práctica).
 HITL = necesita que una persona lo juzgue; se deja implementado pero **sin validar a ojo** hasta que lo vea.
 
 | # | Fase | Tipo | Bloqueada por | Historias | Estado |
 |---|------|------|---------------|-----------|--------|
-| 1 | Guardar el bucle como sección y verla en un panel (con persistencia) | AFK | — | 1–9, 26–28, 40 | Pendiente |
-| 2 | Franja de secciones en la línea de tiempo | HITL | 1 | 10, 11, 13 | Pendiente |
-| 3 | Navegar: ir, bucle, anterior y siguiente (atajos y menú) | AFK | 1 | 14–18 | Pendiente |
-| 4 | Editar: renombrar, ajustar compases y borrar, con deshacer | AFK | 1 | 19–22 | Pendiente |
-| 5 | Nombre de la sección en el rótulo (también al exportar) | HITL | 1 | 23–25 | Pendiente |
-| 6 | Seguir a la cuadrícula: recorte y avisos | AFK | 1 | 29–31 | Pendiente |
-| 7 | Secciones en la Práctica | AFK | 1, 3 | 32–34, 39 | Pendiente |
-| 8 | Exportar una sección | AFK | 1 | 35–38 | Pendiente |
+| 1 | Guardar el bucle como sección y verla en un panel (con persistencia) | AFK | — | 1–9, 26–28, 40 | Hecha y probada (dominio, persistencia, ventana) |
+| 2 | Franja de secciones en la línea de tiempo | HITL | 1 | 10, 11, 13 | Hecha y probada; captura con datos reales revisada. **Dibujo sin validar a ojo en pantalla real** |
+| 3 | Navegar: ir, bucle, anterior y siguiente (atajos y menú) | AFK | 1 | 14–18 | Hecha y probada |
+| 4 | Editar: renombrar, ajustar compases y borrar, con deshacer | AFK | 1 | 19–22 | Hecha y probada (con deshacer y rehacer) |
+| 5 | Nombre de la sección en el rótulo (también al exportar) | HITL | 1 | 23–25 | Hecha y probada (texto y dibujo exportado). **Legibilidad sin validar** |
+| 6 | Seguir a la cuadrícula: recorte y avisos | AFK | 1 | 29–31 | Hecha y probada |
+| 7 | Secciones en la Práctica | AFK | 1, 3 | 32–34, 39 | Hecha y probada |
+| 8 | Exportar una sección | AFK | 1 | 35–38 | Hecha y probada (diálogo y exportación real con ffmpeg) |
 
 ---
 
@@ -173,3 +173,17 @@ En el diálogo de exportar, una quinta opción de tramo, «Una sección», con u
 
 ### Blocked by
 - Blocked by 1
+
+
+---
+
+## Pendiente de validar por una persona
+- Que la franja de secciones, sobre los compases, se lee bien con zoom y con la altura habitual de la línea de tiempo.
+- Que el flujo «marcar bucle → guardar como sección» se siente natural con un vídeo real, y que el redondeo a compases acierta.
+- Que el nombre de la sección en el rótulo del vídeo no estorba.
+- Que en la Práctica el clic en una sección (que la hace bucle) y «Anterior/Siguiente» se entienden.
+
+## Notas de implementación
+- Reglas en `domain/sections.py`; `GridTime.bar_edges()` da el instante de cada compás (numerado como la lista).
+- La franja ocupa 18 px arriba de la línea de tiempo solo si hay secciones; sin ellas, la línea de tiempo queda como antes.
+- Al cambiar el tempo o el inicio se ajustan las secciones; al cambiar solo los rasgueos no (los compases dependen de la cuadrícula).

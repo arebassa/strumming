@@ -134,8 +134,10 @@ class ExportDialog(QDialog):
 
     def __init__(self, video: Path, speed_pct: int, loop: Optional[tuple[float, float]], cfg: OverlayConfig,
                  has_grid: bool, has_chords: bool, settings, parent=None, spans: Optional[dict] = None,
-                 current: float = 0.0, has_click: bool = False, stems_summary: Optional[str] = None, ramp_plan=None):
-        """`spans`: compases con rasgueos {n.º−1: (inicio, fin)}; `current`: posición actual del vídeo (s)."""
+                 current: float = 0.0, has_click: bool = False, stems_summary: Optional[str] = None, ramp_plan=None,
+                 sections: Optional[list] = None):
+        """`spans`: compases con rasgueos {n.º−1: (inicio, fin)}; `current`: posición actual del vídeo (s); `sections`: secciones de la
+        canción como (texto del desplegable, inicio, fin, nombre para el archivo)."""
         super().__init__(parent)
         self.setWindowTitle("Exportar vídeo con la superposición")
         self.info: VideoInfo = bootstrap.services().probe.info(video)
@@ -150,6 +152,18 @@ class ExportDialog(QDialog):
             self.r_loop.setEnabled(False); self.r_loop.setText("El bucle actual (no hay bucle)")
         else:
             self.r_loop.setText(f"El bucle actual ({format_time(loop[0])} – {format_time(loop[1])})")
+        self.sections = list(sections or [])
+        self.r_section = QRadioButton("Una sección")
+        self.cmb_section = QComboBox()
+        for text, a_, b_, name in self.sections:
+            self.cmb_section.addItem(text, (a_, b_, name))
+        if self.sections:
+            inside = next((i for i, (_t, a_, b_, _n) in enumerate(self.sections) if a_ - 1e-6 <= current < b_), 0)
+            self.cmb_section.setCurrentIndex(inside)               # la sección en la que estás
+        else:
+            self.r_section.setEnabled(False); self.r_section.setText("Una sección (aún no hay secciones)")
+            self.cmb_section.setEnabled(False)
+        self.cmb_section.activated.connect(lambda *_: self.r_section.setChecked(True))
         self.r_bars = QRadioButton("Compases")
         self.r_time = QRadioButton("De una marca de tiempo a otra")
         self.r_all.setChecked(True)
@@ -233,7 +247,8 @@ class ExportDialog(QDialog):
         grid.addWidget(QLabel("al"), 2, 3, mid); grid.addWidget(self.bar_to, 2, 4, mid)
         grid.addWidget(self.r_time, 3, 0, mid); grid.addWidget(QLabel("de"), 3, 1, mid); grid.addWidget(self.t_from, 3, 2, mid)
         grid.addWidget(QLabel("a"), 3, 3, mid); grid.addWidget(self.t_to, 3, 4, mid)
-        for r in range(4):
+        grid.addWidget(self.r_section, 4, 0, mid); grid.addWidget(self.cmb_section, 4, 1, 1, 4, mid)
+        for r in range(5):
             grid.setRowMinimumHeight(r, self.ROW_H + 6)
         grid.setColumnStretch(5, 1)
         checks = QVBoxLayout(); checks.setSpacing(self.ROW_GAP)
@@ -251,8 +266,9 @@ class ExportDialog(QDialog):
         ok.clicked.connect(self.accept); cancel.clicked.connect(self.reject)
         btns.addStretch(); btns.addWidget(cancel); btns.addWidget(ok); lay.addLayout(btns)
         self.spin_speed.valueChanged.connect(self._update_len)
-        for r in (self.r_all, self.r_loop, self.r_bars, self.r_time):
+        for r in (self.r_all, self.r_loop, self.r_bars, self.r_time, self.r_section):
             r.toggled.connect(self._update_len)
+        self.cmb_section.currentIndexChanged.connect(self._update_len)
         for sb in (self.bar_from, self.bar_to):
             sb.valueChanged.connect(self._bars_edited)
         for le in (self.t_from, self.t_to):
@@ -290,6 +306,9 @@ class ExportDialog(QDialog):
         """(inicio, fin) del tramo elegido; fin None = hasta el final del vídeo. (nan, nan) si no es válido."""
         if self.r_loop.isChecked() and self.loop:
             return float(self.loop[0]), float(self.loop[1])
+        if self.r_section.isChecked() and self.sections:
+            a_, b_, _name = self.cmb_section.currentData()
+            return float(a_), min(float(b_), self.info.duration)
         if self.r_bars.isChecked() and self.spans:
             sp = bar_range_span(self.spans, self.bar_from.value(), self.bar_to.value())
             if sp is not None:
@@ -326,6 +345,8 @@ class ExportDialog(QDialog):
     @property
     def label(self) -> str:
         """Texto corto del tramo para el nombre del archivo."""
+        if self.r_section.isChecked() and self.sections:
+            return self.cmb_section.currentData()[2].replace("/", "-").replace(":", ".")
         if self.r_bars.isChecked() and self.spans:
             lo, hi = sorted((self.bar_from.value(), self.bar_to.value()))
             return f"compases {lo}" if lo == hi else f"compases {lo}-{hi}"

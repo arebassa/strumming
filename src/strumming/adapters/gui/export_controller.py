@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QDialog, QFileDialog, QMessageBox
 
 from ... import bootstrap
 from ...domain.timecodes import frame_times
+from ...domain.sections import describe
 from .exporter import ExportDialog, ExportWorker, RampExportWorker
 from .overlay import SpeedInfo
 
@@ -31,7 +32,8 @@ class ExportController:
         dlg = ExportDialog(self.win.video, self.win.speed.value(), self.win.timeline.loop, self.win.overlay_cfg,
                            bool(a and a.grid), bool(a and a.chords), self.win.settings, self.win,
                            spans=self.win._spans, current=self.win.orig_pos(), has_click=bool(a and a.grid),
-                           stems_summary=sel[1] if sel else None, ramp_plan=self.win.practice_panel.plan())
+                           stems_summary=sel[1] if sel else None, ramp_plan=self.win.practice_panel.plan(),
+                           sections=self._section_choices())
         if dlg.exec() != QDialog.Accepted:
             return
         self.win.settings.setValue("export_height", dlg.max_height if dlg.max_height else "")
@@ -56,6 +58,18 @@ class ExportController:
             return
         self.start(out, dlg.speed, dlg.start, dlg.end, dlg.max_height, dlg.metro, dlg.chords, dlg.next_chord, dlg.click, dlg.speed_label,
                    stem_mix)
+
+    def _section_choices(self) -> list:
+        """Las secciones para el diálogo: (texto del desplegable, inicio, fin, nombre para el archivo; con los compases si el nombre se repite)."""
+        sc = self.win.sections
+        secs = sc.sections
+        names = [s.name for s in secs]
+        out = []
+        for s in secs:
+            rng = f"{s.first}-{s.last}" if s.first != s.last else str(s.first)
+            file_name = s.name if names.count(s.name) == 1 else f"{s.name} compases {rng}"
+            out.append((f"{s.name} · {describe(s)}", sc.start_of(s), sc.end_of(s), file_name))
+        return out
 
     def start(self, out: Path, speed: float, start: float, end, max_height, metro: bool, chords: bool, nxt=None,
                      click: bool = False, speed_label: Optional[bool] = None, stem_mix: Optional[dict] = None):
