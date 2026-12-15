@@ -175,6 +175,8 @@ def test_goto_next_unnamed(tmp_path):
 
 def test_chord_overlay_info_and_painting(tmp_path):
     w = make_window(tmp_path, chords=[Chord(2.0, "Am"), Chord(4.0, "G"), Chord(6.0)])
+    from PySide6.QtCore import QSizeF
+    w.vv.video_item.setSize(QSizeF(1600, 900)); w.vv.scene().setSceneRect(w.vv.video_item.boundingRect())   # con vídeo real; sin él no se dibuja
     info = w._chord_info(1.0)
     assert info.label == "N.C."                                                # antes de la primera marca
     info = w._chord_info(2.05)

@@ -263,3 +263,10 @@ def test_speed_settings_in_the_dialog_change_the_config():
     assert "speed_color" in dlg.colors and len(dlg.groups["speed"].buttons()) == 9
     dlg.groups["speed"].buttons()[0].click()
     assert cfg.speed_anchor == "top-left"
+
+
+def test_nothing_is_drawn_not_even_the_ghosts_while_there_is_no_video():
+    QApplication.instance() or QApplication([])
+    v = VideoView(OverlayConfig(toolbar="never")); v.resize(800, 500); v.show()
+    v._hover = True; v.grab()
+    assert v._boxes == {}

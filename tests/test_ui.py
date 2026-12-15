@@ -200,6 +200,8 @@ def _hud_window(anchored=False):
 def test_visual_metronome_position_and_painting():
     app = QApplication.instance() or QApplication([])
     w = _hud_window()
+    from PySide6.QtCore import QSizeF
+    w.vv.video_item.setSize(QSizeF(1600, 900)); w.vv.scene().setSceneRect(w.vv.video_item.boundingRect())   # con vídeo real; sin él no se dibuja
     pos = w.timeline.position_at(1.0 + 0.5 * 5 + 0.05)          # pulso 6 desde el inicio -> compás 2, pulso 2
     assert (pos.bar, pos.beat, pos.sub) == (2, 2, 0)
     pos = w.timeline.position_at(1.0 + 0.25 + 0.01)

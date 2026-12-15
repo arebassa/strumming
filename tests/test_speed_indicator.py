@@ -53,6 +53,8 @@ def test_clicking_the_pill_goes_to_slowdown_mode(tmp_path):
 
 def test_speed_label_is_drawn_over_the_video_only_when_not_normal(tmp_path):
     w = make_window(tmp_path)
+    from PySide6.QtCore import QSizeF
+    w.vv.video_item.setSize(QSizeF(1600, 900)); w.vv.scene().setSceneRect(w.vv.video_item.boundingRect())   # con vídeo real; sin él no se dibuja
     w.vv.grab()
     assert "speed" not in w.vv._boxes or w.vv._hover                        # a velocidad normal no hay etiqueta
     w.media_speed = 0.6; w._update_speed_ui(); w.vv.grab()

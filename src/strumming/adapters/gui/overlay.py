@@ -570,6 +570,9 @@ class VideoView(QGraphicsView):
 
     def drawForeground(self, painter, rect):
         painter.resetTransform()
+        if self.scene().sceneRect().isEmpty():               # sin vídeo (aún no hay tamaño real) no hay dónde dibujar: los recuadros se apilarían en el centro
+            self._boxes = {}
+            return
         vr = self.video_rect()
         boxes = {"metro": paint_overlay(painter, vr, self.cfg, self.pos_info, self.beats, self.subs),
                  "chord": paint_chord_overlay(painter, vr, self.cfg, self.chord_info),
