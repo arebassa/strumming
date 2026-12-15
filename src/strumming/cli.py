@@ -6,11 +6,11 @@ import sys
 from pathlib import Path
 
 from . import __version__, engines
-from .quality import DEFAULT, LEVELS
+from .domain.quality import DEFAULT, LEVELS
 
 
 def _print_pattern(a) -> None:
-    from .grid import dominant_pattern, format_pattern, quantize
+    from .domain.grid import dominant_pattern, format_pattern, quantize
     if not a.grid:
         print("No hay suficientes rasgueos para estimar la cuadrícula.")
         return

@@ -88,7 +88,7 @@ register(STRETCH, "ffmpeg-atempo", "ffmpeg atempo (más simple)", _ffmpeg_atempo
 # ---------------------------------------------------------------- tempo: run(strums, video=None, y=None) -> Grid | None
 
 def _from_strokes(strums, video=None, y=None):
-    from .grid import estimate_grid
+    from .domain.grid import estimate_grid
     return estimate_grid(strums)
 
 
@@ -100,7 +100,7 @@ def _from_librosa(strums, video=None, y=None):
     if y is None:
         return _from_strokes(strums)
     import librosa
-    from .models import Grid
+    from .domain.models import Grid
     tempo, beats = librosa.beat.beat_track(y=y, sr=audio.SR, hop_length=audio.HOP, units="time")
     bpm = float(np.atleast_1d(tempo)[0])
     if bpm <= 0 or len(beats) == 0:

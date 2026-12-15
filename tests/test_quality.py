@@ -6,7 +6,7 @@ _run = subprocess.run
 import cv2
 import pytest
 
-from strumming import quality as Q
+from strumming.domain import quality as Q
 from strumming.analyzer import analyze
 from strumming.export import export_video
 from strumming.slowdown import _cache_key, slow_video

@@ -8,10 +8,10 @@ import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QMenu, QWidget
-from .. import chords as chordlib
+from ..domain import chords as chordlib
 
-from ..grid import assign_slots, bar_base, position_at, slot_timeline
-from ..models import DOWN, FANTASMA, Chord, Grid, SONORO, Strum, UP
+from ..domain.grid import assign_slots, bar_base, position_at, slot_timeline
+from ..domain.models import DOWN, FANTASMA, Chord, Grid, SONORO, Strum, UP
 
 HIT = 10  # px de tolerancia para agarrar un rasgueo
 ROW_H = 26   # alto de la fila de acordes

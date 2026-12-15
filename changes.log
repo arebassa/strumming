@@ -9,6 +9,12 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+### Cambiado
+- **Arquitectura hexagonal, fase 1 (ADR 0003):** las reglas y datos puros pasan a `src/strumming/domain/` (modelos, cuadrícula,
+  acordes, calidad, clic, rasgueos, cruce de audio y vídeo, tiempos de exportación). Sin cambios de comportamiento.
+- La mediana móvil de la cuadrícula ya no depende de scipy (mismo resultado, comprobado con una prueba).
+- Un test de arquitectura impide que el dominio importe librerías externas (OpenCV, librosa, scipy, Qt, subprocess…).
+
 ### Añadido
 - **Motores intercambiables** (`engines.py`): estirado del audio (`rubberband` por defecto o `ffmpeg-atempo`) y método de tempo
   (`strokes`, el de siempre, o `librosa`). Se eligen en Archivo → «Motor de estirado del audio» / «Método de tempo» y con

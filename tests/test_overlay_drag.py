@@ -8,7 +8,7 @@ from PySide6.QtGui import QImage, QPainter
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
-from strumming.grid import BeatPosition
+from strumming.domain.grid import BeatPosition
 from strumming.ui.overlay import (ChordInfo, OverlayConfig, OverlayDialog, VideoView, element_xy, place_box,
                                   xy_from_topleft)
 

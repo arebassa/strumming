@@ -2,7 +2,7 @@
 import numpy as np
 from PySide6.QtWidgets import QApplication
 
-from strumming.models import Analysis, Grid, Strum, SONORO, DOWN, UP
+from strumming.domain.models import Analysis, Grid, Strum, SONORO, DOWN, UP
 from strumming.ui.main import MODE_FAST, MODE_QUALITY, MainWindow
 
 

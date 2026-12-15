@@ -11,9 +11,9 @@ from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QPushButton, QRadioButton, QSpinBox, QVBoxLayout)
 
-from .. import quality as Q
-from ..export import (Cancelled, VideoInfo, bar_range_span, export_video, format_time, frame_times, parse_time, probe_info,
-                      target_size)
+from ..domain import quality as Q
+from ..export import (Cancelled, export_video, probe_info)
+from ..domain.timecodes import (VideoInfo, bar_range_span, format_time, frame_times, parse_time, target_size)
 from .overlay import OverlayConfig, paint_chord_overlay, paint_overlay, paint_speed_overlay, speed_text
 
 

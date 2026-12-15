@@ -12,7 +12,7 @@ from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from strumming import store  # noqa: E402
-from strumming.models import Strum  # noqa: E402
+from strumming.domain.models import Strum  # noqa: E402
 from strumming.ui.main import MainWindow  # noqa: E402
 
 
@@ -72,7 +72,7 @@ def test_bar_list_and_navigation(strum_video, tmp_path):
 
 def test_timeline_scrollbar_sync():
     app = QApplication.instance() or QApplication([])
-    from strumming.models import Analysis
+    from strumming.domain.models import Analysis
     w = MainWindow()
     w.set_analysis(Analysis("x.mp4", 60.0, 30.0, [Strum(1.0), Strum(2.0), Strum(30.0)]))
     sb, tl = w.tl_scroll, w.timeline
@@ -130,7 +130,7 @@ def test_bad_region_does_not_replace_good_analysis(strum_video, tmp_path, monkey
 
 def test_block_adjustments():
     QApplication.instance() or QApplication([])
-    from strumming.models import Analysis, Grid, Strum, DOWN, UP, SONORO
+    from strumming.domain.models import Analysis, Grid, Strum, DOWN, UP, SONORO
     from strumming.ui.main import MainWindow
     w = MainWindow()
     sts = [Strum(1.0 + 0.2 * i, SONORO, DOWN if i % 2 == 0 else UP) for i in range(10)]
@@ -187,7 +187,7 @@ def test_open_while_busy_asks_and_discards(strum_video, tone_video, tmp_path, mo
 
 
 def _hud_window(anchored=False):
-    from strumming.models import Analysis, Grid, Strum, DOWN, UP, SONORO
+    from strumming.domain.models import Analysis, Grid, Strum, DOWN, UP, SONORO
     w = MainWindow()
     w.resize(900, 700)
     sts = [Strum(1.0 + 0.25 * i, SONORO, DOWN if i % 2 == 0 else UP) for i in range(40)]
@@ -233,7 +233,7 @@ def test_start_anchor_resets_bar_numbering_and_silences_before():
     assert w.timeline.position_at(f - 0.3) is None               # antes de la marca no hay metrónomo
     p1 = w.timeline.position_at(f + 4 * 0.5 + 0.01)
     assert (p1.bar, p1.beat) == (2, 1)
-    assert all(sl.bar >= 0 for sl in __import__("strumming.grid", fromlist=["x"]).quantize(w.analysis.strums, g))
+    assert all(sl.bar >= 0 for sl in __import__("strumming.domain.grid", fromlist=["x"]).quantize(w.analysis.strums, g))
     w._unanchor()
     assert not w.analysis.grid.anchored
 

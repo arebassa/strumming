@@ -7,7 +7,7 @@ from PySide6.QtGui import QAction
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
-from strumming.models import DOWN, SONORO, UP, Analysis, Chord, Grid, Strum
+from strumming.domain.models import DOWN, SONORO, UP, Analysis, Chord, Grid, Strum
 from strumming.ui.main import WORK_MODES, MainWindow
 
 

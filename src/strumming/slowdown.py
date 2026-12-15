@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from . import engines
-from . import quality as Q
+from .domain import quality as Q
 
 DEFAULT_CACHE = Path.home() / "Library" / "Caches" / "strumming"
 

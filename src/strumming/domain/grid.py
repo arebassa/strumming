@@ -230,6 +230,13 @@ def bar_at(spans: dict[int, tuple[float, float]], t: float) -> Optional[int]:
     return best
 
 
+def running_median(x: np.ndarray, size: int = 9) -> np.ndarray:
+    """Mediana móvil de ventana impar `size`; los bordes repiten el último valor (igual que scipy `median_filter(mode="nearest")`)."""
+    h = size // 2
+    padded = np.pad(np.asarray(x, dtype=float), h, mode="edge")
+    return np.median(np.lib.stride_tricks.sliding_window_view(padded, size), axis=1)
+
+
 def slot_timeline(strums: list[Strum], grid: Grid, duration: float):
     """Tiempo real de cada posición de la cuadrícula, siguiendo la deriva del tempo.
 
@@ -239,7 +246,6 @@ def slot_timeline(strums: list[Strum], grid: Grid, duration: float):
     posición respecto a la rejilla nominal se estima con los propios rasgueos
     (mediana móvil) y se interpola.
     """
-    from scipy.ndimage import median_filter
     step = grid.beat_s / grid.subdivisions
     spb = grid.beats_per_bar * grid.subdivisions
     order = sorted(strums, key=lambda s: s.time)
@@ -256,7 +262,7 @@ def slot_timeline(strums: list[Strum], grid: Grid, duration: float):
     off = t - (grid.first_beat + idx * step)
     uk = np.unique(idx)
     uo = np.array([off[idx == k].mean() for k in uk])
-    uo = median_filter(uo, size=9, mode="nearest")
+    uo = running_median(uo, 9)
     offs = np.interp(ks, uk, uo)  # fuera del rango de datos se mantiene el último desfase
     times = nominal + offs
     return k_lo, np.maximum.accumulate(times)  # monótono

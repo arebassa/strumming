@@ -3,9 +3,9 @@ import json
 
 from PySide6.QtWidgets import QApplication
 
-from strumming import click as ck
+from strumming.domain import click as ck
 from strumming import store
-from strumming.models import Analysis, Grid, Strum, SONORO, DOWN, UP
+from strumming.domain.models import Analysis, Grid, Strum, SONORO, DOWN, UP
 from strumming.ui.click_dialog import ClickDialog
 from strumming.ui.main import MainWindow
 

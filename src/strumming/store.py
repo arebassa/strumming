@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from .models import Analysis
+from .domain.models import Analysis
 
 VERSION = 1
 BACKUP_EVERY_S = 120        # como mucho una copia con historial cada 2 minutos…

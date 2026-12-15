@@ -4,10 +4,10 @@ import subprocess
 import numpy as np
 import soundfile as sf
 
-from strumming import click as ck
+from strumming.domain import click as ck
 from strumming import store
 from strumming.export import export_video
-from strumming.models import Analysis, Grid
+from strumming.domain.models import Analysis, Grid
 
 
 # ---------- ajustes ----------

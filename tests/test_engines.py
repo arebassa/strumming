@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from strumming import engines
-from strumming.models import Grid, Strum
+from strumming.domain.models import Grid, Strum
 
 
 @pytest.fixture(autouse=True)
@@ -66,7 +66,7 @@ def test_ffmpeg_atempo_engine_really_stretches_a_wav(tmp_path):
 def test_tempo_methods_are_selected_by_name_and_fall_back_without_audio():
     strums = [Strum(0.5 * i) for i in range(16)]
     g = engines.estimate_grid(strums)
-    from strumming.grid import estimate_grid
+    from strumming.domain.grid import estimate_grid
     assert g is not None and g == estimate_grid(strums)                           # método por defecto: los rasgueos
     engines.register(engines.TEMPO, "fake", "Falso", lambda s, v=None, y=None: Grid(bpm=77.0))
     engines.select(engines.TEMPO, "fake")

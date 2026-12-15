@@ -1,8 +1,8 @@
 """Mover un cambio de acorde al pulso anterior/siguiente, solo o en cascada (lógica pura)."""
 import numpy as np
 
-from strumming.chords import shift_by_beats
-from strumming.models import Chord
+from strumming.domain.chords import shift_by_beats
+from strumming.domain.models import Chord
 
 BT = np.arange(0.0, 20.0, 0.5)             # pulsos cada 0,5 s
 

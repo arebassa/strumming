@@ -23,18 +23,19 @@ from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication
                                QMenu, QPushButton, QScrollBar, QSlider, QSpinBox, QToolButton, QToolTip, QVBoxLayout, QWidget)
 
 from . import icons
-from .. import chords as chordlib
+from ..domain import chords as chordlib
 from .. import __version__, engines
 from .. import app as boot
 from .. import store
-from ..grid import (bar_at, bar_pattern, bar_spans, dominant_pattern,
+from ..domain.grid import (bar_at, bar_pattern, bar_spans, dominant_pattern,
                     format_pattern, pattern_symbol, quantize, slot_label)
-from .. import click as clickmod
-from ..click import ClickSettings
-from ..models import DOWN, UP, Analysis, Chord, Grid, Strum
+from ..domain import click as clickmod
+from ..domain.click import ClickSettings
+from ..domain.models import DOWN, UP, Analysis, Chord, Grid, Strum
 from ..slowdown import clear_cache
-from .. import quality as Q
-from ..export import frame_times, probe_info
+from ..domain import quality as Q
+from ..domain.timecodes import frame_times
+from ..export import probe_info
 from .click_dialog import ClickDialog
 from .exporter import ExportDialog, ExportWorker
 from .overlay import ANCHORS, ChordInfo, OverlayConfig, OverlayDialog, SpeedInfo, VideoView, speed_pct

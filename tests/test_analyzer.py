@@ -1,7 +1,7 @@
 import json
 import pytest
 from strumming.analyzer import analyze
-from strumming.grid import estimate_grid
+from strumming.domain.grid import estimate_grid
 from strumming import store
 
 

@@ -1,8 +1,9 @@
 """Lógica pura de acordes y su guardado."""
 import numpy as np
 
-from strumming import chords as ch, store
-from strumming.models import Analysis, Chord, Grid, Strum
+from strumming.domain import chords as ch
+from strumming import store
+from strumming.domain.models import Analysis, Chord, Grid, Strum
 
 
 def mk(*times, names=None):
@@ -106,7 +107,7 @@ def test_start_hides_prior_marks_and_numbers_from_the_start():
 
 
 def test_auto_start_and_first_chord_placement():
-    from strumming.models import Strum
+    from strumming.domain.models import Strum
     assert ch.auto_start([], []) == 0.0
     assert ch.auto_start([Strum(0.4), Strum(2.0)], mk(3.0)) == 0.4
     assert ch.auto_start([Strum(2.0)], mk(1.0)) == 1.0

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QThread, Signal
 
-from ..quality import DEFAULT
+from ..domain.quality import DEFAULT
 
 
 class _Cancelled(Exception):

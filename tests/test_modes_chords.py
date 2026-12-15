@@ -10,8 +10,9 @@ from PySide6.QtCore import QPoint, Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from strumming import chords as ch, store  # noqa: E402
-from strumming.models import Analysis, Chord, DOWN, Grid, SONORO, Strum, UP  # noqa: E402
+from strumming.domain import chords as ch  # noqa: E402
+from strumming import store  # noqa: E402
+from strumming.domain.models import Analysis, Chord, DOWN, Grid, SONORO, Strum, UP  # noqa: E402
 from strumming.ui.main import MainWindow  # noqa: E402
 
 
@@ -516,7 +517,7 @@ def test_status_bar_is_not_used_for_things_already_visible_elsewhere(tmp_path):
 
 def _window_with_chords(tmp_path):
     from PySide6.QtWidgets import QApplication
-    from strumming.models import Analysis, Chord, Grid, Strum, SONORO, DOWN, UP
+    from strumming.domain.models import Analysis, Chord, Grid, Strum, SONORO, DOWN, UP
     from strumming.ui.main import MainWindow
     QApplication.instance() or QApplication([])
     w = MainWindow(); w.resize(1500, 900)
@@ -568,7 +569,7 @@ def test_nudge_cannot_cross_the_next_change(tmp_path):
 def test_chord_overlay_can_show_every_chord_of_the_bar(tmp_path):
     from PySide6.QtCore import QRectF
     from PySide6.QtGui import QImage, QPainter
-    from strumming.models import Chord
+    from strumming.domain.models import Chord
     from strumming.ui.overlay import OverlayConfig, paint_chord_overlay
     w = _window_with_chords(tmp_path)
     w.analysis.chords = [Chord(0.1, "C"), Chord(2.2, "G"), Chord(3.1, "Am"), Chord(4.6, "F"), Chord(7.1, "C")]
