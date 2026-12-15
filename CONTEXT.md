@@ -74,5 +74,5 @@ Forma de reproducir pensada para tocar encima: el audio se oye ralentizado en vi
 _Avoid_: Ensayo, modo lento
 
 **Escalón**:
-Velocidad fija dentro de una subida progresiva de la Práctica (p. ej. 70 %), que se repite un número de vueltas del bucle antes de pasar al siguiente.
+Velocidad fija dentro de una subida progresiva de la Práctica (p. ej. 70 %), que se repite un número de vueltas antes de pasar al siguiente. Una vuelta es una pasada por el bucle marcado o, si no hay bucle, por la canción entera.
 _Avoid_: Paso, nivel, etapa
