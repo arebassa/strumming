@@ -101,3 +101,21 @@ def test_grip_drags_the_height_within_limits_and_double_click_resets(tmp_path):
     _mouse(g, QEvent.MouseButtonDblClick, 3)
     assert w.timeline.height() == DEFAULT_HEIGHT
     w.close()
+
+
+def test_manual_strum_marker_has_a_tooltip(monkeypatch):
+    from PySide6.QtCore import QEvent, QPoint, QPointF
+    from PySide6.QtGui import QHelpEvent
+    from PySide6.QtWidgets import QToolTip
+    from strumming.domain.models import DOWN, SONORO, Strum
+    from strumming.adapters.gui.timeline import Timeline
+    tl = Timeline(); tl.resize(800, 200)
+    tl.set_data(10.0, [Strum(2.0, SONORO, DOWN, manual=True), Strum(4.0, SONORO, DOWN)], None)
+    tl.start, tl.window = 0.0, 8.0
+    shown = []
+    monkeypatch.setattr(QToolTip, "showText", lambda pos, text, *a: shown.append(text))
+    tl.event(QHelpEvent(QEvent.ToolTip, QPoint(int(tl._x(2.0)), 60), QPoint(0, 0)))
+    assert shown and "a mano" in shown[0]
+    shown.clear()
+    tl.event(QHelpEvent(QEvent.ToolTip, QPoint(int(tl._x(4.0)), 60), QPoint(0, 0)))
+    assert not shown

@@ -5,9 +5,9 @@ from typing import Optional
 
 import numpy as np
 
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
-from PySide6.QtWidgets import QMenu, QWidget
+from PySide6.QtWidgets import QMenu, QToolTip, QWidget
 from ...domain import chords as chordlib
 
 from ...domain.gridtime import GridTime
@@ -445,6 +445,18 @@ class Timeline(QWidget):
         else:
             self.follow = True
             self.seekRequested.emit(max(0.0, min(t, self.duration)))
+
+    MANUAL_TIP = "✎ Rasgueo corregido o añadido a mano. Se conserva al reanalizar con «Reanalizar»."
+
+    def event(self, e):
+        if e.type() == QEvent.ToolTip:
+            i = self._hit(e.pos().x())
+            if 0 <= i < len(self.strums) and self.strums[i].manual and self.arrow_mode() == "arrow":
+                QToolTip.showText(e.globalPos(), self.MANUAL_TIP, self)
+            else:
+                QToolTip.hideText(); e.ignore()
+            return True
+        return super().event(e)
 
     def mouseMoveEvent(self, e):
         if not self._drag:
