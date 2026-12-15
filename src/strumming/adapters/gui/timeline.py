@@ -56,9 +56,11 @@ class Timeline(QWidget):
         self.auto_start = 0.0                      # inicio automático (si no hay fijado)
         self._start_drag: Optional[float] = None
         self._chord_moved = False
+        self._press_pos = None
 
     # ---- la ventana vive en `view`; estos atajos mantienen la API de siempre ----
     MIN_WINDOW = Viewport.MIN_WINDOW
+    DRAG_MIN_PX = 4                         # distancia mínima del ratón para que pulsar un acorde cuente como arrastrarlo
     LEVEL_PX = Viewport.LEVEL_PX
     ARROW_FULL_PX, ARROW_TICK_PX = Viewport.ARROW_FULL_PX, Viewport.ARROW_TICK_PX
 
@@ -457,6 +459,7 @@ class Timeline(QWidget):
                     self.chordSelected.emit(ci)
                     if self.edit_chords:
                         self._chord_moved = False          # el paso de deshacer se crea al mover de verdad
+                        self._press_pos = e.position()     # un clic con temblor no es un arrastre (ver DRAG_MIN_PX)
                         self._drag = ("chord", chordlib.sorted_chords(self.chords)[ci])
                     self.update()
                 elif self.edit_chords:
@@ -505,9 +508,11 @@ class Timeline(QWidget):
             self.loop = (min(v, t), max(v, t))
         elif kind == "chord":
             if not self._chord_moved:
+                if (e.position() - self._press_pos).manhattanLength() < self.DRAG_MIN_PX:
+                    return
                 self._chord_moved = True
                 self.chordsAboutToChange.emit()   # instantánea ANTES del primer movimiento
-            v.time = t            # movimiento libre, sin ajuste (ADR 0002)
+            v.time = t            # mientras se arrastra, libre; el imán actúa al soltar
         elif kind == "start":
             self._start_drag = t
         else:
@@ -525,6 +530,10 @@ class Timeline(QWidget):
             self.loop = (a, b) if b - a > 0.15 else None
             self.loopChanged.emit(self.loop)
         elif kind == "chord":
+            if self._chord_moved and self.snap_chords:
+                b = self.gt.snap(v.time)               # con el imán, el acorde se pega al pulso más cercano al soltarlo…
+                if all(abs(c.time - b) >= chordlib.MIN_GAP for c in self.chords if c is not v):      # …salvo que choque con otro
+                    v.time = b
             self.chords.sort(key=lambda c: c.time)
             self.sel_chord = self.chords.index(v)
             if self._chord_moved:

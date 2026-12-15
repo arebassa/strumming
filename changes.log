@@ -9,6 +9,11 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+### Corregido
+- **Acordes: ya no se descolocan al hacer clic en ellos.** Pulsar un marcador de acorde con un pequeño temblor del ratón lo movía al instante
+  del cursor; ahora hace falta arrastrar al menos 4 píxeles. Y con el imán activado, el acorde que arrastras se pega al pulso más cercano al
+  soltarlo (sin imán sigue siendo libre).
+
 
 ## [0.5.1] - 2026-12-15
 

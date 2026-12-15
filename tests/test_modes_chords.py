@@ -117,13 +117,27 @@ def test_chord_row_mouse_add_drag_delete_undo(tmp_path):
     assert len(w.analysis.chords) == 1 and abs(w.analysis.chords[0].time - 3.0) < 0.2
     c = w.analysis.chords[0]
     t0 = c.time
-    QTest.mousePress(tl, Qt.LeftButton, Qt.NoModifier, QPoint(xt(t0), y))     # arrastrar: movimiento libre
+    QTest.mousePress(tl, Qt.LeftButton, Qt.NoModifier, QPoint(xt(t0), y))     # un clic con un temblor de 2 px no lo mueve
+    QTest.mouseMove(tl, QPoint(xt(t0) + 2, y))
+    QTest.mouseRelease(tl, Qt.LeftButton, Qt.NoModifier, QPoint(xt(t0) + 2, y))
+    assert w.analysis.chords[0].time == t0
+    w.chk_snap.setChecked(False)
+    QTest.mousePress(tl, Qt.LeftButton, Qt.NoModifier, QPoint(xt(t0), y))     # sin imán: arrastrar es libre
     QTest.mouseMove(tl, QPoint(xt(6.1), y))
     QTest.mouseRelease(tl, Qt.LeftButton, Qt.NoModifier, QPoint(xt(6.1), y))
     moved = w.analysis.chords[0].time
     assert abs(moved - 6.1) < 0.05
     assert abs((moved - 1.0) / 0.25 - round((moved - 1.0) / 0.25)) > 0.05      # libre: no se ajustó a la cuadrícula
     w.undo()                                                           # deshacer el arrastre
+    assert abs(w.analysis.chords[0].time - t0) < 1e-9
+    w.chk_snap.setChecked(True)
+    beats = w.timeline.chord_beat_times()
+    QTest.mousePress(tl, Qt.LeftButton, Qt.NoModifier, QPoint(xt(t0), y))     # con imán: al soltar se pega al pulso más cercano
+    QTest.mouseMove(tl, QPoint(xt(6.1), y))
+    QTest.mouseRelease(tl, Qt.LeftButton, Qt.NoModifier, QPoint(xt(6.1), y))
+    snapped = w.analysis.chords[0].time
+    assert min(abs(beats - snapped)) < 1e-9 and abs(snapped - 6.1) < 0.35
+    w.undo()
     assert abs(w.analysis.chords[0].time - t0) < 1e-9
     tl.sel_chord = 0
     QTest.keyClick(tl, Qt.Key_Delete)                                          # borrar
