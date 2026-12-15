@@ -15,6 +15,7 @@ class LetraPanel(Panel):
     EXPOSED = ("lyrics_text", "btn_paste_chords", "cmb_lyrics_section", "cmb_paste_mode", "spin_per_line")
     pasteRequested = Signal(int, str, int)        # índice de la sección, forma (en línea / rejilla), compases por línea
     textEdited = Signal(str)
+    exportRequested = Signal()
 
     def __init__(self, per_line: int = DEFAULT_PER_LINE, mode: str = INLINE):
         super().__init__()
@@ -31,11 +32,14 @@ class LetraPanel(Panel):
         self.lyrics_text.setStyleSheet("QPlainTextEdit{background:#1b1c20;color:#e3e5ea;border:1px solid #3a3c44;border-radius:6px;padding:8px;}")
         self.lyrics_text.setPlaceholderText("Escribe o pega aquí la letra de la canción, en ChordPro.")
         self.status = QLabel(""); self.status.setObjectName("hint"); self.status.setWordWrap(True)
+        self.btn_export_lyrics = QPushButton("Exportar letra…")
+        self.btn_export_lyrics.setToolTip("Copiar o guardar la letra en ChordPro (o los acordes compás a compás)")
+        self.btn_export_lyrics.clicked.connect(self.exportRequested)
         row = QHBoxLayout(); row.setSpacing(6)
         row.addWidget(self.cmb_lyrics_section, 1); row.addWidget(self.cmb_paste_mode)
         row2 = QHBoxLayout(); row2.setSpacing(6); row2.addWidget(self.spin_per_line); row2.addWidget(self.btn_paste_chords, 1)
         lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(6)
-        lay.addLayout(row); lay.addLayout(row2); lay.addWidget(self.lyrics_text, 1); lay.addWidget(self.status)
+        lay.addLayout(row); lay.addLayout(row2); lay.addWidget(self.lyrics_text, 1); lay.addWidget(self.status); lay.addWidget(self.btn_export_lyrics)
         self.btn_paste_chords.clicked.connect(self._paste)
         self.lyrics_text.textChanged.connect(self._edited)
         self._silent = False

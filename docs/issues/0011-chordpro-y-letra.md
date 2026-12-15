@@ -9,7 +9,7 @@ HITL = necesita que una persona lo juzgue; se deja implementado pero **sin valid
 | 1 | Panel «Letra»: texto libre que se guarda con la canción, con cabecera inicial | HITL | — | 1–6, 17, 18, 20, 25, 27 | Hecha y probada. **Panel sin validar a ojo** |
 | 2 | Pegar acordes en línea, con su directiva | AFK | 1 | 7–11, 13–16, 19, 26 | Hecha y probada |
 | 3 | Pegar acordes como rejilla | AFK | 2 | 12 | Hecha y probada |
-| 4 | Exportar en ChordPro (.cho) desde «Exportar acordes…» | AFK | 1 | 21–24, 26 | Hecha y probada |
+| 4 | Exportar en ChordPro (.cho) desde «Exportar letra…» | AFK | 1 | 21–24, 26 | Hecha y probada |
 
 ---
 
@@ -81,7 +81,7 @@ La forma «Rejilla» del mismo botón: `{start_of_grid: Nombre}`, filas `| C | G
 `docs/prd/0011-chordpro-y-letra.md`
 
 ### What to build
-En la ventana «Exportar acordes…», un selector «Cifrado / ChordPro». En ChordPro se ocultan las opciones del cifrado y la vista previa es el texto de
+En la ventana «Exportar letra…», un selector «ChordPro / Cifrado» (ChordPro, por defecto). En ChordPro se ocultan las opciones del cifrado y la vista previa es el texto de
 la letra tal cual (la cabecera si está vacía); «Copiar» y «Guardar como .cho…» con el nombre propuesto «<vídeo> - acordes.cho». El formato se recuerda.
 
 ### Acceptance criteria

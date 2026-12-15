@@ -15,6 +15,7 @@ class LyricsController(QObject):
         p = self.panel
         p.pasteRequested.connect(self.paste)
         p.textEdited.connect(self.edited)
+        p.exportRequested.connect(win.chord_sheet.open)
         p.spin_per_line.valueChanged.connect(lambda v: win.settings.setValue("letra/per_line", v))
         p.cmb_paste_mode.currentTextChanged.connect(lambda m: win.settings.setValue("letra/mode", m))
         self._timer = QTimer(self); self._timer.setSingleShot(True); self._timer.setInterval(self.SAVE_DELAY_MS)

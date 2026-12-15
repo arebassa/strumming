@@ -15,7 +15,7 @@ acordes y los compases, pero no tiene sitio donde guardar la letra ni sabe escri
 Un panel **Letra** en la ventana principal con un único área de texto libre para toda la canción, que se guarda con ella. Un botón
 «Pegar acordes» inserta, debajo del cursor y sin borrar nada, los acordes de la sección que elija (en línea, `[C]  [G]`, para escribir la
 letra encima, o como rejilla `| C | G |`), envueltos en su directiva ChordPro (`{start_of_verse: Verso}` … `{end_of_verse}`). La cabecera
-(`{title}`, `{time}`, `{tempo}`) es texto normal del propio área. La ventana «Exportar acordes…» gana una salida **ChordPro** que exporta
+(`{title}`, `{time}`, `{tempo}`) es texto normal del propio área. La ventana «Exportar letra…» gana una salida **ChordPro** que exporta
 exactamente ese texto, con vista previa, «Copiar» y «Guardar como .cho».
 
 ## User Stories
@@ -42,7 +42,7 @@ exactamente ese texto, con vista previa, «Copiar» y «Guardar como .cho».
 18. Como guitarrista, quiero que con la letra vacía el panel lo diga y el archivo salga con la cabecera, para saber qué obtendré.
 19. Como guitarrista, quiero que «Pegar acordes» esté desactivado, con el motivo, si no hay cuadrícula, acordes con nombre o secciones.
 20. Como guitarrista, quiero ver un resumen (compases de la sección, líneas escritas), para orientarme.
-21. Como guitarrista, quiero que «Exportar acordes…» ofrezca «Cifrado» y «ChordPro», para elegir el formato.
+21. Como guitarrista, quiero que «Exportar letra…» ofrezca «ChordPro» y «Cifrado», para elegir el formato.
 22. Como guitarrista, quiero que «ChordPro» exporte exactamente el texto del área, para no encontrar sorpresas.
 23. Como guitarrista, quiero «Copiar» y «Guardar como .cho» con un nombre propuesto («<vídeo> - acordes.cho»), para sacarlo rápido.
 24. Como guitarrista, quiero que la salida ChordPro se pueda exportar aunque falte alguna cosa del cifrado, mientras haya texto.
@@ -68,7 +68,7 @@ exactamente ese texto, con vista previa, «Copiar» y «Guardar como .cho».
   ahí es del usuario y la app nunca la reescribe.
 - **Pegar acordes:** nunca sustituye la selección ni parte una línea; se inserta debajo de la línea del cursor (o desde el principio si el área
   está vacía) con una línea en blanco de separación. Desactivado, con el motivo, sin cuadrícula, sin acordes con nombre o sin secciones.
-- **Exportar:** la ventana «Exportar acordes…» gana un selector «Cifrado / ChordPro». En ChordPro se ocultan las opciones del cifrado, la vista
+- **Exportar:** la ventana «Exportar letra…» gana un selector «ChordPro / Cifrado» (ChordPro, por defecto). En ChordPro se ocultan las opciones del cifrado, la vista
   previa es el texto de la letra (o la cabecera si está vacía) y se guarda como `.cho`. El formato elegido se recuerda.
 - **Ajustes:** compases por línea y forma de pegar se recuerdan, globales (no por sección).
 - **Fuera del modelo:** la app no interpreta el texto; no valida ChordPro ni lo vuelve a leer para ajustar nada.

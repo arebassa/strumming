@@ -97,13 +97,20 @@ def test_export_dialog_chordpro_shows_exactly_the_lyrics_and_saves_a_cho(tmp_pat
     saved = []
     d = ChordSheetDialog("t", sheet.sections(a), lambda o: sheet.render(a, o), lambda t, e: saved.append((t, e)) or "x.cho", w.settings,
                          chordpro=lambda: sheet.chordpro(a, "Quan"))
-    assert not d.is_chordpro and d.opts.isVisibleTo(d)
+    w.settings.remove("cifrado/format")
+    d = ChordSheetDialog("t", sheet.sections(a), lambda o: sheet.render(a, o), lambda t, e: saved.append((t, e)) or "x.cho", w.settings,
+                         chordpro=lambda: sheet.chordpro(a, "Quan"))
+    assert d.is_chordpro and not d.opts.isVisibleTo(d)                  # ChordPro es el formato por defecto
+    assert d.cifrado == "{title: X}\n[C]hola [G]mundo\n"
+    d.btn_cifrado.setChecked(True); assert not d.is_chordpro and d.opts.isVisibleTo(d)
     d.btn_chordpro.setChecked(True)
-    assert d.cifrado == "{title: X}\n[C]hola [G]mundo\n" and not d.opts.isVisibleTo(d)
     d.save(); assert saved == [("{title: X}\n[C]hola [G]mundo\n", "cho")]
     d2 = ChordSheetDialog("t", sheet.sections(a), lambda o: sheet.render(a, o), lambda t, e: None, w.settings, chordpro=lambda: sheet.chordpro(a, "Quan"))
     assert d2.is_chordpro                                            # el formato se recuerda
     d2.btn_cifrado.setChecked(True)
+    d3 = ChordSheetDialog("t", sheet.sections(a), lambda o: sheet.render(a, o), lambda t, e: None, w.settings, chordpro=lambda: sheet.chordpro(a, "Quan"))
+    assert not d3.is_chordpro                                          # y se recuerda también el cifrado
+    d3.btn_chordpro.setChecked(True)
 
 
 def test_empty_lyrics_export_the_header_and_the_menu_allows_lyrics_without_a_grid(tmp_path):
@@ -113,9 +120,9 @@ def test_empty_lyrics_export_the_header_and_the_menu_allows_lyrics_without_a_gri
     w2 = make(tmp_path, chords=False, grid=False)
     w2.analysis.grid = None; w2.analysis.lyrics = "hola"
     w2.chord_sheet.refresh_action()
-    assert w2._acts["Exportar acordes…"].isEnabled()
+    assert w2._acts["Exportar letra…"].isEnabled()
     w2.analysis.lyrics = ""; w2.chord_sheet.refresh_action()
-    assert not w2._acts["Exportar acordes…"].isEnabled()
+    assert not w2._acts["Exportar letra…"].isEnabled()
     assert sheet.chordpro_header(w2.analysis, "X") == "{title: X}\n"
 
 

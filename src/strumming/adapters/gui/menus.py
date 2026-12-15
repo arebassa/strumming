@@ -39,7 +39,7 @@ def build_menu(win) -> None:
     m.addSeparator()
     add(m, "Exportar vídeo con la superposición…", win.export_dialog, "Ctrl+E")
     m.setToolTipsVisible(True)
-    add(m, "Exportar acordes…", win.chord_sheet.open)
+    add(m, "Exportar letra…", win.chord_sheet.open)
     m.aboutToShow.connect(win.chord_sheet.refresh_action)
     m.addSeparator()
     add(m, "Vaciar la caché de ralentización", win.clear_cache_clicked)

@@ -1,4 +1,4 @@
-"""Exportar los acordes como cifrado: ventana con vista previa y controlador. Ver «Cifrado» en CONTEXT.md."""
+"""Exportar la letra (ChordPro) o el cifrado de acordes: ventana con vista previa y controlador. Ver «Letra» y «Cifrado» en CONTEXT.md."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -22,20 +22,20 @@ class ChordSheetDialog(QDialog):
                  save: Callable[[str, str], object], settings, parent=None, chordpro: Optional[Callable[[], str]] = None,
                  cifrado_ok: bool = True):
         super().__init__(parent)
-        self.setWindowTitle("Exportar acordes")
+        self.setWindowTitle("Exportar letra")
         self._render, self._save, self.settings, self._chordpro = render, save, settings, chordpro
         info = QLabel(title); info.setObjectName("muted")
 
         def block(text):
             lb = QLabel(text.upper()); lb.setObjectName("sect"); return lb
 
-        self.fmt_group, (self.btn_cifrado, self.btn_chordpro), fmt_row = segmented(["Cifrado", "ChordPro"])
+        self.fmt_group, (self.btn_chordpro, self.btn_cifrado), fmt_row = segmented(["ChordPro", "Cifrado"])
         self.btn_cifrado.setToolTip("Los acordes compás a compás: | G | C | F | G C |")
         self.btn_chordpro.setToolTip("La letra de la canción en ChordPro, tal cual está escrita en el panel «Letra»")
         self.btn_cifrado.setEnabled(cifrado_ok); self.btn_chordpro.setEnabled(chordpro is not None)
-        want = settings.value("cifrado/format", "cifrado")
-        if (want == "chordpro" or not cifrado_ok) and chordpro is not None:
-            self.btn_chordpro.setChecked(True)
+        want = settings.value("cifrado/format", "chordpro")
+        if (want == "cifrado" and cifrado_ok) or chordpro is None:
+            self.btn_cifrado.setChecked(True)               # ChordPro es el formato por defecto; el cifrado, la alternativa
         self.chips: list[QPushButton] = []
         grid_w = QWidget(); g = QGridLayout(grid_w); g.setContentsMargins(0, 0, 0, 0); g.setSpacing(6)
         for i, (text, _name) in enumerate(sections):
@@ -124,13 +124,13 @@ class ChordSheetController:
         self.win = win
 
     def refresh_action(self) -> None:
-        """Activa o desactiva «Exportar acordes…» según haya cuadrícula y acordes con nombre; el motivo, en el tooltip."""
-        act = self.win._acts["Exportar acordes…"]
+        """Activa o desactiva «Exportar letra…» según haya letra o se pueda escribir el cifrado; el motivo, en el tooltip."""
+        act = self.win._acts["Exportar letra…"]
         a = self.win.analysis if self.win.video else None
         ok, why = bootstrap.services().chord_sheet.can_write(a)
         has_lyrics = bool(a and a.lyrics.strip())
         act.setEnabled(ok or has_lyrics)
-        act.setToolTip("Escribe los acordes compás a compás (| G | C | F | G C |) o la letra en ChordPro" if (ok or has_lyrics) else why)
+        act.setToolTip("Exporta la letra en ChordPro, o los acordes compás a compás (| G | C | F | G C |)" if (ok or has_lyrics) else why)
 
     def default_path(self, ext: str = "txt") -> Path:
         v = self.win.video

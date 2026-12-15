@@ -1,4 +1,4 @@
-"""Exportar acordes: la ventana, el menú y el guardado (sin pantalla)."""
+"""Exportar letra y cifrado: la ventana, el menú y el guardado (sin pantalla)."""
 import pytest
 from PySide6.QtWidgets import QApplication
 
@@ -23,7 +23,7 @@ def make(tmp_path, chords=True, grid=True, sections=True):
 
 
 def tool(w):
-    return w._acts["Exportar acordes…"]
+    return w._acts["Exportar letra…"]
 
 
 def test_menu_entry_is_disabled_with_a_reason_without_grid_or_named_chords(tmp_path):
