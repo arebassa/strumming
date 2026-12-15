@@ -11,6 +11,8 @@ from .ports import TextFiles
 
 
 class LyricsSheet:
+    WHOLE_SONG = "Canción"          # nombre del bloque cuando no hay secciones
+
     def __init__(self, files: TextFiles):
         self.files = files
 
@@ -20,15 +22,10 @@ class LyricsSheet:
 
     @staticmethod
     def can_paste(a: Analysis | None) -> tuple[bool, str]:
-        """(¿se pueden pegar los acordes de una sección?, el motivo si no)."""
+        """(¿se pueden pegar los acordes (de una sección o, sin secciones, de toda la canción)?, el motivo si no)."""
         if a is None:
             return False, "Abre un vídeo primero."
-        ok, why = bars.can_paste(a.chords, a.start, a.duration, bool(a.grid))
-        if not ok:
-            return False, why
-        if not a.sections:
-            return False, "Aún no hay secciones: guárdalas desde un bucle."
-        return True, ""
+        return bars.can_paste(a.chords, a.start, a.duration, bool(a.grid))
 
     @staticmethod
     def header(a: Analysis, title: str) -> str:
@@ -37,10 +34,14 @@ class LyricsSheet:
         return cp.header(title, g.bpm if g else None, g.beats_per_bar if g else None)
 
     def block(self, a: Analysis, index: int, per_line: int, mode: str) -> str:
-        """El bloque ChordPro de la sección `index` (en orden de la canción), con sus acordes por compás."""
-        sc = self.ordered_sections(a)[index]
+        """El bloque ChordPro de la sección `index` (en orden de la canción), con sus acordes por compás.
+        Sin secciones definidas, el bloque es el de toda la canción (`WHOLE_SONG`)."""
         gt = GridTime(a.strums, a.grid, a.duration)
         runs = bars.bar_runs(gt.bar_beats(), a.chords, a.duration, a.start)
+        secs = self.ordered_sections(a)
+        if not secs:
+            return cp.block(self.WHOLE_SONG, [runs[n] for n in sorted(runs)], per_line, mode)
+        sc = secs[index]
         return cp.block(sc.name, [runs[n] for n in range(sc.first, sc.last + 1) if n in runs], per_line, mode)
 
     def text(self, a: Analysis, title: str) -> str:

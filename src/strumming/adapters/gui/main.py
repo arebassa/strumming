@@ -391,6 +391,8 @@ class MainWindow(QMainWindow):
         for w, modes in self._panels.items():
             w.setVisible(key in modes)
         self.btn_insert.setVisible(key == "nombrar")                 # en Marcar, el botón ● ya hace lo mismo
+        if key == "letra" and hasattr(self, "lyrics"):
+            self.lyrics.refresh()                                    # al entrar: secciones y acordes tal como están ahora
         self._apply_chord_row()
         if key == "nombrar":
             self._refresh_segments()

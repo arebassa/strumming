@@ -66,7 +66,7 @@ exactamente ese texto, con vista previa, «Copiar» y «Guardar como .cho».
 - **Cabecera:** al abrir una canción sin letra, el área muestra la cabecera como texto normal; no se guarda hasta que se edita. A partir de
   ahí es del usuario y la app nunca la reescribe.
 - **Pegar acordes:** nunca sustituye la selección ni parte una línea; se inserta debajo de la línea del cursor (o desde el principio si el área
-  está vacía) con una línea en blanco de separación. Desactivado, con el motivo, sin cuadrícula, sin acordes con nombre o sin secciones.
+  está vacía) con una línea en blanco de separación. Desactivado, con el motivo, sin cuadrícula o sin acordes con nombre. Sin secciones se ofrece «Toda la canción» (bloque «Canción»).
 - **Exportar:** la ventana «Exportar letra…» solo exporta ChordPro (el cifrado `| G | C |` del PRD 0010 se retiró). La vista
   previa es el texto de la letra (o la cabecera si está vacía) y se guarda como `.cho`. El formato elegido se recuerda.
 - **Ajustes:** compases por línea y forma de pegar se recuerdan, globales (no por sección).

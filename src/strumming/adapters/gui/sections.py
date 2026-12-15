@@ -120,6 +120,7 @@ class SectionsController(QObject):
 
     def _changed(self, label: str) -> None:
         self.refresh()
+        self.win.lyrics.refresh()                 # el panel «Letra» ofrece las secciones; si no se avisa, no se entera de las nuevas
         self.win._save(label)
 
     # ------------------------------------------------------------------ navegar

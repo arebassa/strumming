@@ -77,9 +77,24 @@ def test_changing_the_section_selector_does_not_touch_the_text(tmp_path):
     assert p.text() == "mi letra"
 
 
-def test_paste_is_disabled_with_a_reason_without_sections_chords_or_grid(tmp_path):
+def test_without_sections_the_whole_song_can_be_pasted(tmp_path):
     w = make(tmp_path, sections=False)
-    assert not panel(w).btn_paste_chords.isEnabled() and "secciones" in panel(w).btn_paste_chords.toolTip()
+    p = panel(w)
+    assert p.btn_paste_chords.isEnabled() and p.cmb_lyrics_section.count() == 1 and p.cmb_lyrics_section.itemText(0) == "Toda la canción"
+    p.set_text(""); p.btn_paste_chords.click()
+    assert p.text().startswith("{start_of_verse: Canción}") or p.text().startswith("{start_of_grid: Canción}")
+    assert "[G]" in p.text() or "| G" in p.text()
+
+
+def test_entering_letra_refreshes_sections_even_if_nobody_told_the_panel(tmp_path):
+    from strumming.domain.sections import Section
+    w = make(tmp_path, sections=False)
+    w.analysis.sections.append(Section("Verso", 1, 2))              # cambio directo, sin pasar por el controlador de secciones
+    w.set_workmode("letra")
+    assert panel(w).cmb_lyrics_section.itemText(0).startswith("Verso")
+
+
+def test_paste_is_disabled_with_a_reason_without_chords_or_grid(tmp_path):
     w2 = make(tmp_path, chords=False)
     assert not panel(w2).btn_paste_chords.isEnabled() and "acordes" in panel(w2).btn_paste_chords.toolTip()
     w3 = make(tmp_path)

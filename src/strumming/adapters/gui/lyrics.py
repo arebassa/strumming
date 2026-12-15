@@ -44,8 +44,9 @@ class LyricsController(QObject):
         if a is None:
             self.panel.set_sections([]); self.panel.set_paste_enabled(False, "Abre un vídeo primero.")
             return
-        self.panel.set_sections([f"{s.name} · {s.first}-{s.last}" if s.first != s.last else f"{s.name} · {s.first}"
-                                 for s in self.sheet.ordered_sections(a)])
+        labels = [f"{s.name} · {s.first}-{s.last}" if s.first != s.last else f"{s.name} · {s.first}"
+                  for s in self.sheet.ordered_sections(a)]
+        self.panel.set_sections(labels or ["Toda la canción"])         # sin secciones, se pegan los acordes de toda la canción
         ok, why = self.sheet.can_paste(a)
         self.panel.set_paste_enabled(ok, why)
 

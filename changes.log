@@ -10,6 +10,14 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 ## [Sin publicar]
 
 ### Corregido
+- **Letra: una sección recién guardada no aparecía en el panel «Letra»**, que seguía diciendo «Aún no hay secciones» y no dejaba pegar
+  acordes. Ahora el panel se actualiza al guardar, renombrar, ajustar o borrar una sección, y al entrar en el modo «Letra».
+
+### Añadido
+- **Letra: «Pegar acordes» sin secciones.** Si la canción no tiene secciones, el desplegable ofrece «Toda la canción» y se pegan los acordes
+  de todos los compases (bloque «Canción»). Solo hacen falta cuadrícula y acordes con nombre.
+
+### Corregido
 - **Acordes: ya no se descolocan al hacer clic en ellos.** Pulsar un marcador de acorde con un pequeño temblor del ratón lo movía al instante
   del cursor; ahora hace falta arrastrar al menos 4 píxeles. Y con el imán activado, el acorde que arrastras se pega al pulso más cercano al
   soltarlo (sin imán sigue siendo libre).

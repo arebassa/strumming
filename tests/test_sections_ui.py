@@ -315,3 +315,15 @@ def test_export_dialog_rereads_the_overlay_after_its_settings_change(tmp_path, m
     d = ExportDialog(v, 100, None, cfg, True, True, QSettings(str(tmp_path / "s.ini"), QSettings.IniFormat))
     d.sync_overlay(dataclasses.replace(cfg, enabled=False, chord_enabled=False, speed_enabled=True))
     assert not d.metro and not d.chords and d.speed_label
+
+
+def test_a_saved_section_shows_up_at_once_in_the_letra_panel_and_unlocks_pasting(win):
+    """Fallo visto en la ventana real: la sección existía en la línea de tiempo, pero «Letra» seguía diciendo que no había ninguna."""
+    w = win
+    e, n = bars(w)
+    p = w.letra_panel
+    assert p.cmb_lyrics_section.itemText(0) == "Toda la canción"
+    loop(w, e[3] + 0.3, e[5] - 0.2)
+    w.names.append("Intro")
+    w.sections_panel.btn_save_section.click()
+    assert p.cmb_lyrics_section.itemText(0).startswith("Intro") and p.cmb_lyrics_section.count() == 1
