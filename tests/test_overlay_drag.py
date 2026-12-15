@@ -289,3 +289,15 @@ def test_ghost_examples_only_appear_for_what_the_song_actually_has(tmp_path):
     a.chords = [Chord(1.0, "G")]; a.sections = [Section("Verso", 1, 2)]; vv.grab()
     assert set(vv._boxes) == {"metro", "chord", "section"}                   # la velocidad nunca se inventa
     w.close()
+
+
+def test_the_toolbar_is_not_shown_while_there_is_no_video():
+    from PySide6.QtCore import QSizeF
+    QApplication.instance() or QApplication([])
+    v = VideoView(OverlayConfig(toolbar="always")); v.resize(800, 500); v.show()
+    assert not v.bar.isVisibleTo(v)                                   # ni con «siempre»
+    v._native_size(QSizeF(1600, 900))
+    assert v.bar.isVisibleTo(v)                                       # y aparece al llegar el vídeo
+    h = VideoView(OverlayConfig(toolbar="hover")); h.resize(800, 500); h.show()
+    QTest.mouseMove(h.viewport(), QPoint(100, 100))
+    assert not h.bar.isVisibleTo(h)

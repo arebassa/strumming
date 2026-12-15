@@ -245,6 +245,8 @@ def test_overlay_toolbar_and_double_click():
     from PySide6.QtTest import QTest
     app = QApplication.instance() or QApplication([])
     w = _hud_window()
+    from PySide6.QtCore import QSizeF
+    w.vv._native_size(QSizeF(1600, 900))                        # con vídeo real; sin él no hay botonera
     w.orig_pos = lambda: 2.0
     # doble clic sobre el vídeo = el compás 1 empieza aquí
     QTest.mouseDClick(w.vv.viewport(), Qt.LeftButton, Qt.NoModifier, QPoint(200, 150))

@@ -450,7 +450,7 @@ class VideoView(QGraphicsView):
             self.video_item.setSize(size)
             self.scene().setSceneRect(self.video_item.boundingRect())
             self._fit()
-            self._place_bar()
+            self.refresh_bar()
 
     def _fit(self):
         if not self.video_item.size().isEmpty():
@@ -470,7 +470,9 @@ class VideoView(QGraphicsView):
         """Muestra u oculta la botonera según el ajuste."""
         mode = self.cfg.toolbar
         self._place_bar()
-        if mode == "always":
+        if self.scene().sceneRect().isEmpty():                 # sin vídeo no hay nada que controlar
+            self.bar.hide()
+        elif mode == "always":
             self.bar.show(); self.bar.raise_()
         elif mode == "never":
             self.bar.hide()
@@ -507,7 +509,7 @@ class VideoView(QGraphicsView):
             return
         self.viewport().setCursor(Qt.OpenHandCursor if self._grab_at(pt) else Qt.ArrowCursor)
         super().mouseMoveEvent(e)
-        if self.cfg.toolbar == "hover":
+        if self.cfg.toolbar == "hover" and not self.scene().sceneRect().isEmpty():
             self._place_bar(); self.bar.show(); self.bar.raise_()
             self._hide_timer.start()
 

@@ -9,6 +9,10 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+### Corregido
+- **Botonera del vídeo sin vídeo:** la botonera de la superposición (bandera, flechas, A−/A+, ojo, ajustes) se veía sobre la pantalla
+  negra al abrir la app; ahora solo aparece cuando hay un vídeo.
+
 
 ## [0.4.1] - 2026-12-15
 
