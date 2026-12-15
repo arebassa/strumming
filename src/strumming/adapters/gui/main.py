@@ -834,14 +834,17 @@ class MainWindow(QMainWindow):
             return
         self.analysis.click = s.copy()
         self._save("ajustes del clic", key="click")
+        self.practice.refresh_clicks()
 
     def _click_reset(self):
         if self.analysis is not None and self.analysis.click is not None:
             self.analysis.click = None
             self._save("restablecer el clic")
+        self.practice.refresh_clicks()
 
     def _click_make_default(self, s: ClickSettings):
         self.click_player.make_default(s)
+        self.practice.refresh_clicks()
         self.status.setText("Ajustes del clic guardados como predeterminados (para las canciones sin ajustes propios).")
 
     def _overlay_state(self, t: float):

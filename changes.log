@@ -9,6 +9,10 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+### Corregido
+- **Práctica:** si cambiabas los sonidos del clic (o los restablecías, o los guardabas como predeterminados) con la Práctica ya abierta,
+  seguía sonando el clic anterior hasta volver a entrar en el modo.
+
 ### Cambiado
 - **Diálogo de exportar rediseñado** en cuatro bloques (Qué parte · Velocidad · Sonido · Se dibuja sobre el vídeo): el tramo es un
   desplegable con sus campos, «Fija / Subida progresiva» y «Audio original / Stems de la Práctica» son selectores, y los sí/no son
