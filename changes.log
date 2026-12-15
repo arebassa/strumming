@@ -9,6 +9,9 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+
+## [0.5.2] - 2026-12-16
+
 ### Corregido
 - **Letra: una sección recién guardada no aparecía en el panel «Letra»**, que seguía diciendo «Aún no hay secciones» y no dejaba pegar
   acordes. Ahora el panel se actualiza al guardar, renombrar, ajustar o borrar una sección, y al entrar en el modo «Letra».
@@ -21,7 +24,6 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 - **Acordes: ya no se descolocan al hacer clic en ellos.** Pulsar un marcador de acorde con un pequeño temblor del ratón lo movía al instante
   del cursor; ahora hace falta arrastrar al menos 4 píxeles. Y con el imán activado, el acorde que arrastras se pega al pulso más cercano al
   soltarlo (sin imán sigue siendo libre).
-
 
 ## [0.5.1] - 2026-12-15
 
