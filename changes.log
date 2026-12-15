@@ -22,9 +22,13 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   (`cli.py` → `adapters/cli.py`) son adaptadores de entrada que solo llaman a los casos de uso a través de `bootstrap`.
   El diálogo de región de la mano lee el fotograma mediante un puerto nuevo (`FrameSource`) en vez de usar OpenCV.
   El lanzador `./strumming` y el script `strumming` de pyproject apuntan a `strumming.adapters.cli`.
+- **Arquitectura hexagonal, fase 4 (ADR 0003):** `MainWindow` deja de contener lógica de aplicación: el historial de deshacer/rehacer
+  (`application/edit_history.py`), integrar un análisis nuevo con lo corregido a mano y abrir una canción
+  (`application/song_service.py`) y las reglas de acordes «pegar al pulso» y «borrar anteriores al inicio» (`domain/chords.py`)
+  viven fuera de la ventana y se prueban sin interfaz. «Mostrar en el Finder» pasa por un puerto (`Desktop`) y su adaptador macOS.
 - `merge_keep_manual` (volver a analizar sin perder lo corregido) pasa al dominio (`domain/merge.py`).
 - El test de arquitectura exige también: la aplicación solo depende del dominio, los adaptadores no se conocen entre sí y la
-  interfaz/CLI no importan adaptadores de salida (excepción temporal: «Mostrar en Finder» en `main.py`, fase 4).
+  interfaz/CLI no importan adaptadores de salida .
 
 ### Añadido
 - **Motores intercambiables** (hoy en `bootstrap.py`): estirado del audio (`rubberband` por defecto o `ffmpeg-atempo`) y método de tempo

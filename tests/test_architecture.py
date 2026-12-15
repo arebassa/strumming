@@ -16,8 +16,8 @@ PKG = "strumming"
 IO_LIBS = {"cv2", "librosa", "scipy", "soundfile", "subprocess", "json", "sklearn", "numba"}
 DOMAIN_FORBIDDEN = IO_LIBS | {"PySide6", "threading"}
 APPLICATION_FORBIDDEN = IO_LIBS | {"PySide6"}
-# Excepción temporal (fase 4)
-UI_LIB_EXCEPTIONS = {"main.py": {"subprocess"}}     # «Mostrar en Finder» (se resuelve en la fase 4)
+# Excepciones por fichero {nombre: {librerías}}: ninguna desde la fase 4
+UI_LIB_EXCEPTIONS: dict = {}
 
 
 def _module_name(path: Path) -> str:

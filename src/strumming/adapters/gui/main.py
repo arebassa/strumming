@@ -7,7 +7,6 @@ import inspect
 import json
 import math
 import os
-import time as _time_mod
 import struct
 import sys
 import tempfile
@@ -26,12 +25,12 @@ from . import icons
 from ...domain import chords as chordlib
 from ... import __version__, bootstrap
 from ... import app as boot
-from ...domain.merge import merge_keep_manual
 from ...domain.grid import (bar_at, bar_pattern, bar_spans, dominant_pattern,
                     format_pattern, pattern_symbol, quantize, slot_label)
 from ...domain import click as clickmod
 from ...domain.click import ClickSettings
 from ...domain.models import DOWN, UP, Analysis, Chord, Grid, Strum
+from ...application.edit_history import EditHistory
 from ...application.slow_video import SlowVideo
 from ...domain import quality as Q
 from ...domain.timecodes import frame_times
@@ -201,12 +200,12 @@ def undoable(label: str, key: Optional[str] = None):
         def wrapper(self, *a, **k):
             if not variadic:
                 a = a[:npos]                 # las señales de Qt envían argumentos de más (valor, «checked»…)
-            self._act_depth += 1
+            self.history.depth += 1
             try:
                 return fn(self, *a, **k)
             finally:
-                self._act_depth -= 1
-                if self._act_depth == 0:
+                self.history.depth -= 1
+                if self.history.depth == 0:
                     self._record(label, key)
         return wrapper
     return deco
@@ -246,10 +245,7 @@ class MainWindow(QMainWindow):
         self._spans: dict = {}
         self._bar_items: dict = {}
         self._cur_bar = None
-        self._undo: list = []        # historial único de ediciones del análisis: (etiqueta, estado anterior, clave, instante)
-        self._redo: list = []
-        self._hist_base = None       # estado actual tal como lo conoce el historial
-        self._act_depth = 0
+        self.history = EditHistory()      # historial único de ediciones del análisis (ver application/edit_history.py)
         self._sel_seg = -1
         self._cur_seg = -2          # tramo que suena ahora (-1 = sin acorde aún, -3 = antes del inicio)
         self._k0 = 0                # nº de cambios anteriores al inicio fijado (no son tramos)
@@ -917,96 +913,55 @@ class MainWindow(QMainWindow):
         tempo y se mueve un poco al reanalizar o editar). Devuelve si movió alguno; el que llama guarda."""
         if not (self.analysis and self.chk_snap.isChecked()):
             return False
-        bt = self.timeline.chord_beat_times()
-        if bt is None or not self.analysis.chords:
+        if not chordlib.glue_to_beats(self.analysis.chords, self.timeline.chord_beat_times()):
             return False
-        cs = chordlib.sorted_chords(self.analysis.chords)
-        new = chordlib.follow_beats(self.analysis.chords, bt)
-        if all(abs(c.time - t) < 1e-9 for c, t in zip(cs, new)):
-            return False
-        for c, t in zip(cs, new):
-            c.time = t
-        self.analysis.chords.sort(key=lambda c: c.time)
         self.timeline.update()
         return True
 
     # ---------- historial (deshacer / rehacer) ----------
-    HISTORY_MAX = 100
-    COALESCE_S = 1.5          # ediciones continuas de un mismo control (p. ej. girar el BPM) = un solo paso
+    HISTORY_MAX = EditHistory.MAX
+    COALESCE_S = EditHistory.COALESCE_S
+
+    @property
+    def _undo(self) -> list:
+        return self.history.undo_stack
+
+    @property
+    def _redo(self) -> list:
+        return self.history.redo_stack
 
     def _snapshot(self):
-        a = self.analysis
-        if a is None:
-            return None
-        g = a.grid
-        return {"strums": tuple((x.time, x.kind, x.direction, x.manual) for x in a.strums),
-                "chords": tuple((c.time, c.name) for c in sorted(a.chords, key=lambda c: c.time)),
-                "start": a.start, "click": a.click.to_dict() if a.click else None,
-                "grid": (g.bpm, g.beats_per_bar, g.first_beat, g.subdivisions, g.anchored) if g else None,
-                "roi": tuple(a.roi) if a.roi else None, "av": a.av_offset, "warning": a.warning}
+        return self.history.snapshot(self.analysis)
 
     def _reset_history(self):
-        self._undo.clear(); self._redo.clear()
-        self._hist_base = self._snapshot()
+        self.history.reset(self.analysis)
         self._update_history_buttons()
 
     def _record(self, label: str, key: Optional[str] = None):
         """Llamar DESPUÉS de una edición: si algo cambió, queda un paso (con el estado anterior) y se vacía «rehacer»."""
-        if self._act_depth:
-            return
-        cur = self._snapshot()
-        if cur is None:
-            return
-        if self._hist_base is None:
-            self._hist_base = cur
-            return
-        if cur == self._hist_base:
-            return
-        now = _time_mod.monotonic()
-        top = self._undo[-1] if self._undo else None
-        if key and top and top[2] == key and now - top[3] < self.COALESCE_S:
-            self._undo[-1] = (top[0], top[1], key, now)         # mismo control, seguido: se amplía el paso anterior
-        else:
-            self._undo.append((label, self._hist_base, key, now))
-            del self._undo[:-self.HISTORY_MAX]
-        self._redo.clear()
-        self._hist_base = cur
-        self._update_history_buttons()
+        if self.history.record(self.analysis, label, key):
+            self._update_history_buttons()
 
-    def _restore(self, snap):
-        a = self.analysis
-        a.strums = [Strum(*t) for t in snap["strums"]]
-        a.chords = [Chord(t, n) for t, n in snap["chords"]]
-        a.start = snap["start"]
-        a.click = ClickSettings.from_dict(snap["click"]) if snap.get("click") else None
-        a.grid = Grid(*snap["grid"]) if snap["grid"] else None
-        a.roi, a.av_offset, a.warning = snap["roi"], snap["av"], snap["warning"]
-        self._hist_base = snap
-        self.set_analysis(a, keep_history=True)
+    def _after_history_step(self):
+        self.set_analysis(self.analysis, keep_history=True)
         self.timeline.sel_chord = -1
         self._save(record=False)
+        self._update_history_buttons()
 
     def undo(self):
-        if not (self.analysis and self._undo):
-            return
-        label, before, _k, _t = self._undo.pop()
-        self._redo.append((label, self._hist_base, None, 0.0))
-        self._restore(before)
-        self._update_history_buttons()
-        self.status.setText(f"Deshecho: {label}")
+        label = self.history.undo(self.analysis) if self.analysis else None
+        if label is not None:
+            self._after_history_step()
+            self.status.setText(f"Deshecho: {label}")
 
     def redo(self):
-        if not (self.analysis and self._redo):
-            return
-        label, after, _k, _t = self._redo.pop()
-        self._undo.append((label, self._hist_base, None, 0.0))
-        self._restore(after)
-        self._update_history_buttons()
-        self.status.setText(f"Rehecho: {label}")
+        label = self.history.redo(self.analysis) if self.analysis else None
+        if label is not None:
+            self._after_history_step()
+            self.status.setText(f"Rehecho: {label}")
 
     def _update_history_buttons(self):
-        u = self._undo[-1][0] if self._undo else None
-        r = self._redo[-1][0] if self._redo else None
+        u, r = self.history.undo_label, self.history.redo_label
         for b in (self.btn_undo_icon, self.btn_undo):
             b.setEnabled(u is not None)
         self.btn_redo_icon.setEnabled(r is not None)
@@ -1191,11 +1146,9 @@ class MainWindow(QMainWindow):
         a = self.analysis
         if not (a and a.start is not None):
             return
-        prior = [c for c in a.chords if c.time < a.start - 1e-6]
+        prior = chordlib.remove_before(a.chords, a.start)
         if not prior:
             return
-        for c in prior:
-            a.chords.remove(c)
         self._sel_seg = -1
         self.timeline.sel_chord = -1
         self._chords_edited()
@@ -1618,7 +1571,7 @@ class MainWindow(QMainWindow):
         self.speed.setValue(100)
         self.player.setSource(QUrl.fromLocalFile(str(self.video)))
         self.setWindowTitle(f"Strumming — {self.video.name}")
-        a = bootstrap.services().repository.load(self.video)
+        a = bootstrap.services().songs.open(self.video)
         if a:
             self.set_analysis(a)
         else:
@@ -1655,16 +1608,7 @@ class MainWindow(QMainWindow):
         if a.warning and self.analysis is not None and self.analysis.strums and not self._confirm_replace(a.warning):
             self.status.setText("Análisis descartado: se conserva el anterior.")
             return
-        old = self.analysis or bootstrap.services().repository.load(self.video)
-        if keep_manual:
-            a = merge_keep_manual(a, bootstrap.services().repository.load(self.video) or self.analysis)
-        elif old is not None:
-            a.chords = list(old.chords)       # reanalizar rasgueos nunca toca los acordes
-            a.start = old.start               # ni el inicio de la canción
-            a.click = old.click               # ni los ajustes del clic
-        if a.start is not None and a.grid is not None:
-            a.grid.first_beat, a.grid.anchored = a.start, True
-        bootstrap.services().repository.save(a, self.video)
+        a = bootstrap.services().songs.integrate(a, self.video, self.analysis, keep_manual)
         self.set_analysis(a, keep_history=True)
         self._record("reanálisis")
         n = len(a.strums); f = sum(s.kind == "fantasma" for s in a.strums)
@@ -1684,8 +1628,7 @@ class MainWindow(QMainWindow):
 
     def set_analysis(self, a: Analysis, keep_history: bool = False):
         self.analysis = a
-        if a.grid is None:
-            a.grid = bootstrap.services().tempo.estimate(a.strums, self.video)
+        bootstrap.services().songs.complete_grid(a, self.video)
         self._load_grid_widgets()
         self.timeline.set_data(a.duration, a.strums, a.grid)
         self.timeline.set_chords(a.chords)
@@ -2132,8 +2075,7 @@ class MainWindow(QMainWindow):
         show = box.addButton("Mostrar en el Finder", QMessageBox.ActionRole); box.addButton(QMessageBox.Ok)
         box.exec()
         if box.clickedButton() is show:
-            import subprocess
-            subprocess.run(["open", "-R", path])
+            bootstrap.services().desktop.reveal(Path(path))
 
     def _export_failed(self, msg: str):
         self._export_finished_ui()

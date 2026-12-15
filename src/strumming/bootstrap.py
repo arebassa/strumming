@@ -11,6 +11,7 @@ from typing import Optional
 from .adapters.ffmpeg import FFmpeg
 from .adapters.ffmpeg_atempo import FFmpegAtempo
 from .adapters.json_store import JsonSongRepository
+from .adapters.macos_desktop import MacDesktop
 from .adapters.librosa_audio import LibrosaAudio, LibrosaTempo
 from .adapters.opencv_hand import OpenCVHand, OpenCVVideo
 from .adapters.rubberband import RubberBand
@@ -18,6 +19,7 @@ from .adapters.strokes_tempo import StrokesTempo
 from .application.analyze_song import AnalyzeSong
 from .application.export_video import ExportVideo
 from .application.slow_video import SlowVideo
+from .application.song_service import SongService
 
 STRETCH, TEMPO = "stretch", "tempo"
 DEFAULTS = {STRETCH: "rubberband", TEMPO: "strokes"}
@@ -65,6 +67,8 @@ class Services:
     analyze: AnalyzeSong
     slow_video: SlowVideo
     export_video: ExportVideo
+    songs: SongService
+    desktop: MacDesktop
 
 
 def build(stretch: Optional[str] = None, tempo: Optional[str] = None) -> Services:
@@ -72,11 +76,13 @@ def build(stretch: Optional[str] = None, tempo: Optional[str] = None) -> Service
     stretcher = REGISTRY[STRETCH][stretch or _selected[STRETCH]]
     tempo_est = REGISTRY[TEMPO][tempo or _selected[TEMPO]]
     ff, audio, hand, video = FFmpeg(), LibrosaAudio(), OpenCVHand(), OpenCVVideo()
+    repository = JsonSongRepository()
     return Services(
-        probe=ff, inspector=video, audio=audio, hand=hand, repository=JsonSongRepository(), stretcher=stretcher, tempo=tempo_est,
+        probe=ff, inspector=video, audio=audio, hand=hand, repository=repository, stretcher=stretcher, tempo=tempo_est,
         analyze=AnalyzeSong(ff, video, audio, hand, tempo_est),
         slow_video=SlowVideo(ff, ff, stretcher, DEFAULTS[STRETCH]),
         export_video=ExportVideo(ff, ff, stretcher, ff),
+        songs=SongService(repository, tempo_est), desktop=MacDesktop(),
     )
 
 

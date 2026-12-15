@@ -107,6 +107,11 @@ class VideoComposer(Protocol):
         """Escribe `job.part`: el vídeo con la capa dibujada por `render(i, t)` (BGRA o None) y el audio indicado."""
 
 
+class Desktop(Protocol):
+    def reveal(self, path: Path) -> None:
+        """Muestra el archivo en el explorador de archivos del sistema."""
+
+
 class SongRepository(Protocol):
     def load(self, video: Path) -> Optional[Analysis]: ...
 
