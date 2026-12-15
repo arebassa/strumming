@@ -1,4 +1,9 @@
 #!/bin/bash
 # Lanzador: no depende de la instalación editable (macOS oculta el .pth).
+# Si existe el entorno rápido (fuera de ~/Documents, donde iCloud ralentiza la primera lectura de cada fichero) se usa ese;
+# si no, el venv del proyecto.
 DIR="$(cd "$(dirname "$0")" && pwd)"
-exec env PYTHONPATH="$DIR/src" "$DIR/venv/bin/python" -m strumming.adapters.cli "$@"
+FAST="$HOME/Library/Caches/strumming-build/venv"
+PY="$DIR/venv/bin/python"
+[ -x "$FAST/bin/python" ] && PY="$FAST/bin/python"
+exec env PYTHONPATH="$DIR/src" "$PY" -m strumming.adapters.cli "$@"
