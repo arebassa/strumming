@@ -31,8 +31,8 @@ class AnalyzeWorker(QThread):
                 raise _Cancelled()
             self.progress.emit(m, f)
         try:
-            from ..analyzer import analyze
-            out = analyze(self.video, roi=self.roi, progress=say, quality=self.quality)
+            from .. import bootstrap
+            out = bootstrap.services().analyze.run(self.video, roi=self.roi, progress=say, quality=self.quality)
             if not self._cancelled:
                 self.done.emit(out)
         except _Cancelled:
@@ -54,8 +54,8 @@ class SlowWorker(QThread):
 
     def run(self):
         try:
-            from ..slowdown import slow_video
-            out = slow_video(self.video, self.speed, progress=self.progress.emit, quality=self.quality)
+            from .. import bootstrap
+            out = bootstrap.services().slow_video.run(self.video, self.speed, progress=self.progress.emit, quality=self.quality)
             self.done.emit(str(out), self.speed)
         except Exception as e:
             self.failed.emit(str(e))

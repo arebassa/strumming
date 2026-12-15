@@ -11,7 +11,7 @@ pytest.importorskip("PySide6")
 from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from strumming import store  # noqa: E402
+from strumming.adapters import json_store as store  # noqa: E402
 from strumming.domain.models import Strum  # noqa: E402
 from strumming.ui.main import MainWindow  # noqa: E402
 

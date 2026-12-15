@@ -7,9 +7,7 @@ import cv2
 import pytest
 
 from strumming.domain import quality as Q
-from strumming.analyzer import analyze
-from strumming.export import export_video
-from strumming.slowdown import _cache_key, slow_video
+from support import analyze, cache_key as _cache_key, export_video, slow_video
 
 
 def _frames(path):
@@ -47,7 +45,7 @@ def test_max_quality_cache_key_is_the_historic_one(tone_video):
 
 @pytest.mark.parametrize("level", Q.LEVELS)
 def test_export_works_at_every_level(tone_video, tmp_path, level, monkeypatch):
-    import strumming.export as EX
+    import strumming.adapters.ffmpeg as EX
     seen = []
     real = subprocess.Popen
     monkeypatch.setattr(EX.subprocess, "Popen", lambda cmd, *a, **k: (seen.append(list(cmd)), real(cmd, *a, **k))[1])

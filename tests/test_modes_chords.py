@@ -11,7 +11,8 @@ from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from strumming.domain import chords as ch  # noqa: E402
-from strumming import store  # noqa: E402
+from strumming.adapters import json_store as store
+from strumming.domain.merge import merge_keep_manual  # noqa: E402
 from strumming.domain.models import Analysis, Chord, DOWN, Grid, SONORO, Strum, UP  # noqa: E402
 from strumming.ui.main import MainWindow  # noqa: E402
 
@@ -88,7 +89,7 @@ def test_mark_chord_snaps_saves_and_survives_reanalysis(tmp_path):
     w.first.setValue(1.1)
     assert [round(c.time, 2) for c in w.analysis.chords] == [2.0, 4.13]
     new = Analysis(str(w.video), 16.0, 30.0, [Strum(1.0)], grid=Grid(100.0))
-    assert [c.time for c in store.merge_keep_manual(new, w.analysis).chords] == [2.0, 4.13]
+    assert [c.time for c in merge_keep_manual(new, w.analysis).chords] == [2.0, 4.13]
 
 
 def test_mark_without_analysis_creates_one(tmp_path):
@@ -329,7 +330,7 @@ def test_start_survives_reanalysis_and_start_buttons_exist_in_both_modes(tmp_pat
     assert all(b.isVisibleTo(w) for b in w._start_trio_mark) and not w.btn_first.isVisibleTo(w)
     w.set_song_start(3.0)
     new = Analysis(str(w.video), 16.0, 30.0, [Strum(1.0)], grid=Grid(100.0))
-    m = store.merge_keep_manual(new, w.analysis)
+    m = merge_keep_manual(new, w.analysis)
     assert m.start == 3.0 and m.chords is not new.strums
 
 
@@ -679,16 +680,16 @@ def test_nudge_buttons_follow_their_column_while_resizing(tmp_path):
 
 def test_closing_the_window_stops_running_analysis_instead_of_aborting(tmp_path, monkeypatch):
     import time
-    from strumming import analyzer
+    from strumming.application.analyze_song import AnalyzeSong
     from strumming.ui.workers import AnalyzeWorker
     w = make_window(tmp_path)
     started = []
 
-    def slow_analyze(video, roi=None, progress=None, quality=None):
+    def slow_analyze(self, video, roi=None, use_video=True, progress=None, quality=None):
         started.append(1)
         for _ in range(1000):
             progress("x", 0.1); time.sleep(0.01)                  # 10 s si nadie lo detiene
-    monkeypatch.setattr(analyzer, "analyze", slow_analyze)
+    monkeypatch.setattr(AnalyzeSong, "run", slow_analyze)
     wk = AnalyzeWorker(w.video); w._worker = wk; wk.start()
     t0 = time.monotonic()
     while not started and time.monotonic() - t0 < 3:

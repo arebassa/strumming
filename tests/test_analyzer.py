@@ -1,8 +1,9 @@
 import json
 import pytest
-from strumming.analyzer import analyze
+from support import analyze
+from strumming.domain.merge import merge_keep_manual
 from strumming.domain.grid import estimate_grid
-from strumming import store
+from strumming.adapters import json_store as store
 
 
 def test_analyze_classifies_sonoro_fantasma_and_direction(strum_video):
@@ -53,7 +54,7 @@ def test_store_roundtrip_and_merge(strum_video, tmp_path):
     assert b.to_dict() == a.to_dict()
     json.loads(path.read_text())  # legible
     again = analyze(v)
-    merged = store.merge_keep_manual(again, b)
+    merged = merge_keep_manual(again, b)
     assert any(s.manual for s in merged.strums) and merged.grid == g
 
 
@@ -84,7 +85,7 @@ def test_warning_survives_roundtrip_and_save_keeps_backup(strum_video, tmp_path)
 def test_small_box_on_hand_is_a_seed_not_a_limit(strum_video):
     """Un cuadro pequeño sobre la mano (que sale de él en cada rasgueo) debe seguir
     la mano por todo su recorrido, como la región automática."""
-    from strumming.hand import seed_roi
+    from strumming.adapters.opencv_hand import seed_roi
     video, _ = strum_video
     seed = (265, 140, 110, 80)                      # trozo de la mano; ella sube y baja ±90 px
     full = seed_roi(video, seed)

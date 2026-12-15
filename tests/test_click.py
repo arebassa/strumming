@@ -5,8 +5,9 @@ import numpy as np
 import soundfile as sf
 
 from strumming.domain import click as ck
-from strumming import store
-from strumming.export import export_video
+from strumming.adapters import json_store as store
+from strumming.domain.merge import merge_keep_manual
+from support import export_video
 from strumming.domain.models import Analysis, Grid
 
 
@@ -121,7 +122,7 @@ def test_settings_are_saved_with_the_song_and_old_files_still_open(tmp_path):
 def test_reanalysis_keeps_the_click(tmp_path):
     a = Analysis("v", 10.0, 30.0, []); a.click = ck.ClickSettings.default(4, 2); a.click.at(0, 0).sound = "madera"
     new = Analysis("v", 10.0, 30.0, [])
-    assert store.merge_keep_manual(new, a).click.at(0, 0).sound == "madera"
+    assert merge_keep_manual(new, a).click.at(0, 0).sound == "madera"
 
 
 # ---------- exportación ----------
@@ -164,7 +165,7 @@ def test_export_click_with_a_trimmed_range_and_volume(tone_video, tmp_path):
 def test_export_click_without_original_audio(tone_video, tmp_path):
     silent = tmp_path / "mudo.mp4"
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(tone_video), "-an", "-c:v", "copy", str(silent)], check=True)
-    from strumming.export import probe_info
+    from support import probe_info
     assert not probe_info(silent).has_audio
     out = export_video(silent, tmp_path / "s.mp4", speed=1.0, click=[(1.0, "madera", 100)])
     assert probe_info(out).has_audio

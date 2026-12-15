@@ -24,18 +24,17 @@ from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication
 
 from . import icons
 from ..domain import chords as chordlib
-from .. import __version__, engines
+from .. import __version__, bootstrap
 from .. import app as boot
-from .. import store
+from ..domain.merge import merge_keep_manual
 from ..domain.grid import (bar_at, bar_pattern, bar_spans, dominant_pattern,
                     format_pattern, pattern_symbol, quantize, slot_label)
 from ..domain import click as clickmod
 from ..domain.click import ClickSettings
 from ..domain.models import DOWN, UP, Analysis, Chord, Grid, Strum
-from ..slowdown import clear_cache
+from ..application.slow_video import SlowVideo
 from ..domain import quality as Q
 from ..domain.timecodes import frame_times
-from ..export import probe_info
 from .click_dialog import ClickDialog
 from .exporter import ExportDialog, ExportWorker
 from .overlay import ANCHORS, ChordInfo, OverlayConfig, OverlayDialog, SpeedInfo, VideoView, speed_pct
@@ -257,8 +256,8 @@ class MainWindow(QMainWindow):
         self._last_commit = (0.0, "")
         self._orphans: list = []    # tareas abandonadas al cambiar de vídeo (siguen hasta terminar)
         self.settings = QSettings()
-        for _k in (engines.STRETCH, engines.TEMPO):              # motores elegidos la última vez
-            engines.select(_k, self.settings.value(f"engine/{_k}"))
+        for _k in (bootstrap.STRETCH, bootstrap.TEMPO):              # motores elegidos la última vez
+            bootstrap.select(_k, self.settings.value(f"engine/{_k}"))
         self.setAcceptDrops(True)
 
         self.player = QMediaPlayer(self)
@@ -711,13 +710,13 @@ class MainWindow(QMainWindow):
             act.setToolTip(Q.TIPS[lv]); qgrp.addAction(act); self.quality_actions[lv] = act
         self.quality_actions[self.quality].setChecked(True)
         self.engine_actions = {}
-        for kind, title in ((engines.STRETCH, "Motor de estirado del audio"), (engines.TEMPO, "Método de tempo")):
+        for kind, title in ((bootstrap.STRETCH, "Motor de estirado del audio"), (bootstrap.TEMPO, "Método de tempo")):
             me = m.addMenu(title); me.setToolTipsVisible(True)
             egrp = QActionGroup(self); egrp.setExclusive(True)
-            for eng in engines.choices(kind):
+            for eng in bootstrap.choices(kind):
                 act = add(me, eng.label, lambda *_, k=kind, n=eng.name: self._set_engine(k, n), checkable=True)
                 act.setToolTip(eng.tip); egrp.addAction(act); self.engine_actions[(kind, eng.name)] = act
-            self.engine_actions[(kind, engines.selected(kind))].setChecked(True)
+            self.engine_actions[(kind, bootstrap.selected(kind))].setChecked(True)
         m.addSeparator()
         add(m, "Cerrar ventana", self.close, "Ctrl+W")
         quit_act = add(m, "Salir de Strumming", QApplication.quit, "Ctrl+Q")
@@ -803,7 +802,7 @@ class MainWindow(QMainWindow):
 
     def _set_engine(self, kind: str, name: str):
         """Elige el motor (estirado de audio o método de tempo) y lo recuerda; vale desde la próxima tarea."""
-        name = engines.select(kind, name)
+        name = bootstrap.select(kind, name)
         self.settings.setValue(f"engine/{kind}", name)
         if hasattr(self, "engine_actions"):
             self.engine_actions[(kind, name)].setChecked(True)
@@ -1619,7 +1618,7 @@ class MainWindow(QMainWindow):
         self.speed.setValue(100)
         self.player.setSource(QUrl.fromLocalFile(str(self.video)))
         self.setWindowTitle(f"Strumming — {self.video.name}")
-        a = store.load(self.video)
+        a = bootstrap.services().repository.load(self.video)
         if a:
             self.set_analysis(a)
         else:
@@ -1656,20 +1655,20 @@ class MainWindow(QMainWindow):
         if a.warning and self.analysis is not None and self.analysis.strums and not self._confirm_replace(a.warning):
             self.status.setText("Análisis descartado: se conserva el anterior.")
             return
-        old = self.analysis or store.load(self.video)
+        old = self.analysis or bootstrap.services().repository.load(self.video)
         if keep_manual:
-            a = store.merge_keep_manual(a, store.load(self.video) or self.analysis)
+            a = merge_keep_manual(a, bootstrap.services().repository.load(self.video) or self.analysis)
         elif old is not None:
             a.chords = list(old.chords)       # reanalizar rasgueos nunca toca los acordes
             a.start = old.start               # ni el inicio de la canción
             a.click = old.click               # ni los ajustes del clic
         if a.start is not None and a.grid is not None:
             a.grid.first_beat, a.grid.anchored = a.start, True
-        store.save(a, self.video)
+        bootstrap.services().repository.save(a, self.video)
         self.set_analysis(a, keep_history=True)
         self._record("reanálisis")
         n = len(a.strums); f = sum(s.kind == "fantasma" for s in a.strums)
-        self.status.setText(f"{n} rasgueos ({n - f} sonoros, {f} fantasma). Guardado en {store.sidecar_path(self.video).name}"
+        self.status.setText(f"{n} rasgueos ({n - f} sonoros, {f} fantasma). Guardado en {bootstrap.services().repository.location(self.video).name}"
                             + ("  ⚠ " + a.warning if a.warning else ""))
 
     def mark_roi(self):
@@ -1686,12 +1685,12 @@ class MainWindow(QMainWindow):
     def set_analysis(self, a: Analysis, keep_history: bool = False):
         self.analysis = a
         if a.grid is None:
-            a.grid = engines.estimate_grid(a.strums, self.video)
+            a.grid = bootstrap.services().tempo.estimate(a.strums, self.video)
         self._load_grid_widgets()
         self.timeline.set_data(a.duration, a.strums, a.grid)
         self.timeline.set_chords(a.chords)
         if not keep_history and self._follow_grid() and self.video:
-            store.save(a, self.video)
+            bootstrap.services().repository.save(a, self.video)
         self._update_start_flag()
         self._sync_scrollbar()
         self.timeline.set_quantized(self.chk_quant.isChecked() and a.grid is not None)
@@ -1874,7 +1873,7 @@ class MainWindow(QMainWindow):
         self._save(label)
     def _save(self, label: str = "edición", key: Optional[str] = None, record: bool = True):
         if self.analysis and self.video:
-            store.save(self.analysis, self.video)
+            bootstrap.services().repository.save(self.analysis, self.video)
         if record:
             self._record(label, key)
 
@@ -2095,7 +2094,7 @@ class MainWindow(QMainWindow):
     def start_export(self, out: Path, speed: float, start: float, end, max_height, metro: bool, chords: bool, nxt=None,
                      click: bool = False, speed_label: Optional[bool] = None):
         """Calcula la capa de cada fotograma en el hilo principal y lanza la exportación en segundo plano."""
-        info = probe_info(self.video)
+        info = bootstrap.services().probe.info(self.video)
         times = frame_times(info, speed, start, end)
         cfg = dataclasses.replace(self.overlay_cfg, enabled=metro, chord_enabled=chords, chord_next=nxt if nxt is not None else self.overlay_cfg.chord_next,
                                   speed_enabled=self.overlay_cfg.speed_enabled if speed_label is None else speed_label)
@@ -2146,7 +2145,7 @@ class MainWindow(QMainWindow):
         self.status.setText("Exportación cancelada.")
 
     def clear_cache_clicked(self):
-        n = clear_cache()
+        n = SlowVideo.clear_cache()
         self.status.setText(f"Caché vaciada ({n} archivos)")
 
     # ---------- estado ----------

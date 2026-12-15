@@ -2,7 +2,8 @@
 import numpy as np
 import pytest
 
-from strumming import hand
+from strumming.adapters import opencv_hand as hand
+from strumming.domain.strokes import strokes_from_track
 
 
 def _size(video):
@@ -40,7 +41,7 @@ def test_tracking_gives_the_same_strokes_with_either_reader(strum_video):
     t_cv = hand.track_hand(strum_video, roi=roi)                  # por defecto: OpenCV (referencia)
     t_ff = hand.track_hand(strum_video, roi=roi, decoder="auto")
     assert abs(len(t_cv.times) - len(t_ff.times)) <= 1
-    s_cv, s_ff = hand.strokes_from_track(t_cv), hand.strokes_from_track(t_ff)
+    s_cv, s_ff = strokes_from_track(t_cv), strokes_from_track(t_ff)
     assert len(s_cv) > 10 and abs(len(s_cv) - len(s_ff)) <= max(2, len(s_cv) // 10)
     # cada rasgueo de uno tiene su pareja en el otro, con la misma dirección
     tb = np.array([s.time for s in s_ff])

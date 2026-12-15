@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from strumming.slowdown import slow_video
+from support import slow_video
 
 SR = 44100
 EVENTS = [1.0, 2.5, 4.0]          # destello de imagen y clic de audio en el mismo instante

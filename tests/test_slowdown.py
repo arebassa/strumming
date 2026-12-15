@@ -1,7 +1,7 @@
 import subprocess
 import numpy as np
 import soundfile as sf
-from strumming.slowdown import slow_video
+from support import slow_video
 
 
 def duration(p):

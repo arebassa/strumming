@@ -6,7 +6,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
-from strumming import store
+from strumming.adapters import json_store as store
 from strumming.domain.models import DOWN, SONORO, UP, Analysis, Chord, Grid, Strum
 from strumming.ui.main import MainWindow
 

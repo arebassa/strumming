@@ -8,7 +8,8 @@ import pytest
 import soundfile as sf
 
 from strumming.domain.timecodes import target_size
-from strumming.export import Cancelled, export_video, probe_info
+from strumming.application.errors import Cancelled
+from support import export_video, probe_info
 
 W, H = 320, 240        # tamaño de tone_video
 

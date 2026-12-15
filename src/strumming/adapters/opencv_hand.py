@@ -1,4 +1,4 @@
-"""Seguimiento de la mano de rasgueo por movimiento + color de piel.
+"""Adaptador `HandTracker` con OpenCV: seguimiento de la mano de rasgueo por movimiento + color de piel.
 
 Se descartó MediaPipe como método principal tras probar con un vídeo real: la
 mano sale grande, muy desenfocada y parcialmente cortada por el encuadre, y los
@@ -17,7 +17,8 @@ import numpy as np
 from scipy.ndimage import uniform_filter1d
 from scipy.signal import find_peaks
 
-from .domain.strokes import HandTrack, Stroke, strokes_from_track  # noqa: F401  (se reexportan para quien ya los importaba de aquí)
+from ..domain import quality as Q
+from ..domain.strokes import HandTrack
 
 WORK_W = 480  # ancho de trabajo
 FLOW_THREADS = 4       # parejas de fotogramas cuyo flujo óptico se calcula a la vez (son independientes entre sí)
@@ -228,3 +229,22 @@ def track_hand(video, roi: Optional[tuple] = None,
     return HandTrack(np.arange(len(vel)) / fps, np.array(vel), fps, scale, tuple(roi))
 
 
+class OpenCVHand:
+    """Implementa `HandTracker`: el nivel de calidad decide cómo se leen los fotogramas (ver `domain/quality.py`)."""
+
+    def seed_roi(self, video, seed: tuple, quality: str) -> tuple:
+        return seed_roi(video, seed, decoder=Q.roi_decoder(quality))
+
+    def track(self, video, roi, progress, quality: str) -> HandTrack:
+        return track_hand(video, roi=roi, progress=progress, decoder=Q.track_decoder(quality), roi_decoder=Q.roi_decoder(quality))
+
+
+class OpenCVVideo:
+    """Implementa `VideoInspector`: fps y duración como los lee OpenCV."""
+
+    def fps_and_duration(self, video) -> tuple[float, float]:
+        cap = cv2.VideoCapture(str(video))
+        fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+        n = cap.get(cv2.CAP_PROP_FRAME_COUNT)
+        cap.release()
+        return fps, n / fps

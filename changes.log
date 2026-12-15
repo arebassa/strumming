@@ -14,11 +14,18 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   acordes, calidad, clic, rasgueos, cruce de audio y vídeo, tiempos de exportación). Sin cambios de comportamiento.
 - La mediana móvil de la cuadrícula ya no depende de scipy (mismo resultado, comprobado con una prueba).
 - Un test de arquitectura impide que el dominio importe librerías externas (OpenCV, librosa, scipy, Qt, subprocess…).
+- **Arquitectura hexagonal, fase 2 (ADR 0003):** puertos (`application/ports.py`), casos de uso (`AnalyzeSong`, `SlowVideo`,
+  `ExportVideo`) y adaptadores (`adapters/`: ffmpeg, rubberband, ffmpeg_atempo, librosa_audio, strokes_tempo, opencv_hand,
+  json_store). `bootstrap.py` es la única raíz de composición y sustituye a `engines.py`, `analyzer.py`, `slowdown.py`,
+  `export.py`, `hand.py`, `audio.py` y `store.py`. La CLI, los hilos y la ventana llaman a los casos de uso. Sin cambios visibles.
+- `merge_keep_manual` (volver a analizar sin perder lo corregido) pasa al dominio (`domain/merge.py`).
+- El test de arquitectura exige también: la aplicación solo depende del dominio, los adaptadores no se conocen entre sí y la
+  interfaz/CLI no importan adaptadores de salida (excepción temporal: `roi_dialog.py`, fase 3).
 
 ### Añadido
-- **Motores intercambiables** (`engines.py`): estirado del audio (`rubberband` por defecto o `ffmpeg-atempo`) y método de tempo
+- **Motores intercambiables** (hoy en `bootstrap.py`): estirado del audio (`rubberband` por defecto o `ffmpeg-atempo`) y método de tempo
   (`strokes`, el de siempre, o `librosa`). Se eligen en Archivo → «Motor de estirado del audio» / «Método de tempo» y con
-  `slow --stretch` / `analyze --tempo`. Añadir otro es escribir una función y registrarla.
+  `slow --stretch` / `analyze --tempo`. Añadir otro es escribir un adaptador y registrarlo.
 
 
 ## [0.1.0] - 2026-12-15
