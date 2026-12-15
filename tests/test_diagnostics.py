@@ -82,3 +82,13 @@ def test_saving_writes_valid_json(tmp_path):
     data = json.loads(out.read_text(encoding="utf-8"))
     assert data["formato"] == 1 and data["generado"] and data["análisis"]["hay_análisis"] and not (tmp_path / "sub" / "info.json.part").exists()
     w.close()
+
+
+def test_nudging_and_marking_chords_leave_a_trace_in_the_log(tmp_path):
+    w = window(tmp_path)
+    w._nudge_chord(1, -1)                                          # C a 3,1 s: ‹ lo deja en su pulso
+    w.orig_pos = lambda: 7.0; w._mark_chord()
+    texts = [e["texto"] for e in diagnostics.LOG.as_list() if e["tipo"] == "acción"]
+    assert any("mover acorde 1" in t and "‹" in t and "3.1 →" in t for t in texts)
+    assert any("marcar acorde en 7.0" in t and "imán sí" in t for t in texts)
+    w.close()

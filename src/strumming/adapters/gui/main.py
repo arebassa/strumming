@@ -439,6 +439,8 @@ class MainWindow(QMainWindow):
             return
         t = self.orig_pos()
         c = self.timeline.add_chord_at(t, snap=self.chk_snap.isChecked())
+        diagnostics.LOG.add("acción", f"marcar acorde en {round(t, 4)} (imán {'sí' if self.chk_snap.isChecked() else 'no'}): "
+                                      f"{'ya había uno' if c is None else round(c.time, 4)}")
         if c is None:
             self.status.setText("Ya hay un cambio de acorde ahí.")
             return
@@ -450,8 +452,14 @@ class MainWindow(QMainWindow):
         bt = self.timeline.chord_beat_times()
         if not a or bt is None:
             self.status.setText("Hace falta una cuadrícula para mover los cambios por pulsos.")
+            diagnostics.LOG.add("acción", f"mover acorde {i} ({'‹' if direction < 0 else '›'}): sin cuadrícula")
             return
-        new = chordlib.shift_by_beats(chordlib.sorted_chords(a.chords), i, direction, cascade, bt, a.duration)
+        cs = chordlib.sorted_chords(a.chords)
+        before = cs[i].time if 0 <= i < len(cs) else None
+        new = chordlib.shift_by_beats(cs, i, direction, cascade, bt, a.duration)
+        diagnostics.LOG.add("acción", f"mover acorde {i} «{cs[i].name if 0 <= i < len(cs) else '?'}» con {'‹' if direction < 0 else '›'}"
+                                      f"{' (y los siguientes)' if cascade else ''}: {before} → {None if new is None else round(new[i], 4)}"
+                                      f"{' (no se pudo)' if new is None else ''}")
         if new is None:
             self.status.setText("No se puede mover más en esa dirección." if not cascade else
                                 "No se puede mover más en esa dirección: algún cambio saldría del vídeo.")
