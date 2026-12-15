@@ -914,6 +914,11 @@ class MainWindow(QMainWindow):
         if p:
             self.open_video(p)
 
+    def quit_app(self):
+        """Salir de la aplicación: cierra la ventana (que detiene las tareas en marcha) y termina el bucle de eventos."""
+        if self.close():
+            QApplication.quit()
+
     def closeEvent(self, e):
         """Al cerrar, las tareas en segundo plano se detienen antes: un hilo destruido en marcha aborta toda la aplicación."""
         ws = ([self._worker] if self._worker else []) + list(self._orphans)

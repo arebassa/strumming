@@ -10,6 +10,7 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 ## [Sin publicar]
 
 ### Corregido
+- **⌘Q y «Salir de Strumming» no cerraban la aplicación (macOS):** Qt tomaba «Quitar el bucle» por la acción de salir (por contener «quit») y la enlazaba al elemento nativo. Ahora todas las acciones del menú tienen rol explícito y «Salir» cierra la ventana y sale.
 - Al ejecutar desde el código (`./strumming gui …`), el menú de la aplicación en macOS decía «Python»; ahora dice «Strumming».
 - El lápiz ✎ bajo un rasgueo de la línea de tiempo (rasgueo corregido o añadido a mano) ahora tiene tooltip que lo explica.
 

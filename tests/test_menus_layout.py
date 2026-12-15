@@ -325,3 +325,13 @@ def test_inspector_can_be_collapsed_in_any_mode_and_is_remembered(tmp_path):
     assert not w.inspector.isVisibleTo(w)                        # la elección vale para todos los modos
     w.btn_panel.click()                                          # (no dejar el ajuste de prueba)
     w.close()                                                    # y sin dejar el foco en una ventana abierta
+
+
+def test_only_the_quit_action_has_a_special_macos_role():
+    """Qt adivina el rol por el texto: «Quitar el bucle» contiene «quit» y se enlazaba al «Salir» nativo (⌘Q no salía)."""
+    from PySide6.QtGui import QAction
+    w = MainWindow()
+    roles = {t: a.menuRole() for t, a in w._acts.items()}
+    assert roles["Salir de Strumming"] == QAction.QuitRole
+    assert [t for t, r in roles.items() if r != QAction.NoRole] == ["Salir de Strumming"]
+    w.close()

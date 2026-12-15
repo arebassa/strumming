@@ -13,12 +13,15 @@ def build_menu(win) -> None:
     """Barra de menús de la ventana principal; las acciones quedan en `win._acts` por nombre."""
     mb = win.menuBar()
 
-    def add(menu, text, slot, shortcut=None, checkable=False):
+    def add(menu, text, slot, shortcut=None, checkable=False, role=None):
         act = QAction(text, win)
         win._acts[text] = act
         if shortcut is not None:
             act.setShortcut(shortcut if not isinstance(shortcut, str) else QKeySequence(shortcut))
         act.setCheckable(checkable)
+        # Rol explícito ANTES de añadirla al menú. Por defecto ninguno: Qt, si no, lo adivina por el texto, y «Quitar el bucle»
+        # (contiene «quit») se enlazaba al «Salir» nativo de macOS, de modo que ⌘Q ejecutaba esa acción en vez de salir.
+        act.setMenuRole(QAction.NoRole if role is None else role)
         act.triggered.connect(slot)
         menu.addAction(act)
         return act
@@ -55,8 +58,8 @@ def build_menu(win) -> None:
         win.engine_actions[(kind, bootstrap.selected(kind))].setChecked(True)
     m.addSeparator()
     add(m, "Cerrar ventana", win.close, "Ctrl+W")
-    quit_act = add(m, "Salir de Strumming", QApplication.quit, "Ctrl+Q")
-    quit_act.setMenuRole(QAction.QuitRole)               # en macOS va al menú de la aplicación, con su ⌘Q de siempre
+    # en macOS va al menú de la aplicación, con su ⌘Q de siempre; cierra las ventanas (y sus tareas) antes de salir
+    add(m, "Salir de Strumming", lambda *_: win.quit_app(), "Ctrl+Q", role=QAction.QuitRole)
 
     m = mb.addMenu("Edición")
     win.act_undo = add(m, "Deshacer", win.undo, QKeySequence.Undo)
