@@ -5,12 +5,12 @@ from __future__ import annotations
 
 from typing import Optional
 
-from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtCore import QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (QCheckBox, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QSlider, QSpinBox, QVBoxLayout,
                                QWidget)
 
-from ...domain.practice import CLICK, MixState, SILENCE_DB, SILENCE_RANGE, StairPlan, stem_label
+from ...domain.practice import CLICK, MixState, SILENCE_DB, SILENCE_RANGE, STEM_ORDER, StairPlan, present_stems, stem_label
 from . import icons
 from .panels import Panel
 from .widgets import hbox, icon_button
@@ -172,12 +172,15 @@ class PracticePanel(Panel):
         self.spin_silence = QSpinBox(); self.spin_silence.setRange(*SILENCE_RANGE); self.spin_silence.setSuffix(" dB")
         self.spin_silence.setValue(silence_db); self.spin_silence.setFixedWidth(96)
         self.spin_silence.setToolTip("Un stem con un nivel medio por debajo de esto no se muestra en el mezclador")
-        self.spin_silence.editingFinished.connect(lambda: self.silenceChanged.emit(self.spin_silence.value()))
+        self._silence_timer = QTimer(self); self._silence_timer.setSingleShot(True); self._silence_timer.setInterval(500)
+        self._silence_timer.timeout.connect(lambda: self.silenceChanged.emit(self.spin_silence.value()))
+        self.spin_silence.valueChanged.connect(lambda *_: self._silence_timer.start())       # se aplica al dejar de cambiarlo
+        self.lbl_levels = QLabel(""); self.lbl_levels.setTextFormat(Qt.RichText); self.lbl_levels.setWordWrap(True)
         hint = QLabel("Más bajo = se muestran también los stems casi vacíos (suelen ser restos de otros instrumentos). "
                       f"Por debajo de {int(SILENCE_RANGE[0])} dB no se guardan.")
         hint.setObjectName("hint"); hint.setWordWrap(True)
         adv = QVBoxLayout(); adv.setSpacing(6)
-        adv.addLayout(hbox(QLabel("Umbral de silencio de los stems"), self.spin_silence)); adv.addWidget(hint)
+        adv.addLayout(hbox(QLabel("Umbral de silencio de los stems"), self.spin_silence)); adv.addWidget(hint); adv.addWidget(self.lbl_levels)
         self.advanced = QFrame(); self.advanced.setLayout(adv); self.advanced.setVisible(False)
         self.btn_advanced = QPushButton("▸  Avanzado"); self.btn_advanced.setObjectName("disclosure"); self.btn_advanced.setCheckable(True)
         self.btn_advanced.setFlat(True); self.btn_advanced.setCursor(Qt.PointingHandCursor)
@@ -229,6 +232,20 @@ class PracticePanel(Panel):
             self.mixer.addWidget(row); self.rows[n] = row
         self.show_solo(mix.solo)
         self.set_ready(True)
+
+    def set_levels(self, levels_db: dict, floor: float) -> None:
+        """Nivel medio de cada stem separado, para elegir el umbral: los que quedan por debajo se marcan como ocultos."""
+        names = present_stems(levels_db, -1000.0)
+        rows = [f"{stem_label(n)}: <b>{levels_db[n]:.0f} dB</b>" + ("" if levels_db[n] > floor else " <span style='color:#d99a3d'>(oculto)</span>")
+                for n in names]
+        lost = [stem_label(n) for n in STEM_ORDER if n not in levels_db]
+        text = "Nivel de cada stem en esta canción:<br>" + "<br>".join(rows)
+        if lost:
+            text += f"<br>Sin sonido (menos de {int(SILENCE_RANGE[0])} dB): {', '.join(lost)}"
+        self.lbl_levels.setText(text)
+        for n, row in self.rows.items():
+            if n in levels_db:
+                row.check.setToolTip(row.check.toolTip() + f"\nNivel medio del stem: {levels_db[n]:.0f} dB")
 
     def set_mix(self, mix: MixState) -> None:
         for n, row in self.rows.items():

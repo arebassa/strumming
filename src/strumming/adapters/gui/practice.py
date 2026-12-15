@@ -243,6 +243,7 @@ class PracticeController(QObject):
         w.unsetCursor()
         self.session = PracticeSession(engine, stems, self._load_state())
         self.panel.set_stems(names + [CLICK], self.session.mix)
+        self.panel.set_levels(stems.levels_db, stems.floor)
         self.panel.set_plan(self.session.plan)
         self.panel.chk_practice_video.setChecked(self.show_video)
         self.panel.chk_count_in.setChecked(self.count_in)

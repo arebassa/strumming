@@ -298,10 +298,12 @@ def test_silence_threshold_in_advanced_decides_which_stems_are_shown(tmp_path):
     assert list(p.rows) == ["guitar", "vocals", "click"] and not p.advanced.isVisibleTo(p)
     p.btn_advanced.setChecked(True)
     assert p.advanced.isVisibleTo(p)
-    p.spin_silence.setValue(-75); p.spin_silence.editingFinished.emit()           # el bajo casi vacío entra
+    p.spin_silence.setValue(-75); p._silence_timer.timeout.emit()                 # el bajo casi vacío entra
     assert w.practice.active and list(p.rows) == ["guitar", "vocals", "bass", "click"]
     assert w.settings.value("practice/silence_db", type=int) == -75
-    p.spin_silence.setValue(-40); p.spin_silence.editingFinished.emit()
+    p.spin_silence.setValue(-40); p._silence_timer.timeout.emit()
+    assert "Bajo: <b>-70 dB</b> <span style='color:#d99a3d'>(oculto)</span>" in p.lbl_levels.text() and "Guitarra: <b>-20 dB</b>" in p.lbl_levels.text()
+    assert "Batería" in p.lbl_levels.text() and "Nivel medio del stem: -20 dB" in p.rows["guitar"].check.toolTip()
     assert list(p.rows) == ["guitar", "vocals", "click"]
     sel = w.practice.export_selection()
     assert sel and Path("b.wav") not in sel[0]
