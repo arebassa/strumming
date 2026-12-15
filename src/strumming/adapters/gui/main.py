@@ -179,8 +179,8 @@ class MainWindow(QMainWindow):
                            sec("Cuadrícula e inicio", self.grid_panel, "rasgueos"),
                            sec("Ajustar en bloque", self.block_panel, "rasgueos"),
                            sec("Patrón dominante · ( ) = fantasma", self.pattern, "rasgueos"),
-                           sec("Compases (clic para ir)", self.bars_panel, "ver", "ralentizar", "rasgueos", "practica", stretch=1),
                            sec("", self.practice_panel, "practica"),
+                           sec("Compases (clic para ir)", self.bars_panel, "ver", "ralentizar", "rasgueos", "practica", stretch=1),
                            sec("Marcar cambios", self.mark_panel, "marcar"),
                            sec("Nombrar", self.name_panel, "nombrar"),
                            sec("", self.segs_panel, "marcar", "nombrar", stretch=1)):

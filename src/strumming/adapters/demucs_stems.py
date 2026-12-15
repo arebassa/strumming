@@ -2,7 +2,7 @@
 
 PyTorch pesa ~600 MB, así que NO va dentro de la app: se instala bajo demanda en un entorno propio
 (`~/Library/Application Support/Strumming/stems-env`) y la separación se ejecuta con el intérprete de ese entorno, en un proceso
-aparte. Los stems quedan en `~/Library/Caches/strumming/stems/<clave>/`. Ver ADR 0004."""
+aparte. Los stems con sonido quedan en `~/Library/Caches/strumming/stems/<clave>/` (24 bits). Ver ADR 0004."""
 from __future__ import annotations
 
 import hashlib
@@ -19,7 +19,7 @@ import numpy as np
 import soundfile as sf
 
 from ..application.errors import Cancelled
-from ..domain.practice import StemSet
+from ..domain.practice import SILENCE_DB, StemSet
 
 MODEL = "htdemucs_6s"
 ENV_DIR = Path.home() / "Library" / "Application Support" / "Strumming" / "stems-env"
@@ -154,7 +154,7 @@ class DemucsStems:
                     if m:
                         progress(f"Separando el audio en stems ({device})…", min(0.95, int(m.group(1)) / 100 * 0.93 + 0.02))
 
-                rc, tail = _stream([str(py), "-m", "demucs", "-n", MODEL, "-d", device, "--float32", "-o", str(work), str(wav)],
+                rc, tail = _stream([str(py), "-m", "demucs", "-n", MODEL, "-d", device, "--int24", "-o", str(work), str(wav)],
                                    on_text, cancel)
                 if rc == 0:
                     break
@@ -170,8 +170,10 @@ class DemucsStems:
                 shutil.rmtree(folder)
             folder.mkdir(parents=True)
             for f in sorted(out.glob("*.wav")):
-                shutil.move(str(f), str(folder / f.name))
-                levels[f.stem] = _level_db(folder / f.name)
+                db = _level_db(f)
+                if db > SILENCE_DB:                       # los stems vacíos no se guardan (ocuparían decenas de MB sin servir)
+                    shutil.move(str(f), str(folder / f.name))
+                    levels[f.stem] = db
             (folder / "stems.json").write_text(json.dumps({"model": MODEL, "levels": levels}, indent=1))
         finally:
             shutil.rmtree(work, ignore_errors=True)

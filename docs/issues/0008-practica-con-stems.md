@@ -1,20 +1,20 @@
 # Fases (tracer bullets) del PRD 0008 — Práctica con stems
 
-Estado a 2026-12-15: ninguna fase empezada. Archivo local, igual que las fases de los PRD anteriores (`README.md`).
+Estado a 2026-12-15: las 9 fases están implementadas en la rama `practica` y verificadas sin pantalla y con el vídeo real; lo marcado como «sin validar» necesita que una persona lo pruebe tocando. Archivo local, igual que las fases de los PRD anteriores (`README.md`).
 Padre: `docs/prd/0008-practica-con-stems.md`. Decisión: `docs/adr/0004-practica-con-stems-y-audio-propio.md`.
 Vocabulario: `CONTEXT.md` (Stem, Práctica, Escalón, Cuadrícula, Superposición).
 
 | # | Fase | Tipo | Bloqueada por | Historias | Estado |
 |---|------|------|---------------|-----------|--------|
-| 1 | Separar la canción en stems (instalación bajo demanda y caché) | AFK | — | 2–4, 29–32 | Pendiente |
-| 2 | Motor de audio: un stem ralentizado en vivo | HITL | — | 8–12, 14, 15, 38 | Pendiente. **Calidad y latencia a oído** |
-| 3 | Modo Práctica en la ventana (vídeo mudo siguiendo al audio) | HITL | 1, 2 | 1, 13, 14, 28, 31 | Pendiente. **Sensación al tocar sin validar** |
-| 4 | Mezclador: interruptor y volumen por stem | AFK | 3 | 5–7 | Pendiente |
-| 5 | Clic del metrónomo en el mezclador y cuenta atrás | AFK | 4 | 16–18 | Pendiente |
-| 6 | Interruptor «Ver vídeo» (solo la superposición) | HITL | 3 | 25–27 | Pendiente. **Legibilidad sin validar** |
-| 7 | Subida progresiva con escalera | HITL | 3 | 19–24 | Pendiente. **Si ayuda al practicar, sin validar** |
-| 8 | Exportar con los stems elegidos (velocidad fija) | AFK | 1, 4 | 33, 34, 36 | Pendiente |
-| 9 | Exportar la subida completa | AFK | 7, 8 | 35, 37 | Pendiente |
+| 1 | Separar la canción en stems (instalación bajo demanda y caché) | AFK | — | 2–4, 29–32 | Hecha y probada (caché, presencia, fallo, instalación bajo demanda; separación real de «Quan Somrius»: 84 s en 9 s) |
+| 2 | Motor de audio: un stem ralentizado en vivo | HITL | — | 8–12, 14, 15, 38 | Hecha y probada con Rubber Band real (tono, velocidad en vivo, bucle, clic). **Calidad a oído sin validar** |
+| 3 | Modo Práctica en la ventana (vídeo mudo siguiendo al audio) | HITL | 1, 2 | 1, 13, 14, 28, 31 | Hecha y probada (ventana con motor falso y e2e con el vídeo real: vídeo y audio a ≤ 30 ms). **Sensación al tocar sin validar** |
+| 4 | Mezclador: interruptor y volumen por stem | AFK | 3 | 5–7 | Hecha y probada |
+| 5 | Clic del metrónomo en el mezclador y cuenta atrás | AFK | 4 | 16–18 | Hecha y probada |
+| 6 | Interruptor «Ver vídeo» (solo la superposición) | HITL | 3 | 25–27 | Hecha y probada. **Legibilidad sin validar** |
+| 7 | Subida progresiva con escalera | HITL | 3 | 19–24 | Hecha y probada (e2e: 60→70→80 %). **Si ayuda al practicar, sin validar** |
+| 8 | Exportar con los stems elegidos (velocidad fija) | AFK | 1, 4 | 33, 34, 36 | Hecha y probada con ffmpeg real |
+| 9 | Exportar la subida completa | AFK | 7, 8 | 35, 37 | Hecha y probada con ffmpeg real (duración y alineación) |
 
 ---
 
@@ -205,3 +205,20 @@ Exportar un único vídeo con la progresión ya hecha: cada escalón repetido su
 ### Blocked by
 - 7. Subida progresiva con escalera
 - 8. Exportar con los stems elegidos
+
+
+---
+
+## Pendiente de validar por una persona
+- Cómo suena la guitarra sola a 60–80 % (calidad del estirado y de la separación) y que no quedan restos de voz.
+- Que el vídeo mudo y el sonido van juntos al tocar (medido ≤ 30 ms en pruebas, pero no a ojo), y que al cambiar de bucle o saltar no se nota el vídeo.
+- Que la subida por escalones se siente bien y la escalera se entiende; que la cuenta atrás entra a tiempo.
+- La instalación bajo demanda de PyTorch desde la propia app (se probó el adaptador con un entorno ya creado, no el diálogo de confirmación con la descarga).
+- Legibilidad de la superposición con el vídeo apagado, y de la etiqueta «60 % · escalón 2/5» en el vídeo exportado.
+
+## Notas de implementación
+- Motor: `application/live_player.py` (lógica pura, probada con un estirador falso) + `adapters/rubberband_live.py` (ctypes sobre
+  `librubberband`, motor fino) + `adapters/gui/audio_sink.py` (`QAudioSink` en modo «pull»).
+- La separación se ejecuta con el intérprete del entorno propio (`STRUMMING_STEMS_PYTHON` lo sustituye, p. ej. para pruebas).
+- Para exportar la subida, el audio de cada escalón se recorta a la duración exacta de su imagen y se une aparte, de forma continua,
+  para que no se acumule desfase ni haya chasquidos entre escalones.

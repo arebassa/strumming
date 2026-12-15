@@ -60,5 +60,6 @@ def test_real_separation(tmp_path, monkeypatch):
     assert d.installed()
     seen = []
     out = d.separate(video, video, lambda m, f: seen.append(f))
-    assert set(out.tracks) == {"bass", "drums", "guitar", "other", "piano", "vocals"} and max(seen) == 1.0
-    assert d.cached(video) is not None and out.present                  # un tono suena en algún stem
+    assert out.tracks and set(out.tracks) <= {"bass", "drums", "guitar", "other", "piano", "vocals"} and max(seen) == 1.0
+    assert all(p.exists() for p in out.tracks.values()) and sorted(out.present) == sorted(out.tracks)    # solo se guardan los que suenan
+    assert d.cached(video) is not None
