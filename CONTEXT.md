@@ -45,6 +45,10 @@ _Avoid_: Sección, segmento
 Intervalo de compases consecutivos con un nombre que pone la persona (Intro, Verso, Estribillo…). Se crea a mano a partir de un bucle, cuyos extremos se redondean al compás más cercano, y por eso exige cuadrícula. Cada aparición es una sección distinta: el nombre se puede repetir (varios «Estribillo»), no puede cruzarse con otra y puede haber huecos sin sección. Se puede ir a su inicio, saltar a la anterior o la siguiente y convertirla en bucle. Va anclada a compases, no a segundos: si cambia la cuadrícula, se mueve con ella.
 _Avoid_: Parte, segmento, bloque, tramo de acorde
 
+**Cifrado**:
+Texto que escribe, compás a compás, los acordes de la canción: `| G | C | F | G C |`. Cada casilla entre barras es un compás y se repite el nombre cuando el acorde no cambia. Un compás con varios acordes los lista en orden (`G C`) y, si se pide, marca en qué pulso entra cada uno (`G . C .`, un hueco por pulso). Los cambios se redondean al pulso más cercano (uno que cae en el primer medio pulso del compás cuenta como en el pulso 1) y un acorde que dura menos de un pulso no aparece. Va por secciones, con su nombre como título. `N.C.` es un compás sin acorde y `?` uno cuyo acorde aún no tiene nombre. Exige cuadrícula. No es el cuadro de acordes de la superposición, que se dibuja sobre el vídeo.
+_Avoid_: Partitura, tablatura, notación Nashville (esta usa grados, que aquí no se escriben)
+
 **Repetición**:
 Qué pasa al llegar al final: *sin repetir* (se para), *repetir todo* (el vídeo vuelve a empezar) o **bucle** (se repite un tramo, que se crea con Mayús+arrastrar en la línea de tiempo; elegir un compás o un tramo de acorde solo salta a él, y el bucle manda sobre los otros dos). Quitar el bucle devuelve al modo de antes.
 _Avoid_: Loop (salvo «bucle» para el tramo)
