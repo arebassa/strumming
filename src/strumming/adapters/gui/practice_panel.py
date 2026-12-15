@@ -7,7 +7,7 @@ from typing import Optional
 
 from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import (QCheckBox, QFrame, QToolButton, QHBoxLayout, QLabel, QProgressBar, QPushButton, QSlider, QSpinBox, QVBoxLayout,
+from PySide6.QtWidgets import (QCheckBox, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QSlider, QSpinBox, QVBoxLayout,
                                QWidget)
 
 from ...domain.practice import CLICK, MixState, SILENCE_DB, SILENCE_RANGE, StairPlan, stem_label
@@ -179,9 +179,8 @@ class PracticePanel(Panel):
         adv = QVBoxLayout(); adv.setSpacing(6)
         adv.addLayout(hbox(QLabel("Umbral de silencio de los stems"), self.spin_silence)); adv.addWidget(hint)
         self.advanced = QFrame(); self.advanced.setLayout(adv); self.advanced.setVisible(False)
-        self.btn_advanced = QToolButton(); self.btn_advanced.setText("Avanzado"); self.btn_advanced.setCheckable(True)
-        self.btn_advanced.setArrowType(Qt.RightArrow); self.btn_advanced.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-        self.btn_advanced.setAutoRaise(True)
+        self.btn_advanced = QPushButton("▸  Avanzado"); self.btn_advanced.setObjectName("disclosure"); self.btn_advanced.setCheckable(True)
+        self.btn_advanced.setFlat(True); self.btn_advanced.setCursor(Qt.PointingHandCursor)
         self.btn_advanced.toggled.connect(self._toggle_advanced)
         bv.addWidget(self.btn_advanced); bv.addWidget(self.advanced)
         root.addWidget(self.body)
@@ -189,7 +188,7 @@ class PracticePanel(Panel):
 
     def _toggle_advanced(self, on: bool) -> None:
         self.advanced.setVisible(on)
-        self.btn_advanced.setArrowType(Qt.DownArrow if on else Qt.RightArrow)
+        self.btn_advanced.setText("▾  Avanzado" if on else "▸  Avanzado")
 
     @staticmethod
     def _titled(title: str, content) -> QVBoxLayout:
