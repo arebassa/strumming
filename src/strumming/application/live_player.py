@@ -10,7 +10,8 @@ from typing import Callable, Optional
 
 import numpy as np
 
-from .ports import StreamStretcher
+from ..domain import click as clickmod
+from .ports import StreamStretcher, StreamStretcherFactory
 
 MIN_SPEED, MAX_SPEED = 0.1, 2.0
 COUNT_IN_GAIN = 0.8
@@ -253,3 +254,16 @@ class LivePlayer:
                     self._add_click(out[start:start + need], off, w, (vol / 100) * self.click_gain)
                 i += 1
             done_s += s1 - s0
+
+
+class LivePlayers:
+    """Crea el motor de la Práctica para unos stems ya cargados, con el estirador en vivo que se le dé."""
+
+    def __init__(self, stretchers: StreamStretcherFactory):
+        self.stretchers = stretchers
+
+    def available(self) -> bool:
+        return self.stretchers.available()
+
+    def create(self, tracks: dict[str, np.ndarray], sample_rate: int = clickmod.SR) -> LivePlayer:
+        return LivePlayer(self.stretchers.create(sample_rate, 2), tracks, sample_rate, click_wave=clickmod.synth)

@@ -184,3 +184,11 @@ class Stairs:
     def schedule(self) -> list[tuple[int, int]]:
         """Plan completo: [(velocidad %, vueltas), …]."""
         return [(v, self.plan.laps) for v in self.speeds]
+
+
+def export_mix(stems: StemSet, mix: MixState) -> Optional[tuple[dict, str]]:
+    """Mezcla para exportar con los stems y volúmenes elegidos: ({WAV: ganancia}, texto que la resume), o None si no suena ninguno."""
+    chosen = [(n, g) for n, g in mix.gains().items() if n != CLICK and g > 0 and n in stems.tracks]
+    if not chosen:
+        return None
+    return ({stems.tracks[n]: g for n, g in chosen}, ", ".join(f"{stem_label(n)} {round(g * 100)} %" for n, g in chosen))

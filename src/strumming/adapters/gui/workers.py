@@ -70,19 +70,18 @@ class StemsWorker(QThread):
     failed = Signal(str)
     cancelled = Signal()
 
-    def __init__(self, video, install: bool, parent=None):
+    def __init__(self, video, install: bool, services, parent=None):
         super().__init__(parent)
-        self.video, self.install = video, install
+        self.video, self.install, self.services = video, install, services
         self._cancel = threading.Event()
 
     def cancel(self):
         self._cancel.set()
 
     def run(self):
-        from ... import bootstrap
         from ...application.errors import Cancelled
         try:
-            sv = bootstrap.services()
+            sv = self.services
             if self.install and not sv.stem_installer.installed():
                 sv.stem_installer.install(lambda m, f: self.progress.emit(m, f * 0.3), self._cancel)
             out = sv.stems.run(self.video, lambda m, f: self.progress.emit(m, (0.3 + 0.7 * f) if self.install else f), self._cancel)

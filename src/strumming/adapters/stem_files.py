@@ -15,17 +15,16 @@ def _stereo(x: np.ndarray) -> np.ndarray:
     return np.repeat(x, 2, axis=1) if x.shape[1] == 1 else x[:, :2]
 
 
-def level_db(path: Path) -> float:
-    """Nivel RMS (dB) de un WAV, leído por trozos (los stems pesan decenas de MB)."""
-    total, n = 0.0, 0
-    with sf.SoundFile(str(path)) as f:
-        for block in f.blocks(blocksize=1 << 18, dtype="float32"):
-            total += float(np.sum(block.astype(np.float64) ** 2))
-            n += block.size
-    return 20 * np.log10(np.sqrt(total / max(n, 1)) + 1e-9)
-
-
 class SoundFileAudio:
+    def level_db(self, wav: Path) -> float:
+        """Nivel RMS (dB) de un WAV, leído por trozos (los stems pesan decenas de MB)."""
+        total, n = 0.0, 0
+        with sf.SoundFile(str(wav)) as f:
+            for block in f.blocks(blocksize=1 << 18, dtype="float32"):
+                total += float(np.sum(block.astype(np.float64) ** 2))
+                n += block.size
+        return float(20 * np.log10(np.sqrt(total / max(n, 1)) + 1e-9))
+
     def load(self, path: Path) -> tuple[np.ndarray, int]:
         x, sr = sf.read(str(path), dtype="float32", always_2d=True)
         return _stereo(x), int(sr)

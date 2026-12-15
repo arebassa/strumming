@@ -56,7 +56,7 @@ def test_without_dependencies_it_asks_for_installation():
 
 def test_demucs_cache_roundtrip_and_invalidation(tmp_path):
     video = tmp_path / "song.mov"; video.write_bytes(b"abc")
-    d = DemucsStems(cache_dir=tmp_path / "cache")
+    d = DemucsStems(lambda p: -20.0, cache_dir=tmp_path / "cache")
     assert d.cached(video) is None
     folder = d.folder(video); folder.mkdir(parents=True)
     for n in ("guitar", "vocals"):
@@ -76,6 +76,6 @@ def test_demucs_cache_roundtrip_and_invalidation(tmp_path):
 
 def test_demucs_not_installed_by_default(tmp_path, monkeypatch):
     monkeypatch.setenv("STRUMMING_STEMS_PYTHON", str(tmp_path / "no-existe"))
-    d = DemucsStems(cache_dir=tmp_path)
+    d = DemucsStems(lambda p: -20.0, cache_dir=tmp_path)
     assert not d.installed() and not d.available()
     assert "MB" in d.size_hint()

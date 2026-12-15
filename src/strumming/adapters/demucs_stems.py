@@ -15,9 +15,6 @@ import threading
 from pathlib import Path
 from typing import Callable, Optional
 
-import numpy as np
-import soundfile as sf
-
 from ..application.errors import Cancelled
 from ..domain.practice import SILENCE_DB, StemSet
 
@@ -32,15 +29,6 @@ def stems_python() -> Path:
     """Intérprete del entorno de la separación (se puede forzar con STRUMMING_STEMS_PYTHON, p. ej. para probar)."""
     env = os.environ.get("STRUMMING_STEMS_PYTHON")
     return Path(env) if env else ENV_DIR / "bin" / "python"
-
-
-def _level_db(path: Path) -> float:
-    total, n = 0.0, 0
-    with sf.SoundFile(str(path)) as f:
-        for block in f.blocks(blocksize=1 << 18, dtype="float32"):
-            total += float(np.sum(block.astype(np.float64) ** 2))
-            n += block.size
-    return 20 * np.log10(np.sqrt(total / max(n, 1)) + 1e-9)
 
 
 def _stream(cmd: list, on_text: Callable[[str], None], cancel: Optional[threading.Event], env=None) -> tuple[int, str]:
@@ -72,7 +60,9 @@ def _stream(cmd: list, on_text: Callable[[str], None], cancel: Optional[threadin
 class DemucsStems:
     """Cumple `StemSeparator` y `StemInstaller` (comparten entorno e instalación)."""
 
-    def __init__(self, cache_dir: Optional[Path] = None):
+    def __init__(self, level_db: Callable[[Path], float], cache_dir: Optional[Path] = None):
+        """`level_db(wav)` mide el nivel (dB) de un stem: se lo da quien compone (`bootstrap`), para no depender de otro adaptador."""
+        self.level_db = level_db
         self.cache_dir = Path(cache_dir) if cache_dir else CACHE_DIR
         self._ok: Optional[bool] = None
 
@@ -170,7 +160,7 @@ class DemucsStems:
                 shutil.rmtree(folder)
             folder.mkdir(parents=True)
             for f in sorted(out.glob("*.wav")):
-                db = _level_db(f)
+                db = self.level_db(f)
                 if db > SILENCE_DB:                       # los stems vacíos no se guardan (ocuparían decenas de MB sin servir)
                     shutil.move(str(f), str(folder / f.name))
                     levels[f.stem] = db

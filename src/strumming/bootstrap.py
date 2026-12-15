@@ -22,9 +22,8 @@ from .adapters.strokes_tempo import StrokesTempo
 from .application.analyze_song import AnalyzeSong
 from .application.export_practice import ExportPractice
 from .application.export_video import ExportVideo
-from .application.live_player import LivePlayer
+from .application.live_player import LivePlayers
 from .application.separate_stems import SeparateStems
-from .domain import click as clickmod
 from .application.slow_video import SlowVideo
 from .application.song_service import SongService
 
@@ -62,18 +61,6 @@ def select(kind: str, name: Optional[str]) -> str:
     return _selected[kind]
 
 
-class LiveFactory:
-    """Crea el motor de la Práctica (estirado en vivo con Rubber Band) para unos stems ya cargados."""
-
-    @staticmethod
-    def available() -> bool:
-        return rubberband_live.available()
-
-    @staticmethod
-    def create(tracks: dict, sample_rate: int = clickmod.SR) -> LivePlayer:
-        return LivePlayer(rubberband_live.RubberBandStream(sample_rate, 2), tracks, sample_rate, click_wave=clickmod.synth)
-
-
 @dataclass
 class Services:
     probe: FFmpeg
@@ -92,7 +79,7 @@ class Services:
     stems: SeparateStems
     stem_installer: DemucsStems
     audio_files: SoundFileAudio
-    live: LiveFactory
+    live: LivePlayers
 
 
 def build(stretch: Optional[str] = None, tempo: Optional[str] = None) -> Services:
@@ -101,7 +88,8 @@ def build(stretch: Optional[str] = None, tempo: Optional[str] = None) -> Service
     tempo_est = REGISTRY[TEMPO][tempo or _selected[TEMPO]]
     ff, audio, hand, video = FFmpeg(), LibrosaAudio(), OpenCVHand(), OpenCVVideo()
     repository = JsonSongRepository()
-    demucs, files = DemucsStems(), SoundFileAudio()
+    files = SoundFileAudio()
+    demucs = DemucsStems(files.level_db)
     export = ExportVideo(ff, ff, stretcher, ff, files)
     return Services(
         probe=ff, inspector=video, audio=audio, hand=hand, repository=repository, stretcher=stretcher, tempo=tempo_est,
@@ -109,7 +97,7 @@ def build(stretch: Optional[str] = None, tempo: Optional[str] = None) -> Service
         slow_video=SlowVideo(ff, ff, stretcher, DEFAULTS[STRETCH]),
         export_video=export, export_practice=ExportPractice(ff, export, ff, files),
         songs=SongService(repository, tempo_est), desktop=MacDesktop(),
-        stems=SeparateStems(ff, demucs, demucs), stem_installer=demucs, audio_files=files, live=LiveFactory(),
+        stems=SeparateStems(ff, demucs, demucs), stem_installer=demucs, audio_files=files, live=LivePlayers(rubberband_live.RubberBandStreams()),
     )
 
 

@@ -93,8 +93,8 @@ class ExportController:
         self.win._busy("Exportando la subida…")
         self.win.btn_cancel_export.setVisible(True)
         w = RampExportWorker(self.win.video, out, plan_steps, start, end, max_height, cfg, g.beats_per_bar if g else 4,
-                             g.subdivisions if g else 1, click=self.win._click_events(start, end) if click else None,
-                             stem_mix=stem_mix, quality=self.win.quality)
+                             g.subdivisions if g else 1, bootstrap.services(),
+                             click=self.win._click_events(start, end) if click else None, stem_mix=stem_mix, quality=self.win.quality)
         self._launch(w)
 
     def _launch(self, w):

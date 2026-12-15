@@ -56,7 +56,7 @@ def test_real_separation(tmp_path, monkeypatch):
     monkeypatch.setenv("STRUMMING_STEMS_PYTHON", os.environ["STRUMMING_TEST_STEMS"])
     video = tmp_path / "tono.wav"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=220:duration=6", "-ac", "2", "-ar", "44100", str(video)], check=True)
-    d = DemucsStems(cache_dir=tmp_path / "cache")
+    d = DemucsStems(lambda p: -20.0, cache_dir=tmp_path / "cache")
     assert d.installed()
     seen = []
     out = d.separate(video, video, lambda m, f: seen.append(f))

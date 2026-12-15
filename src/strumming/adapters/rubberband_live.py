@@ -92,3 +92,15 @@ class RubberBandStream:
 
     def reset(self) -> None:
         self._lib.rubberband_reset(self._st)
+
+
+class RubberBandStreams:
+    """Cumple `StreamStretcherFactory`."""
+
+    @staticmethod
+    def available() -> bool:
+        return available()
+
+    @staticmethod
+    def create(sample_rate: int = 44100, channels: int = 2) -> RubberBandStream:
+        return RubberBandStream(sample_rate, channels)

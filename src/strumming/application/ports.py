@@ -170,6 +170,9 @@ class AudioFiles(Protocol):
     def concat(self, parts: list[Path], out: Path) -> Path:
         """Une WAV consecutivos, sin cortes entre ellos."""
 
+    def level_db(self, wav: Path) -> float:
+        """Nivel RMS (dB) del archivo."""
+
     def fit(self, wav: Path, seconds: float, out: Path) -> Path:
         """`wav` recortado o completado con silencio hasta durar exactamente `seconds`."""
 
@@ -192,3 +195,12 @@ class StreamStretcher(Protocol):
 
     def reset(self) -> None:
         """Descarta lo que tiene dentro (tras un salto)."""
+
+
+class StreamStretcherFactory(Protocol):
+    """Crea estiradores en flujo (uno por reproducción)."""
+
+    def available(self) -> bool:
+        """True si la librería de estirado en vivo está instalada."""
+
+    def create(self, sample_rate: int, channels: int = 2) -> StreamStretcher: ...

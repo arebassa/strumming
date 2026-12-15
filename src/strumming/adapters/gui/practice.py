@@ -14,7 +14,8 @@ from PySide6.QtWidgets import QMessageBox
 
 from ... import bootstrap
 from ...domain import click as clickmod
-from ...domain.practice import CLICK, MixState, StairPlan, Stairs, stem_label
+from ...application.practice_session import PracticeSession
+from ...domain.practice import CLICK, MixState, export_mix
 from .workers import StemsWorker
 
 TICK_MS = 33
@@ -28,16 +29,11 @@ class PracticeController(QObject):
         s = win.settings
         self.entered = False                 # el modo Práctica está elegido
         self.active = False                  # hay audio propio sonando como reloj
-        self.engine = None
+        self.session: Optional[PracticeSession] = None     # las reglas (sin Qt): motor, mezcla, escalones, transporte
         self.sink = None
         self.stems = None
-        self.mix: Optional[MixState] = None
-        self.stairs: Optional[Stairs] = None
-        self.ramp = False
-        self.speed = 1.0
         self.show_video = s.value("practice/show_video", True, type=bool)
         self.count_in = s.value("practice/count_in", False, type=bool)
-        self._wraps = 0
         self._worker = None
         self._saved: dict = {}
         self.timer = QTimer(self)
@@ -49,6 +45,30 @@ class PracticeController(QObject):
         p.startRamp.connect(self.start_ramp); p.skipStep.connect(self._skip); p.restartRamp.connect(self._restart)
         p.prepareRequested.connect(self.prepare); p.cancelRequested.connect(self._cancel)
         p.videoToggled.connect(self.set_show_video); p.countInToggled.connect(self._count_in_toggled)
+
+    # lo que la ventana y las pruebas consultan, delegado en la sesión
+    @property
+    def engine(self):
+        return self.session.engine if self.session else None
+
+    @property
+    def mix(self) -> Optional[MixState]:
+        return self.session.mix if self.session else None
+
+    @property
+    def ramp(self) -> bool:
+        return bool(self.session and self.session.ramp)
+
+    @property
+    def stairs(self):
+        return self.session.stairs if self.session else None
+
+    @property
+    def speed(self) -> float:
+        return self.session.speed if self.session else 1.0
+
+    def _buffered(self) -> float:
+        return self.sink.buffered_s() if self.sink else 0.0
 
     # ------------------------------------------------------------------ piezas que las pruebas sustituyen
     def _services(self):
@@ -108,7 +128,6 @@ class PracticeController(QObject):
         if self.active:
             self._release()
         self.stems = None
-        self.mix = None
         self.panel.set_ready(False)
 
     def after_video_change(self) -> None:
@@ -144,7 +163,7 @@ class PracticeController(QObject):
         if self._worker is not None or not self.win.video:
             return
         self.panel.set_message("Preparando…", busy=True)
-        w = StemsWorker(self.win.video, install, self)
+        w = StemsWorker(self.win.video, install, self._services(), self)
         w.progress.connect(self.panel.set_progress)
         w.done.connect(self._separated); w.failed.connect(self._separation_failed); w.cancelled.connect(self._separation_cancelled)
         w.finished.connect(self._worker_finished)
@@ -196,20 +215,18 @@ class PracticeController(QObject):
         w.setCursor(Qt.WaitCursor)
         try:
             tracks, sr = self._load_tracks(names)
-            self.engine = self._make_player(tracks, sr)
-            self.sink = self._make_sink(self.engine, sr)
+            engine = self._make_player(tracks, sr)
+            self.sink = self._make_sink(engine, sr)
         except Exception as e:               # falta de memoria, archivo dañado, dispositivo de sonido…
             w.unsetCursor()
             self.panel.set_message(f"No se pudo preparar el sonido de la Práctica:\n{e}", "Reintentar")
             return
         w.unsetCursor()
-        saved = self._load_state()
-        self.mix = MixState.from_dict(saved.get("mix", {}), names)
-        self.panel.set_stems(names + [CLICK], self.mix)
-        self.panel.set_plan(StairPlan.from_dict(saved.get("plan", {})))
+        self.session = PracticeSession(engine, stems, self._load_state())
+        self.panel.set_stems(names + [CLICK], self.session.mix)
+        self.panel.set_plan(self.session.plan)
         self.panel.chk_practice_video.setChecked(self.show_video)
         self.panel.chk_count_in.setChecked(self.count_in)
-        self.stairs = Stairs(self.panel.plan())
         self._show_stairs()
         t = w.orig_pos()
         self._saved = {"media_speed": w.media_speed, "source": w.player.source()}
@@ -218,18 +235,12 @@ class PracticeController(QObject):
             w.media_speed = 1.0
         w.player.pause()
         self.active = True
-        self.speed = max(0.25, min(1.5, w.speed.value() / 100)) if w.speed.value() != 100 else 0.7
-        self.panel.set_speed_silently(int(round(self.speed * 100)))
-        self.engine.set_speed(self.speed)
-        self.engine.set_gains(self._gains())
-        self.refresh_clicks()
-        self.engine.set_loop(self._effective_loop())
-        self.engine.seek(t)
-        self._wraps = self.engine.wraps
+        self.session.start(t, w.speed.value(), w.timeline.loop, w._click_events(0.0, None))
+        self.panel.set_speed_silently(self.session.speed_pct)
         w.audio.setMuted(True)
         w.player.setPlaybackRate(self.speed)
         w.vv.video_item.setVisible(self.show_video)
-        self.panel.latency.setText(f"Retraso del audio: {self.engine.latency_s * 1000:.0f} ms (compensado en el vídeo).")
+        self.panel.latency.setText(f"Retraso del audio: {engine.latency_s * 1000:.0f} ms (compensado en el vídeo).")
         w.status.setText("Práctica lista: solo suena lo que elijas en el mezclador.")
         w._update_play_icon()
         w._update_speed_ui()
@@ -241,13 +252,13 @@ class PracticeController(QObject):
         self.timer.stop()
         t = self.position()
         playing = self.engine.playing if self.engine else False
-        self.ramp = False
+        if self.session:
+            self.session.ramp = False
+            self.session.pause()
         self.panel.set_ramp_running(False)
-        if self.engine:
-            self.engine.pause()
         if self.sink:
             self.sink.close()
-        self.sink = self.engine = None
+        self.sink = self.session = None
         self.active = False
         w.vv.video_item.setVisible(True)
         w._volume_changed()
@@ -269,37 +280,27 @@ class PracticeController(QObject):
             return {}
 
     def _save_state(self) -> None:
-        if self.mix is None:
+        if self.session is None:
             return
-        self.win.settings.setValue(self._key(), json.dumps({"mix": self.mix.to_dict(), "plan": self.panel.plan().to_dict()}))
+        self.win.settings.setValue(self._key(), json.dumps(self.session.state()))
         self.win.settings.setValue("practice/show_video", self.show_video)
         self.win.settings.setValue("practice/count_in", self.count_in)
 
     # ------------------------------------------------------------------ mezcla
-    def _gains(self) -> dict:
-        return self.mix.gains() if self.mix else {}
-
     def _stem_changed(self, name: str, on: bool, volume: int) -> None:
-        if self.mix is None or name not in self.mix.channels:
-            return
-        self.mix.set_on(name, on); self.mix.set_volume(name, volume)
-        if self.engine:
-            self.engine.set_gains(self._gains())
-        self._save_state()
+        if self.session and self.session.set_stem(name, on, volume):
+            self._save_state()
 
     def _solo(self, name: str) -> None:
-        if self.mix is None:
+        if self.session is None:
             return
-        self.mix.toggle_solo(name)
-        self.panel.show_solo(self.mix.solo)
-        if self.engine:
-            self.engine.set_gains(self._gains())
+        self.panel.show_solo(self.session.toggle_solo(name))
         self._save_state()
 
     def refresh_clicks(self) -> None:
         """Vuelve a calcular los disparos del clic (tras cambiar la cuadrícula o sus ajustes)."""
-        if self.engine:
-            self.engine.set_clicks(self.win._click_events(0.0, None))
+        if self.session:
+            self.session.set_clicks(self.win._click_events(0.0, None))
 
     def export_selection(self):
         """(mezcla para exportar {WAV: ganancia}, texto que la resume) con los stems y volúmenes de la Práctica, o None si la
@@ -309,13 +310,8 @@ class PracticeController(QObject):
         stems = self.stems or self._services().stems.cached(self.win.video)
         if stems is None or not stems.present:
             return None
-        mix = self.mix if (self.mix is not None and self.stems is not None) else MixState.from_dict(
-            self._load_state().get("mix", {}), stems.present)
-        gains = {stems.tracks[n]: g for n, g in mix.gains().items() if n != CLICK and g > 0 and n in stems.tracks}
-        if not gains:
-            return None
-        label = ", ".join(f"{stem_label(n)} {round(g * 100)} %" for n, g in mix.gains().items() if n != CLICK and g > 0 and n in stems.tracks)
-        return gains, label
+        mix = self.mix or MixState.from_dict(self._load_state().get("mix", {}), stems.present)
+        return export_mix(stems, mix)
 
     # ------------------------------------------------------------------ opciones
     def set_show_video(self, on: bool) -> None:
@@ -335,48 +331,43 @@ class PracticeController(QObject):
 
     # ------------------------------------------------------------------ velocidad y escalones
     def speed_pct(self) -> int:
-        return int(round(self.speed * 100))
+        return self.session.speed_pct if self.session else 100
 
     def _apply_speed(self, pct: int) -> None:
-        self.speed = max(0.1, pct / 100)
-        if self.engine:
-            self.engine.set_speed(self.speed)
+        if self.session is not None:
+            self.session.apply_speed(pct)
+            self._show_speed()
+
+    def _show_speed(self) -> None:
+        """Lleva la velocidad de la sesión al vídeo, al panel y a la etiqueta."""
         self.win.player.setPlaybackRate(self.speed)
-        self.panel.set_speed_silently(pct)
+        self.panel.set_speed_silently(self.speed_pct())
         self.win._update_speed_ui()
 
     def _speed_edited(self, pct: int) -> None:
+        if self.session is None:
+            return
         if self.ramp:                         # tocar la velocidad a mano deja la subida
             self._stop_ramp()
         self._apply_speed(pct)
 
     def _plan_changed(self) -> None:
-        if not self.ramp:
-            self.stairs = Stairs(self.panel.plan())
+        if self.session is not None:
+            self.session.set_plan(self.panel.plan())
             self._show_stairs()
         self._save_state()
 
     def _show_stairs(self) -> None:
-        if self.stairs is not None:
-            self.panel.set_stairs(self.stairs.speeds, self.stairs.index if self.ramp else -1,
-                                  self.stairs.label() if self.ramp else f"{len(self.stairs.speeds)} escalones: {self.stairs.speeds[0]} % → {self.stairs.speeds[-1]} %")
+        if self.session is not None:
+            speeds, index, label = self.session.stairs_view()
+            self.panel.set_stairs(speeds, index, label)
 
     def ramp_note(self) -> Optional[str]:
-        return f"escalón {self.stairs.index + 1}/{len(self.stairs.speeds)}" if (self.ramp and self.stairs) else None
-
-    def _effective_loop(self):
-        loop = self.win.timeline.loop
-        if loop:
-            return loop
-        return (0.0, self.engine.duration) if (self.ramp and self.engine) else None
+        return self.session.ramp_note() if self.session else None
 
     def loop_changed(self) -> None:
-        if not self.active:
-            return
-        self.engine.set_loop(self._effective_loop())
-        loop = self._effective_loop()
-        if loop and not (loop[0] <= self.position() < loop[1]):
-            self.seek(loop[0])
+        if self.active:
+            self.session.loop_changed(self.win.timeline.loop)
 
     def start_ramp(self) -> None:
         if not self.active:
@@ -384,62 +375,44 @@ class PracticeController(QObject):
         if self.ramp:                         # el mismo botón la para
             self._stop_ramp()
             return
-        self.stairs = Stairs(self.panel.plan())
-        self.ramp = True
+        self.session.begin_ramp(self.win.timeline.loop)
         self.panel.set_ramp_running(True)
-        self._apply_speed(self.stairs.pct)
-        self.engine.set_loop(self._effective_loop())
-        self.seek(self._effective_loop()[0])
-        self._wraps = self.engine.wraps
+        self._show_speed()
         self._show_stairs()
         self._play(count_in=True)
 
     def _stop_ramp(self) -> None:
-        self.ramp = False
+        self.session.end_ramp(self.win.timeline.loop)
         self.panel.set_ramp_running(False)
         self._show_stairs()
         self.win._update_speed_ui()
-        if self.engine and not self.win.timeline.loop:
-            self.engine.set_loop(None)
 
     def _skip(self) -> None:
-        if self.active and self.ramp and self.stairs:
-            self._apply_speed(self.stairs.skip())
+        if self.active and self.session.skip():
+            self._show_speed()
             self._show_stairs()
 
     def _restart(self) -> None:
-        if self.active and self.ramp and self.stairs:
-            self._apply_speed(self.stairs.restart())
-            self.seek(self._effective_loop()[0])
-            self._wraps = self.engine.wraps
+        if self.active and self.session.restart(self.win.timeline.loop):
+            self._show_speed()
             self._show_stairs()
-
-    def _lap_done(self) -> None:
-        pct = self.stairs.lap_done()
-        if pct != self.speed_pct():
-            self._apply_speed(pct)
-        self._show_stairs()
 
     # ------------------------------------------------------------------ transporte
     def position(self) -> float:
-        if not self.engine:
-            return 0.0
-        back = self.sink.buffered_s() * self.engine.speed if self.sink else 0.0
-        return max(0.0, self.engine.position - back)
+        return self.session.position(self._buffered()) if self.session else 0.0
 
     @property
     def playing(self) -> bool:
-        return bool(self.engine and self.engine.playing)
+        return bool(self.session and self.session.playing)
 
     def seek(self, t: float) -> None:
-        if not self.engine:
+        if not self.session:
             return
-        self.engine.seek(t)
+        self.session.seek(t)
         t = self.position()
-        w = self.win
         if self.show_video:
-            w.player.setPosition(int(t * 1000))
-        w._advance(t)
+            self.win.player.setPosition(int(t * 1000))
+        self.win._advance(t)
 
     def toggle(self) -> None:
         if self.playing:
@@ -448,54 +421,47 @@ class PracticeController(QObject):
             self._play(count_in=self.count_in)
 
     def pause(self) -> None:
-        self.engine.pause()
+        self.session.pause()
         if self.sink:
             self.sink.stop()
         self.win.player.pause()
         self.win._update_play_icon()
 
     def _play(self, count_in: bool) -> None:
-        w, e = self.win, self.engine
-        loop = self._effective_loop()
-        if loop and not (loop[0] <= self.position() < loop[1]):
-            e.seek(loop[0])
-        if count_in:
-            self._queue_count_in()
-        e.play()
+        w = self.win
+        clicks, bar = self._count_in_clicks() if count_in else (None, 0.0)
+        self.session.play(w.timeline.loop, clicks, bar, self._buffered())
         if self.sink:
             self.sink.start()
         w.timeline.resume_follow()
         w._update_play_icon()
         self._tick()
 
-    def _queue_count_in(self) -> None:
-        """Un compás de clics, al tempo de la cuadrícula y a la velocidad actual, antes de empezar."""
+    def _count_in_clicks(self):
+        """Los clics del compás de cuenta atrás con el sonido de cada pulso de los ajustes del clic."""
         a = self.win.analysis
         g = a.grid if a else None
         if not g:
-            return
+            return None, 0.0
         s = self.win._click_settings()
-        beat_real = 60.0 / g.bpm / self.speed
-        clicks = []
-        for k in range(g.beats_per_bar):
+
+        def sound_at(k: int) -> str:
             cell = s.at(k, 0) if s is not None else None
-            sound = cell.sound if cell and cell.sound != clickmod.SILENCE else "clic"
-            clicks.append((k * beat_real, sound, 100 if k == 0 else 80))
-        self.engine.count_in(clicks, g.beats_per_bar * beat_real)
+            return cell.sound if cell and cell.sound != clickmod.SILENCE else "clic"
+        return self.session.count_in(g.bpm, g.beats_per_bar, sound_at)
 
     # ------------------------------------------------------------------ reloj
     def _tick(self) -> None:
-        if not self.active or self.engine is None:
+        if not self.active or self.session is None:
             return
         w, e = self.win, self.engine
-        t = self.position()
-        w._advance(t)
-        if e.wraps != self._wraps:
-            n, self._wraps = e.wraps - self._wraps, e.wraps
-            if self.ramp and self.stairs:
-                for _ in range(n):
-                    self._lap_done()
-        if e.ended:
+        tk = self.session.tick(self._buffered())
+        w._advance(tk.position)
+        if tk.laps and self.ramp:
+            if tk.stepped:
+                self._show_speed()
+            self._show_stairs()
+        if tk.ended:
             if w.repeat_all and not w.timeline.loop:
                 e.seek(0.0); e.play()
             else:
@@ -503,7 +469,7 @@ class PracticeController(QObject):
                 if self.ramp:
                     self._stop_ramp()
             return
-        self._sync_video(t)
+        self._sync_video(tk.position)
 
     def _sync_video(self, t: float) -> None:
         pl, e = self.win.player, self.engine

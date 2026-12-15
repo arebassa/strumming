@@ -91,13 +91,14 @@ class RampExportWorker(QThread):
     failed = Signal(str)
     cancelled = Signal()
 
-    def __init__(self, video, out, plan_steps: list, start, end, max_height, cfg: OverlayConfig, beats: int, subs: int,
+    def __init__(self, video, out, plan_steps: list, start, end, max_height, cfg: OverlayConfig, beats: int, subs: int, services,
                  click: Optional[list] = None, stem_mix: Optional[dict] = None, parent=None, quality: str = Q.DEFAULT):
         """`plan_steps[i]` = (velocidad %, vueltas, estados, información de velocidad) con los estados de cada fotograma de ese
         escalón ya calculados en el hilo principal (igual que en `ExportWorker`)."""
         super().__init__(parent)
         self.video, self.out, self.plan_steps, self.start_s, self.end_s, self.max_height = video, out, plan_steps, start, end, max_height
         self.cfg, self.beats, self.subs, self.click, self.stem_mix, self.quality = cfg, beats, subs, click, stem_mix, quality
+        self.services = services
         self._cancel = threading.Event()
 
     def cancel(self):
@@ -105,7 +106,7 @@ class RampExportWorker(QThread):
 
     def run(self):
         try:
-            sv = bootstrap.services()
+            sv = self.services
             size = target_size(sv.probe.info(self.video), self.max_height)
 
             def maker(states, speed_info):
