@@ -66,6 +66,7 @@ class Analysis:
     start: Optional[float] = None  # instante en que el usuario fijó que empieza la canción (None = automático)
     click: Optional[ClickSettings] = None  # ajustes del clic de esta canción (None = usa la preferencia global)
     sections: list[Section] = field(default_factory=list)  # secciones con nombre (intervalos de compases)
+    lyrics: str = ""  # letra de la canción: texto libre en ChordPro (panel «Letra»)
 
     def to_dict(self):
         return {
@@ -79,6 +80,7 @@ class Analysis:
             "start": self.start,
             "click": self.click.to_dict() if self.click else None,
             "sections": [s.to_dict() for s in sorted(self.sections, key=lambda s: (s.first, s.last))],
+            "lyrics": self.lyrics,
         }
 
     @staticmethod
@@ -95,4 +97,4 @@ class Analysis:
             av_offset=d.get("av_offset", 0.0), warning=d.get("warning"),
             chords=[Chord(**c) for c in d.get("chords", [])], start=start,
             click=ClickSettings.from_dict(d["click"]) if d.get("click") else None,
-            sections=[Section.from_dict(s) for s in d.get("sections", [])])
+            sections=[Section.from_dict(s) for s in d.get("sections", [])], lyrics=d.get("lyrics") or "")

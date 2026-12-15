@@ -204,3 +204,8 @@ class StreamStretcherFactory(Protocol):
         """True si la librería de estirado en vivo está instalada."""
 
     def create(self, sample_rate: int, channels: int = 2) -> StreamStretcher: ...
+
+
+class TextFiles(Protocol):
+    def write(self, path: Path, text: str) -> Path:
+        """Escribe `text` (UTF-8) en `path`, creando la carpeta si falta, y devuelve la ruta."""

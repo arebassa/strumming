@@ -1,15 +1,15 @@
 # Fases (tracer bullets) del PRD 0010 — Exportar los acordes como cifrado
 
-Estado a 2026-12-15: sin empezar. Archivo local, igual que las fases de los PRD anteriores (`README.md`).
+**Sustituido por `0011-chordpro-y-letra.md`:** el cifrado como texto ya no se exporta; se conserva el cálculo de acordes por compás. Estado a 2026-12-15: las 4 fases están implementadas en la rama `cifrado` y probadas sin pantalla; la ventana real no se ha visto. Archivo local, igual que las fases de los PRD anteriores (`README.md`).
 Padre: `docs/prd/0010-cifrado-de-acordes.md`. Vocabulario: `CONTEXT.md` (Cifrado, Tramo de acorde, Cuadrícula, Sección).
 HITL = necesita que una persona lo juzgue; se deja implementado pero **sin validar a ojo** hasta que lo vea.
 
 | # | Fase | Tipo | Bloqueada por | Historias | Estado |
 |---|------|------|---------------|-----------|--------|
-| 1 | Cifrado simple: la ventana copia los acordes por compases | AFK | — | 1–4, 16, 17, 19–22, 24, 25, 28 | Pendiente |
-| 2 | Pulsos: indicar en qué pulso entra cada acorde | AFK | 1 | 5–10 | Pendiente |
-| 3 | Secciones: títulos, líneas por sección y elegir cuáles | AFK | 1 | 11–14, 18, 26, 27 | Pendiente |
-| 4 | Compases por línea, guardar como .txt y recordar opciones | AFK | 1 | 15, 23, 29 | Pendiente |
+| 1 | Cifrado simple: la ventana copia los acordes por compases | AFK | — | 1–4, 16, 17, 19–22, 24, 25, 28 | Hecha y probada |
+| 2 | Pulsos: indicar en qué pulso entra cada acorde | AFK | 1 | 5–10 | Hecha y probada |
+| 3 | Secciones: títulos, líneas por sección y elegir cuáles | AFK | 1 | 11–14, 18, 26, 27 | Hecha y probada |
+| 4 | Compases por línea, guardar como .txt y recordar opciones | AFK | 1 | 15, 23, 29 | Hecha y probada |
 
 ---
 

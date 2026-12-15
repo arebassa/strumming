@@ -46,6 +46,7 @@ from ...domain.timecodes import frame_times
 from .click_dialog import ClickDialog
 from .click_player import ClickPlayer
 from .recent_files import MAX_RECENT, RecentFiles
+from .lyrics_export import LyricsExportController
 from .export_controller import ExportController
 from .overlay import ANCHORS, OverlayConfig, OverlayDialog, SpeedInfo, VideoView, speed_pct
 from .shortcuts import ShortcutsDialog, tip_with_key
@@ -54,6 +55,8 @@ from .timeline import Timeline
 from .timeline_bar import DEFAULT_HEIGHT, MIN_HEIGHT, ResizeGrip, ZoomRow
 from ...domain.practice import SILENCE_DB
 from .sections import SectionsController
+from .letra_panel import LetraPanel
+from .lyrics import LyricsController
 from .sections_panel import SectionsPanel
 from .workers import AnalyzeWorker, SlowWorker
 
@@ -136,6 +139,7 @@ class MainWindow(QMainWindow):
         self.player.playbackStateChanged.connect(self._on_state)
 
         self.exporter = ExportController(self)
+        self.lyrics_export = LyricsExportController(self)
         self.click_player = ClickPlayer(self.settings, self)     # el clic: un efecto de sonido por timbre, con su volumen propio
 
         # --- controles: cada panel construye los suyos (panels.py); aquí solo se conectan a la ventana ---
@@ -147,6 +151,7 @@ class MainWindow(QMainWindow):
         self.name_panel = NamePanel(float(self.settings.value("peek_s", 0.30)))
         self.segs_panel, self.now_panel = SegmentsPanel(), NowPanel()
         self.sections_panel = SectionsPanel()
+        self.letra_panel = LetraPanel(int(self.settings.value("letra/per_line", 2)), str(self.settings.value("letra/mode", "en línea")))
         self.practice_panel = PracticePanel(self.settings.value("practice/show_video", True, type=bool),
                                             self.settings.value("practice/count_in", False, type=bool),
                                             self.settings.value("practice/silence_db", int(SILENCE_DB), type=int))
@@ -159,6 +164,7 @@ class MainWindow(QMainWindow):
         self.segs_panel.where_of, self.segs_panel.fmt = self._where, self._fmt
         self._wire_controls()
         self.sections = SectionsController(self)        # secciones de la canción: guardar, navegar, editar
+        self.lyrics = LyricsController(self)            # la letra de la canción y «Pegar acordes»
         self.practice = PracticeController(self)        # el modo Práctica: audio propio, mezclador y subida de velocidad
 
         self.timeline = Timeline()
@@ -187,6 +193,7 @@ class MainWindow(QMainWindow):
                            sec("Patrón dominante · ( ) = fantasma", self.pattern, "rasgueos"),
                            sec("", self.practice_panel, "practica"),
                            sec("Secciones", self.sections_panel, "ver", "ralentizar", "rasgueos", "practica"),
+                           sec("Letra", self.letra_panel, "letra", stretch=1),
                            sec("Compases (clic para ir)", self.bars_panel, "ver", "ralentizar", "rasgueos", "practica", stretch=1),
                            sec("Marcar cambios", self.mark_panel, "marcar"),
                            sec("Nombrar", self.name_panel, "nombrar"),
@@ -1092,6 +1099,7 @@ class MainWindow(QMainWindow):
         self._refresh_segments()
         self._update_overlay()
         self.practice.refresh_clicks()
+        self.lyrics.load()
         if not keep_history:
             self._reset_history()
 
@@ -1228,13 +1236,13 @@ class MainWindow(QMainWindow):
         if not (a and a.grid and a.strums):
             self.pattern.setText("")
             self._fill_bars(None, None)
-            self.sections.refresh()
+            self.sections.refresh(); self.lyrics.refresh()
             return
         slots = quantize(a.strums, a.grid)
         self._fill_bars(slots, a.grid)
         top, bot = format_pattern(dominant_pattern(slots, a.grid), a.grid)
         self.pattern.setText(f"{top}\n{bot}")
-        self.sections.refresh()
+        self.sections.refresh(); self.lyrics.refresh()
 
     def _fill_bars(self, slots, grid):
         """Lista un compás por fila (número e inicio); el patrón de cada uno se ve en la línea de tiempo."""

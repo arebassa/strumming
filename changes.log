@@ -19,6 +19,11 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   etiquetas que se encienden (se acabaron las casillas mezcladas con botones). Resumen de duración y tamaño/calidad abajo.
 
 ### Añadido
+- **Letra y ChordPro (PRD 0011):** nuevo modo «Letra» (entre «Nombrar acordes» y «Práctica», atajo Ctrl+7; Práctica sigue en Ctrl+6) cuyo
+  inspector es solo el panel «Letra», con un único área de texto libre que se guarda con la canción, con la cabecera
+  (`{title}`, `{time}`, `{tempo}`) como texto normal. «Pegar acordes» inserta, debajo del cursor y sin borrar nada, los acordes de la sección
+  elegida (en línea, `[C]  [G]`, o como rejilla, `| C | G |`) con su directiva (`start_of_verse`, `chorus`, `bridge`, `grid`) y los compases
+  por línea que elijas. «Exportar letra…» (menú Archivo y botón del modo Letra) copia o guarda la letra tal cual en ChordPro (`.cho`).
 - **La sección tiene su propio rótulo sobre el vídeo** (pestaña «Sección» en Superposición: posición, tamaño, opacidad y fondo propios),
   ya no va dentro del recuadro del metrónomo y se ve aunque este esté oculto.
 - **Exportar varias secciones en un solo vídeo:** en «Qué parte» → «Varias secciones» marcas las que quieras y salen seguidas, en el orden

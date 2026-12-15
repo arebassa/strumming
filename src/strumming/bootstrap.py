@@ -18,11 +18,13 @@ from .adapters.opencv_hand import OpenCVHand, OpenCVVideo
 from .adapters.rubberband import RubberBand
 from .adapters import rubberband_live
 from .adapters.stem_files import SoundFileAudio
+from .adapters.text_files import PlainTextFiles
 from .adapters.strokes_tempo import StrokesTempo
 from .application.analyze_song import AnalyzeSong
 from .application.export_practice import ExportPractice
 from .application.export_video import ExportVideo
 from .application.live_player import LivePlayers
+from .application.lyrics_sheet import LyricsSheet
 from .application.separate_stems import SeparateStems
 from .application.slow_video import SlowVideo
 from .application.song_service import SongService
@@ -80,6 +82,7 @@ class Services:
     stem_installer: DemucsStems
     audio_files: SoundFileAudio
     live: LivePlayers
+    lyrics_sheet: LyricsSheet
 
 
 def build(stretch: Optional[str] = None, tempo: Optional[str] = None) -> Services:
@@ -98,6 +101,7 @@ def build(stretch: Optional[str] = None, tempo: Optional[str] = None) -> Service
         export_video=export, export_practice=ExportPractice(ff, export, ff, files),
         songs=SongService(repository, tempo_est), desktop=MacDesktop(),
         stems=SeparateStems(ff, demucs, demucs), stem_installer=demucs, audio_files=files, live=LivePlayers(rubberband_live.RubberBandStreams()),
+        lyrics_sheet=LyricsSheet(PlainTextFiles()),
     )
 
 

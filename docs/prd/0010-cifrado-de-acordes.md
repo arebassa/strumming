@@ -1,6 +1,6 @@
 # PRD: Exportar los acordes como cifrado
 
-Estado: listo para implementar (`ready-for-agent`). Archivo local, igual que los PRD anteriores (el proyecto no tiene gestor de incidencias).
+Estado: **sustituido por el PRD 0011** — la ventana de exportar ya no ofrece el cifrado `| G | C |` como formato; sus reglas de redondeo al pulso se conservan y se usan al pegar acordes en la letra. Estado original: listo para implementar (`ready-for-agent`). Archivo local, igual que los PRD anteriores (el proyecto no tiene gestor de incidencias).
 Vocabulario: `CONTEXT.md` (**Cifrado**, Tramo de acorde, Cuadrícula, Sección, Inicio de la canción). Diseño cerrado en una sesión de
 preguntas y con un prototipo de la ventana que se aprobó. Sin ADR: la decisión es fácil de revertir y no resulta sorprendente.
 

@@ -62,6 +62,24 @@ class GridTime:
             n += 1
         return out
 
+    def bar_beats(self) -> dict[int, tuple[list[float], float]]:
+        """Para cada compás completo (numerado como la lista): (instante de cada uno de sus pulsos, instante en que termina)."""
+        if not self.ready:
+            return {}
+        subs = self.grid.subdivisions
+        spb = self.grid.beats_per_bar * subs
+        kt = self.ktimes
+        out: dict[int, tuple[list[float], float]] = {}
+        n = 1
+        while True:
+            j = (n - 1 + self.bar_base) * spb - self.kmin
+            if j + spb >= len(kt):
+                break
+            if j >= 0:
+                out[n] = ([float(kt[j + b * subs]) for b in range(self.grid.beats_per_bar)], float(kt[j + spb]))
+            n += 1
+        return out
+
     def bar_count(self) -> int:
         """Número de compases completos (con principio y fin conocidos)."""
         e = self.bar_edges()
