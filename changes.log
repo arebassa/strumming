@@ -19,6 +19,11 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   etiquetas que se encienden (se acabaron las casillas mezcladas con botones). Resumen de duración y tamaño/calidad abajo.
 
 ### Añadido
+- **Exportar los acordes como cifrado (PRD 0010):** Archivo → «Exportar acordes…» abre una ventana con la vista previa del texto, compás
+  a compás (`| G | C | F | G C |`), con «Copiar» y «Guardar como .txt…». Repite el nombre cuando el acorde no cambia, usa `N.C.` y `?`,
+  pone cada sección como título y deja elegir qué secciones incluir y cuántos compases por línea (2, 4, 6 u 8). Con «Indicar el pulso
+  del cambio» los compases con varios acordes marcan el pulso (`G . C .`). Los cambios se redondean al pulso más cercano. Exige cuadrícula
+  y al menos un acorde con nombre.
 - **La sección tiene su propio rótulo sobre el vídeo** (pestaña «Sección» en Superposición: posición, tamaño, opacidad y fondo propios),
   ya no va dentro del recuadro del metrónomo y se ve aunque este esté oculto.
 - **Exportar varias secciones en un solo vídeo:** en «Qué parte» → «Varias secciones» marcas las que quieras y salen seguidas, en el orden
