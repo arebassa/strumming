@@ -147,6 +147,7 @@ class MainWindow(QMainWindow):
         self.repeat_all = False
         self.btn_undo = QPushButton("Deshacer (⌘Z)")
         self.status = QLabel("Abre un vídeo para empezar.")
+        self.segs_panel.where_of, self.segs_panel.fmt = self._where, self._fmt
         self._wire_controls()
 
         self.timeline = Timeline()
@@ -288,6 +289,7 @@ class MainWindow(QMainWindow):
         self.btn_insert.clicked.connect(self._insert_chord_here)
         self.btn_delete.clicked.connect(self._delete_selected_chord)
         self.btn_del_prior.clicked.connect(self._delete_prior_chords)
+        self.segs_panel.nudgeRequested.connect(lambda i, d: self._nudge_chord(i, d, self.chk_cascade.isChecked()))
 
     # ---------- utilidades de tiempo ----------
     def _factor(self) -> float:
@@ -510,67 +512,32 @@ class MainWindow(QMainWindow):
         """Tramos válidos (posteriores al inicio fijado)."""
         a = self.analysis
         return chordlib.segments(a.chords, a.duration, a.start) if a else []
+    def _where(self, sg) -> str:
+        pos = self.timeline.position_at(sg.start + 1e-4)
+        return f"{pos.bar}.{pos.beat}" if pos is not None and pos.bar >= 1 else "–"
+
     def _refresh_segments(self):
         a = self.analysis
         segs = self._segments()
         self._k0 = chordlib.first_valid(chordlib.sorted_chords(a.chords), a.start) if a else 0
-        self.segs_list.blockSignals(True)
-        self.segs_list.clear()
-        for sg in segs:
-            pos = self.timeline.position_at(sg.start + 1e-4)
-            where = f"{pos.bar}.{pos.beat}" if pos is not None and pos.bar >= 1 else "–"
-            it = RowItem(self._seg_cells(sg, where), right=(1, 3, 4))
-            if not sg.name:
-                it.setForeground(Qt.gray)
-            self.segs_list.addItem(it)
-        self.segs_list.fit_once({5: 56})
-        self._add_nudge_buttons(segs)
-        row = self._sel_seg - self._k0
-        if 0 <= row < len(segs):
-            self.segs_list.setCurrentRow(row)
-        self.segs_list.blockSignals(False)
+        start, have_grid = self._song_start(), self.timeline.chord_beat_times() is not None
+        # el cambio del propio inicio no se mueve, y sin cuadrícula no hay pulsos a los que moverlos
+        self.segs_panel.current = self._cur_seg
+        self.segs_panel.fill(segs, self._k0, self._sel_seg, lambda sg: have_grid and sg.start > start + chordlib.MIN_GAP)
         self._cur_seg = -2
+        self.segs_panel.current = -2
         self._highlight_segment(self.orig_pos())
-        prior = f"  ·  {self._k0} antes del inicio" if self._k0 else ""
-        self.segs_label.setText(f"Tramos: {len(segs)}  ·  sin asignar: {sum(not s.name for s in segs)}{prior}")
-        self.segs_label.setToolTip("Tramos que tienes, los que aún no tienen acorde asignado y los cambios marcados antes del inicio "
-                                   "de la canción (se ven atenuados y no cuentan como tramos).")
+        self.segs_panel.set_summary(len(segs), sum(not s.name for s in segs), self._k0)
         self.name_model.setStringList(chordlib.suggestions(a.chords) if a else chordlib.COMMON)
-        self.btn_del_prior.setVisible(self._k0 > 0 and self.workmode in ('marcar', 'nombrar'))
-        self.btn_del_prior.setText(f"Borrar los {self._k0} cambios anteriores al inicio" if self._k0 != 1 else "Borrar el cambio anterior al inicio")
-        self.btn_del_prior.setToolTip("Borra los cambios de acorde marcados antes del inicio de la canción (los que se ven atenuados)")
-        self.btn_delete.setEnabled(bool(segs)); 
-    def _add_nudge_buttons(self, segs):
-        """Botones ‹ › de la columna «Mover»: mueven el cambio de acorde de esa fila al pulso anterior o siguiente."""
-        t = self.segs_list
-        have_grid = self.timeline.chord_beat_times() is not None
-        start = self._song_start()
-        for r, sg in enumerate(segs):
-            it = t.item(r)
-            if it is None:
-                continue
-            if not have_grid or sg.start <= start + chordlib.MIN_GAP:        # el cambio del propio inicio no se mueve
-                t.setItemWidget(it, 5, None)
-                continue
-            box = QWidget(); h = QHBoxLayout(box); h.setContentsMargins(2, 0, 2, 0); h.setSpacing(2); h.setAlignment(Qt.AlignVCenter)
-            for text, d, tip in (("‹", -1, "Mover este cambio al pulso anterior"), ("›", 1, "Mover este cambio al pulso siguiente")):
-                b = QToolButton(); b.setText(text); b.setProperty("nudge", "true"); b.setToolTip(tip + " (con «Arrastrar los siguientes», también los posteriores)")
-                b.setFixedSize(20, 16); b.setCursor(Qt.PointingHandCursor); b.setFocusPolicy(Qt.NoFocus)
-                b.clicked.connect(lambda _=False, i=sg.index, d=d: QTimer.singleShot(0, lambda: self._nudge_chord(i, d, self.chk_cascade.isChecked())))
-                h.addWidget(b)
-            t.setItemWidget(it, 5, box)
+        self.segs_panel.set_prior_button(self._k0, self.workmode in ('marcar', 'nombrar'))
+        self.btn_delete.setEnabled(bool(segs))
 
-    def _seg_cells(self, sg, where=None) -> list[str]:
-        """Celdas de una fila de la tabla de tramos: ▶ (suena ahora) · nº · acorde · compás.pulso · tiempo."""
-        if where is None:
-            pos = self.timeline.position_at(sg.start + 1e-4)
-            where = f"{pos.bar}.{pos.beat}" if pos is not None and pos.bar >= 1 else "–"
-        return ["▶" if sg.index == self._cur_seg else " ", str(sg.n), sg.name or "(sin asignar)", where, self._fmt(sg.start)]
     def _highlight_segment(self, t: float):
         """Marca con ▶ el tramo que suena ahora (distinto del elegido para nombrar) y lo dice arriba."""
         a = self.analysis
         if not (a and a.chords):
             self._cur_seg = -2
+            self.segs_panel.current = -2
             self.seg_now.setText("")
             return
         if t < self._song_start() - 1e-6:
@@ -581,16 +548,10 @@ class MainWindow(QMainWindow):
         if idx == self._cur_seg:
             return
         old, self._cur_seg = self._cur_seg, idx
-        segs = {s.index: s for s in self._segments()}
-        for j in (old, idx):
-            if j in segs and 0 <= j - self._k0 < self.segs_list.count():
-                self.segs_list.item(j - self._k0).setCells(self._seg_cells(segs[j]))
-        if idx == -3:
-            self.seg_now.setText("Ahora: antes del inicio de la canción")
-        elif sg is None:
-            self.seg_now.setText("Ahora suena: N.C. (antes del primer cambio)")
-        else:
-            self.seg_now.setText(f"Ahora suena: tramo {sg.n} · {sg.label}")
+        text = ("Ahora: antes del inicio de la canción" if idx == -3 else
+                "Ahora suena: N.C. (antes del primer cambio)" if sg is None else f"Ahora suena: tramo {sg.n} · {sg.label}")
+        self.segs_panel.mark_current(old, idx, {s.index: s for s in self._segments()}, self._k0, text)
+
     def _select_segment(self, i: int, seek: bool):
         """`i` = posición entre todos los cambios ordenados (no la fila de la lista)."""
         segs = self._segments()

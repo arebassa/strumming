@@ -4,7 +4,7 @@ Son vistas: no conocen el análisis ni el reproductor. Los controles que la vent
 (`EXPOSED`) y las acciones propias del panel (menú de «Inicio», confirmar un nombre…) salen como señales."""
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, QStringListModel, Qt, Signal
+from PySide6.QtCore import QSize, QStringListModel, Qt, QTimer, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (QCheckBox, QCompleter, QComboBox, QDoubleSpinBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QListView, QMenu, QProgressBar, QPushButton, QSizePolicy, QSlider, QSpinBox, QToolButton, QVBoxLayout,
@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QCheckBox, QCompleter, QComboBox, QDoubleSpinBox,
 
 from ...domain import chords as chordlib
 from . import icons
-from .tables import RowTable, SegTable
+from .tables import RowItem, RowTable, SegTable
 from .widgets import hbox, icon_button, shrinkable, tool_button
 
 
@@ -242,6 +242,70 @@ class SegmentsPanel(Panel):
         sc.addLayout(head)
         sc.addWidget(self.seg_now); sc.addWidget(self.btn_del_prior); sc.addWidget(self.chk_cascade); sc.addWidget(self.segs_list, 1)
         sc.addSpacing(-6); sc.addWidget(foot)
+        self.where_of = lambda sg: "–"       # «compás.pulso» de un tramo (la ventana lo configura)
+        self.fmt = lambda t: f"{t:.2f}"      # formato del instante
+        self.current = -2                    # índice del tramo que suena ahora (-1 sin acorde aún, -3 antes del inicio)
+
+    nudgeRequested = Signal(int, int)        # (índice del cambio entre todos, -1 | +1)
+
+    def cells(self, sg, where=None) -> list:
+        """Celdas de una fila: ▶ (suena ahora) · nº · acorde · compás.pulso · tiempo."""
+        where = self.where_of(sg) if where is None else where
+        return ["▶" if sg.index == self.current else " ", str(sg.n), sg.name or "(sin asignar)", where, self.fmt(sg.start)]
+
+    def fill(self, segs, k0: int, selected: int, can_nudge) -> None:
+        """Rellena la lista con los tramos; `can_nudge(sg)` dice si su fila lleva los botones ‹ ›."""
+        t = self.segs_list
+        t.blockSignals(True)
+        t.clear()
+        for sg in segs:
+            it = RowItem(self.cells(sg), right=(1, 3, 4))
+            if not sg.name:
+                it.setForeground(Qt.gray)
+            t.addItem(it)
+        t.fit_once({5: 56})
+        self._add_nudge_buttons(segs, can_nudge)
+        row = selected - k0
+        if 0 <= row < len(segs):
+            t.setCurrentRow(row)
+        t.blockSignals(False)
+
+    def _add_nudge_buttons(self, segs, can_nudge) -> None:
+        """Botones ‹ › de la columna «Mover»: mueven el cambio de acorde de esa fila al pulso anterior o siguiente."""
+        t = self.segs_list
+        for r, sg in enumerate(segs):
+            it = t.item(r)
+            if it is None:
+                continue
+            if not can_nudge(sg):
+                t.setItemWidget(it, 5, None)
+                continue
+            box = QWidget(); h = QHBoxLayout(box); h.setContentsMargins(2, 0, 2, 0); h.setSpacing(2); h.setAlignment(Qt.AlignVCenter)
+            for text, d, tip in (("‹", -1, "Mover este cambio al pulso anterior"), ("›", 1, "Mover este cambio al pulso siguiente")):
+                b = QToolButton(); b.setText(text); b.setProperty("nudge", "true")
+                b.setToolTip(tip + " (con «Arrastrar los siguientes», también los posteriores)")
+                b.setFixedSize(20, 16); b.setCursor(Qt.PointingHandCursor); b.setFocusPolicy(Qt.NoFocus)
+                b.clicked.connect(lambda _=False, i=sg.index, d=d: QTimer.singleShot(0, lambda: self.nudgeRequested.emit(i, d)))
+                h.addWidget(b)
+            t.setItemWidget(it, 5, box)
+
+    def mark_current(self, old: int, new: int, segs_by_index: dict, k0: int, text: str) -> None:
+        """Mueve el ▶ del tramo que sonaba al que suena ahora y escribe «Ahora suena…» arriba."""
+        self.current = new
+        for j in (old, new):
+            if j in segs_by_index and 0 <= j - k0 < self.segs_list.count():
+                self.segs_list.item(j - k0).setCells(self.cells(segs_by_index[j]))
+        self.seg_now.setText(text)
+
+    def set_summary(self, total: int, unnamed: int, prior: int) -> None:
+        self.segs_label.setText(f"Tramos: {total}  ·  sin asignar: {unnamed}" + (f"  ·  {prior} antes del inicio" if prior else ""))
+        self.segs_label.setToolTip("Tramos que tienes, los que aún no tienen acorde asignado y los cambios marcados antes del inicio "
+                                   "de la canción (se ven atenuados y no cuentan como tramos).")
+
+    def set_prior_button(self, prior: int, visible: bool) -> None:
+        self.btn_del_prior.setVisible(prior > 0 and visible)
+        self.btn_del_prior.setText(f"Borrar los {prior} cambios anteriores al inicio" if prior != 1 else "Borrar el cambio anterior al inicio")
+        self.btn_del_prior.setToolTip("Borra los cambios de acorde marcados antes del inicio de la canción (los que se ven atenuados)")
 
 
 class NowPanel(Panel):
