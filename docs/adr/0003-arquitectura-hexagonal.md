@@ -56,7 +56,8 @@ la app durante el desarrollo. Si el módulo de la CLI cambia de sitio, se actual
 
 ## Resultado
 - La fase 4 se acotó a lo que de verdad es lógica de aplicación (historial, integrar análisis, reglas de acordes) y se completó con
-  una línea de tiempo pura (`GridTime`, `Viewport`, `chord_reading`). `MainWindow` conserva ~2000 líneas de interfaz propiamente dicha.
+  una línea de tiempo pura (`GridTime`, `Viewport`, `chord_reading`). después se sacaron de `MainWindow` los paneles, los menús, el tema, el sonido del clic, los recientes y la exportación
+  (de ~2200 a ~1470 líneas): lo que queda es la conexión entre paneles, reproductor y casos de uso.
 - `tests/test_architecture.py` hace cumplir la regla de dependencia sin excepciones.
 
 ## Consecuencias

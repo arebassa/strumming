@@ -140,3 +140,11 @@ def test_entry_adapters_reach_the_outside_world_only_through_bootstrap():
 def test_nothing_but_bootstrap_and_entries_knows_the_concrete_adapters():
     """Ni dominio ni aplicación importan adaptadores (ya cubierto arriba); y no queda el paquete antiguo `ui/`."""
     assert not (SRC / PKG / "ui").exists() and not (SRC / PKG / "cli.py").exists()
+
+
+def test_gui_views_do_not_know_the_use_cases():
+    """Los paneles y piezas visuales son vistas: no importan bootstrap ni la capa de aplicación (la ventana los conecta)."""
+    gui = SRC / PKG / "adapters" / "gui"
+    for name in ("panels.py", "widgets.py", "theme.py", "modes.py"):
+        bad = [m for m in _imports(gui / name) if _layer_of(m) in ("bootstrap", "application")]
+        assert not bad, f"{name} importa {bad}"

@@ -9,6 +9,9 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+
+## [0.2.0] - 2026-12-15
+
 ### Cambiado
 - **Arquitectura hexagonal, fase 1 (ADR 0003):** las reglas y datos puros pasan a `src/strumming/domain/` (modelos, cuadrícula,
   acordes, calidad, clic, rasgueos, cruce de audio y vídeo, tiempos de exportación). Sin cambios de comportamiento.
@@ -30,6 +33,11 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   ajuste al pulso, compás de un instante), `Viewport` (desplazamiento, zoom y niveles de detalle) y `chord_reading` (acorde actual,
   siguiente y acordes del compás). `Timeline` solo pinta y recoge el ratón; `MainWindow._chord_info` y `_bar_chords` ya no
   consultan sus campos privados. `ChordInfo` pasa al dominio (sigue importable desde `overlay`). Pruebas sin ventana.
+- **Ventana principal más pequeña** (`MainWindow`: de ~2200 a ~1470 líneas): los controles y su disposición pasan a paneles
+  (`panels.py`: velocidad, análisis, cuadrícula, ajuste en bloque, compases, marcar, nombrar, tramos, «ahora», franja de transporte y
+  barra superior); además salen de la ventana el tema (`theme.py`), los botones auxiliares (`widgets.py`), los menús (`menus.py`),
+  los modos (`modes.py`), el sonido del clic (`click_player.py`), los vídeos recientes (`recent_files.py`) y la exportación
+  (`export_controller.py`). La lista de tramos dibuja sus filas y botones ‹ › ella misma. Sin cambios visibles.
 - `merge_keep_manual` (volver a analizar sin perder lo corregido) pasa al dominio (`domain/merge.py`).
 - El test de arquitectura exige también: la aplicación solo depende del dominio, los adaptadores no se conocen entre sí y la
   interfaz/CLI no importan adaptadores de salida .
@@ -38,7 +46,6 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 - **Motores intercambiables** (hoy en `bootstrap.py`): estirado del audio (`rubberband` por defecto o `ffmpeg-atempo`) y método de tempo
   (`strokes`, el de siempre, o `librosa`). Se eligen en Archivo → «Motor de estirado del audio» / «Método de tempo» y con
   `slow --stretch` / `analyze --tempo`. Añadir otro es escribir un adaptador y registrarlo.
-
 
 ## [0.1.0] - 2026-12-15
 

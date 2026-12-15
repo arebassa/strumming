@@ -678,19 +678,16 @@ class MainWindow(QMainWindow):
         elif r is a_prior:
             self._delete_prior_chords()
 
+    def _set_overlay_flag(self, name: str, on: bool):
+        """Cambia un ajuste de la superposición desde la barra superior y deja el diálogo (si está abierto) al día."""
+        setattr(self.overlay_cfg, name, on)
+        self._overlay_changed()
+
     def _chord_hud_toggled(self, on):
-        self.overlay_cfg.chord_enabled = on
-        self.overlay_cfg.save(self.settings)
-        if self._overlay_dlg is not None:
-            self._overlay_dlg._load_into_widgets()
-        self.vv.viewport().update()
+        self._set_overlay_flag("chord_enabled", on)
 
     def _chord_next_toggled(self, on):
-        self.overlay_cfg.chord_next = on
-        self.overlay_cfg.save(self.settings)
-        if self._overlay_dlg is not None:
-            self._overlay_dlg._load_into_widgets()
-        self.vv.viewport().update()
+        self._set_overlay_flag("chord_next", on)
 
     def _sync_next_checkbox(self, on):
         self.chk_next.blockSignals(True); self.chk_next.setChecked(on); self.chk_next.blockSignals(False)
@@ -731,11 +728,7 @@ class MainWindow(QMainWindow):
         self.settings.setValue("timeline_visible", on)
 
     def _overlay_toggled(self, on):
-        self.overlay_cfg.enabled = on
-        self.overlay_cfg.save(self.settings)
-        if self._overlay_dlg is not None:
-            self._overlay_dlg._load_into_widgets()
-        self.vv.viewport().update()
+        self._set_overlay_flag("enabled", on)
 
     def _overlay_changed(self):
         self.overlay_cfg.save(self.settings)
