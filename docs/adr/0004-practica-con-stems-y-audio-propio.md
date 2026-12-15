@@ -14,6 +14,10 @@ sin quedarse sin tiempo de cálculo ni al cambiar la velocidad mientras suena.
   reloj y el vídeo, sin sonido, le sigue. Los demás modos siguen como hasta ahora.
 - **Stems con interruptor y volumen propio**; solo se ofrecen los que suenan. Se separan una vez por canción, al entrar por primera
   vez en la Práctica, y se guardan en caché junto a la canción.
+- **El clic del metrónomo es una fila más del mezclador** (interruptor y volumen), sincronizado con la cuadrícula y la velocidad
+  actual; la cuenta atrás de un compás usa ese mismo clic.
+- **Interruptor «Ver vídeo»:** apagado, el área del vídeo muestra solo la superposición (metrónomo, acordes, velocidad y escalón)
+  sobre fondo oscuro. Ahorra la decodificación (~7 % de un núcleo con hardware, ~70 % por software) y evita sincronizar el vídeo.
 - **PyTorch (≈600 MB) no se empaqueta en la app**: se instala bajo demanda, previa confirmación, en una carpeta propia en
   `~/Library/Application Support/Strumming`. El `.app` no engorda y la separación queda aislada tras un puerto/adaptador.
 - **La exportación también lleva los stems elegidos**, y puede incluir la subida progresiva completa (cada escalón repetido
