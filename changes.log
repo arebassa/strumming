@@ -12,6 +12,8 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 ### Corregido
 - **Al abrir la app sin vídeo** se veían el metrónomo, el acorde y la sección apilados en el centro de la pantalla negra; ahora no se dibuja
   nada hasta que hay un vídeo.
+- **Ejemplos tenues sobre el vídeo:** al pasar el ratón por un vídeo recién abierto salían «Compás 1 · Pulso 1», «Am», «Estribillo» y «60 %»
+  aunque no hubiera nada de eso. Ahora cada ejemplo solo sale si la canción tiene cuadrícula, acordes o secciones; el de la velocidad ya no sale.
 
 
 ## [0.4.0] - 2026-12-15

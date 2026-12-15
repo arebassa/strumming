@@ -428,6 +428,7 @@ class VideoView(QGraphicsView):
         self._drag = None             # (qué, desplazamiento del ratón dentro del recuadro, punto inicial)
         self._moved = False
         self._hover = False
+        self.ghost_allowed = lambda key: True      # ¿tiene sentido enseñar el ejemplo tenue de este elemento? (lo decide la ventana)
         self.setScene(QGraphicsScene(self))
         self.video_item = QGraphicsVideoItem()
         self.scene().addItem(self.video_item)
@@ -582,13 +583,13 @@ class VideoView(QGraphicsView):
             # con el ratón encima, lo que ahora no se dibuja (p. ej. antes del inicio) se enseña tenue para poder colocarlo
             ghost = replace(self.cfg, opacity=40, flash=False, chord_flash=False, speed_opacity=40, speed_pending=False, section_opacity=40,
                             speed_always=True)
-            if boxes["metro"] is None:
+            if boxes["metro"] is None and self.ghost_allowed("metro"):
                 boxes["metro"] = paint_overlay(painter, vr, ghost, _SAMPLE_POS, self.beats, self.subs)
-            if boxes["chord"] is None:
+            if boxes["chord"] is None and self.ghost_allowed("chord"):
                 boxes["chord"] = paint_chord_overlay(painter, vr, ghost, ChordInfo(label="Am", since=99.0))
-            if boxes["speed"] is None:
+            if boxes["speed"] is None and self.ghost_allowed("speed"):
                 boxes["speed"] = paint_speed_overlay(painter, vr, ghost, SpeedInfo(0.6))
-            if boxes["section"] is None:
+            if boxes["section"] is None and self.ghost_allowed("section"):
                 boxes["section"] = paint_section_overlay(painter, vr, ghost, replace(_SAMPLE_POS, section="Estribillo"))
         self._boxes = {k: v for k, v in boxes.items() if v is not None}
 

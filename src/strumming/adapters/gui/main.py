@@ -121,6 +121,7 @@ class MainWindow(QMainWindow):
         self.player.setAudioOutput(self.audio)
         self.overlay_cfg = OverlayConfig.load(self.settings)
         self.vv = VideoView(self.overlay_cfg)
+        self.vv.ghost_allowed = self._ghost_allowed
         self.vv.overlayMoved.connect(lambda: self._overlay_changed())
         self.player.setVideoOutput(self.vv.video_item)
         self._overlay_dlg = None
@@ -722,6 +723,14 @@ class MainWindow(QMainWindow):
 
     def _sync_next_checkbox(self, on):
         self.chk_next.blockSignals(True); self.chk_next.setChecked(on); self.chk_next.blockSignals(False)
+
+    def _ghost_allowed(self, key: str) -> bool:
+        """Los ejemplos tenues del vídeo solo salen si la canción tiene lo que representan: sin análisis, sin acordes o sin secciones no
+        se inventa «Compás 1 · Pulso 1», «Am» ni «Estribillo». La velocidad se coloca desde los ajustes (su etiqueta sale al cambiarla)."""
+        a = self.analysis
+        if a is None:
+            return False
+        return {"metro": bool(a.grid), "chord": bool(a.chords), "section": bool(a.sections)}.get(key, False)
 
     def _chord_info(self, t: float):
         return chord_info(self.analysis, self.timeline.gt, t)

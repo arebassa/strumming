@@ -98,7 +98,7 @@ def test_hidden_elements_show_a_ghost_on_hover_so_they_can_be_placed(view):
     view._hover = False; view.grab()
     assert view._boxes == {}
     view._hover = True; view.grab()
-    assert set(view._boxes) == {"metro", "chord", "speed", "section"}
+    assert set(view._boxes) == {"metro", "chord", "speed", "section"}        # el visor suelto lo permite todo; la ventana filtra (ver abajo)
     b = view._boxes["metro"]
     drag(view, b.center().toPoint(), b.center().toPoint() + QPoint(50, 40))
     assert view.cfg.metro_x >= 0
@@ -270,3 +270,22 @@ def test_nothing_is_drawn_not_even_the_ghosts_while_there_is_no_video():
     v = VideoView(OverlayConfig(toolbar="never")); v.resize(800, 500); v.show()
     v._hover = True; v.grab()
     assert v._boxes == {}
+
+
+def test_ghost_examples_only_appear_for_what_the_song_actually_has(tmp_path):
+    from strumming.adapters.gui.main import MainWindow
+    from strumming.domain.models import Analysis, Chord, Grid
+    from strumming.domain.sections import Section
+    QApplication.instance() or QApplication([])
+    w = MainWindow(); w.resize(1000, 800); w.show()
+    from PySide6.QtCore import QSizeF
+    vv = w.vv; vv.video_item.setSize(QSizeF(1600, 900)); vv.scene().setSceneRect(vv.video_item.boundingRect()); vv._fit()
+    vv._hover = True; vv.grab()
+    assert vv._boxes == {}                                                   # sin canción: ni «Compás 1», ni «Am», ni «60 %»
+    a = Analysis(str(tmp_path / "v.mp4"), 20.0, 30.0); w.analysis = a; vv.grab()
+    assert vv._boxes == {}                                                   # sin analizar
+    a.grid = Grid(120.0, 4, 1.0, 2, anchored=True); vv.grab()
+    assert set(vv._boxes) == {"metro"}
+    a.chords = [Chord(1.0, "G")]; a.sections = [Section("Verso", 1, 2)]; vv.grab()
+    assert set(vv._boxes) == {"metro", "chord", "section"}                   # la velocidad nunca se inventa
+    w.close()
