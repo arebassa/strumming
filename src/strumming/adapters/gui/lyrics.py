@@ -1,4 +1,4 @@
-"""Controlador de la letra: une el panel «Letra» con la canción abierta y con el caso de uso del cifrado."""
+"""Controlador de la letra: une el panel «Letra» con la canción abierta y con el caso de uso de la letra."""
 from __future__ import annotations
 
 from PySide6.QtCore import QObject, QTimer
@@ -15,7 +15,7 @@ class LyricsController(QObject):
         p = self.panel
         p.pasteRequested.connect(self.paste)
         p.textEdited.connect(self.edited)
-        p.exportRequested.connect(win.chord_sheet.open)
+        p.exportRequested.connect(win.lyrics_export.open)
         p.spin_per_line.valueChanged.connect(lambda v: win.settings.setValue("letra/per_line", v))
         p.cmb_paste_mode.currentTextChanged.connect(lambda m: win.settings.setValue("letra/mode", m))
         self._timer = QTimer(self); self._timer.setSingleShot(True); self._timer.setInterval(self.SAVE_DELAY_MS)
@@ -23,7 +23,7 @@ class LyricsController(QObject):
 
     @property
     def sheet(self):
-        return bootstrap.services().chord_sheet
+        return bootstrap.services().lyrics_sheet
 
     def title(self) -> str:
         return self.win.video.stem if self.win.video else ""
@@ -33,7 +33,7 @@ class LyricsController(QObject):
         a = self.win.analysis if self.win.video else None
         self.refresh()
         if a is not None:
-            self.panel.set_text(a.lyrics if a.lyrics.strip() else self.sheet.chordpro_header(a, self.title()))
+            self.panel.set_text(a.lyrics if a.lyrics.strip() else self.sheet.header(a, self.title()))
         else:
             self.panel.set_text("")
 
@@ -53,7 +53,7 @@ class LyricsController(QObject):
         a = self.win.analysis
         if a is None:
             return
-        self.panel.insert_block(self.sheet.chordpro_block(a, index, per_line, mode))
+        self.panel.insert_block(self.sheet.block(a, index, per_line, mode))
 
     def edited(self, text: str) -> None:
         a = self.win.analysis

@@ -2,9 +2,8 @@
 import pytest
 from PySide6.QtGui import QGuiApplication, QTextCursor
 
-from strumming.adapters.gui.chord_sheet import ChordSheetDialog
 import strumming.bootstrap as bs
-from test_cifrado_ui import make
+from test_lyrics_export_ui import make
 
 
 def panel(w):
@@ -87,55 +86,6 @@ def test_paste_is_disabled_with_a_reason_without_sections_chords_or_grid(tmp_pat
     assert panel(w3).btn_paste_chords.isEnabled()
     w3.analysis.grid = None; w3._update_pattern()
     assert not panel(w3).btn_paste_chords.isEnabled() and "cuadrícula" in panel(w3).btn_paste_chords.toolTip()
-
-
-def test_export_dialog_chordpro_shows_exactly_the_lyrics_and_saves_a_cho(tmp_path):
-    w = make(tmp_path)
-    w.analysis.lyrics = "{title: X}\n[C]hola [G]mundo\n"
-    sheet = bs.services().chord_sheet
-    a = w.analysis
-    saved = []
-    d = ChordSheetDialog("t", sheet.sections(a), lambda o: sheet.render(a, o), lambda t, e: saved.append((t, e)) or "x.cho", w.settings,
-                         chordpro=lambda: sheet.chordpro(a, "Quan"))
-    w.settings.remove("cifrado/format")
-    d = ChordSheetDialog("t", sheet.sections(a), lambda o: sheet.render(a, o), lambda t, e: saved.append((t, e)) or "x.cho", w.settings,
-                         chordpro=lambda: sheet.chordpro(a, "Quan"))
-    assert d.is_chordpro and not d.opts.isVisibleTo(d)                  # ChordPro es el formato por defecto
-    assert d.cifrado == "{title: X}\n[C]hola [G]mundo\n"
-    d.btn_cifrado.setChecked(True); assert not d.is_chordpro and d.opts.isVisibleTo(d)
-    d.btn_chordpro.setChecked(True)
-    d.save(); assert saved == [("{title: X}\n[C]hola [G]mundo\n", "cho")]
-    d2 = ChordSheetDialog("t", sheet.sections(a), lambda o: sheet.render(a, o), lambda t, e: None, w.settings, chordpro=lambda: sheet.chordpro(a, "Quan"))
-    assert d2.is_chordpro                                            # el formato se recuerda
-    d2.btn_cifrado.setChecked(True)
-    d3 = ChordSheetDialog("t", sheet.sections(a), lambda o: sheet.render(a, o), lambda t, e: None, w.settings, chordpro=lambda: sheet.chordpro(a, "Quan"))
-    assert not d3.is_chordpro                                          # y se recuerda también el cifrado
-    d3.btn_chordpro.setChecked(True)
-
-
-def test_empty_lyrics_export_the_header_and_the_menu_allows_lyrics_without_a_grid(tmp_path):
-    w = make(tmp_path)
-    sheet = bs.services().chord_sheet
-    assert sheet.chordpro(w.analysis, "Quan").startswith("{title: Quan}\n{time: 4/4}")
-    w2 = make(tmp_path, chords=False, grid=False)
-    w2.analysis.grid = None; w2.analysis.lyrics = "hola"
-    w2.chord_sheet.refresh_action()
-    assert w2._acts["Exportar letra…"].isEnabled()
-    w2.analysis.lyrics = ""; w2.chord_sheet.refresh_action()
-    assert not w2._acts["Exportar letra…"].isEnabled()
-    assert sheet.chordpro_header(w2.analysis, "X") == "{title: X}\n"
-
-
-def test_reanalysing_keeps_the_lyrics(tmp_path):
-    w = make(tmp_path)
-    w.analysis.lyrics = "mi letra"
-    from strumming.domain.merge import merge_keep_manual
-    from strumming.domain.models import Analysis
-    new = Analysis(str(w.video), 20.0, 30.0)
-    assert merge_keep_manual(new, w.analysis).lyrics == "mi letra"
-    new2 = Analysis(str(w.video), 20.0, 30.0)
-    out = bs.services().songs.integrate(new2, w.video, w.analysis, keep_manual=False)
-    assert out.lyrics == "mi letra"
 
 
 def test_letra_is_its_own_mode_between_nombrar_and_practica_with_the_whole_panel(tmp_path):

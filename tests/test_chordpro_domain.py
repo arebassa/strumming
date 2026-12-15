@@ -1,6 +1,6 @@
 """ChordPro: cabecera y bloques de acordes (dominio puro)."""
 from strumming.domain import chordpro as cp
-from strumming.domain.cifrado import bar_runs
+from strumming.domain.chord_bars import bar_runs
 from strumming.domain.models import Analysis, Chord
 
 

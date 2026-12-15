@@ -46,7 +46,7 @@ from ...domain.timecodes import frame_times
 from .click_dialog import ClickDialog
 from .click_player import ClickPlayer
 from .recent_files import MAX_RECENT, RecentFiles
-from .chord_sheet import ChordSheetController
+from .lyrics_export import LyricsExportController
 from .export_controller import ExportController
 from .overlay import ANCHORS, OverlayConfig, OverlayDialog, SpeedInfo, VideoView, speed_pct
 from .shortcuts import ShortcutsDialog, tip_with_key
@@ -139,7 +139,7 @@ class MainWindow(QMainWindow):
         self.player.playbackStateChanged.connect(self._on_state)
 
         self.exporter = ExportController(self)
-        self.chord_sheet = ChordSheetController(self)
+        self.lyrics_export = LyricsExportController(self)
         self.click_player = ClickPlayer(self.settings, self)     # el clic: un efecto de sonido por timbre, con su volumen propio
 
         # --- controles: cada panel construye los suyos (panels.py); aquí solo se conectan a la ventana ---

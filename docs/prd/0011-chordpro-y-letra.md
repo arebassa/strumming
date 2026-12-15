@@ -1,12 +1,11 @@
 # PRD: Letra de la canción y exportación en ChordPro
 
-Estado: listo para implementar (`ready-for-agent`). Archivo local, igual que los PRD anteriores. Parte del PRD 0010 (cifrado), que debe
-estar en la rama de partida. Vocabulario: `CONTEXT.md` (**Cifrado**, **Letra**, Sección, Cuadrícula, Tramo de acorde). Diseño cerrado en una
+Estado: listo para implementar (`ready-for-agent`). Archivo local, igual que los PRD anteriores. Sustituye al PRD 0010 (cifrado). Vocabulario: `CONTEXT.md` (**Letra**, Sección, Cuadrícula, Tramo de acorde). Diseño cerrado en una
 sesión de preguntas y con prototipos del panel que se aprobaron paso a paso. Sin ADR: fácil de revertir y poco sorprendente.
 
 ## Problem Statement
 
-Ya puedo exportar los acordes como cifrado (`| G | C |`), pero lo que quiero para tocar una canción es lo de siempre en un cancionero:
+La app tiene los acordes y los compases de una canción, pero lo que quiero para tocar una canción es lo de siempre en un cancionero:
 la letra con los acordes encima de las sílabas donde cambian, en un formato que entiendan otros programas (ChordPro). La app conoce los
 acordes y los compases, pero no tiene sitio donde guardar la letra ni sabe escribirla con los acordes dentro.
 
@@ -15,7 +14,7 @@ acordes y los compases, pero no tiene sitio donde guardar la letra ni sabe escri
 Un panel **Letra** en la ventana principal con un único área de texto libre para toda la canción, que se guarda con ella. Un botón
 «Pegar acordes» inserta, debajo del cursor y sin borrar nada, los acordes de la sección que elija (en línea, `[C]  [G]`, para escribir la
 letra encima, o como rejilla `| C | G |`), envueltos en su directiva ChordPro (`{start_of_verse: Verso}` … `{end_of_verse}`). La cabecera
-(`{title}`, `{time}`, `{tempo}`) es texto normal del propio área. La ventana «Exportar letra…» gana una salida **ChordPro** que exporta
+(`{title}`, `{time}`, `{tempo}`) es texto normal del propio área. La ventana «Exportar letra…» exporta
 exactamente ese texto, con vista previa, «Copiar» y «Guardar como .cho».
 
 ## User Stories
@@ -42,10 +41,10 @@ exactamente ese texto, con vista previa, «Copiar» y «Guardar como .cho».
 18. Como guitarrista, quiero que con la letra vacía el panel lo diga y el archivo salga con la cabecera, para saber qué obtendré.
 19. Como guitarrista, quiero que «Pegar acordes» esté desactivado, con el motivo, si no hay cuadrícula, acordes con nombre o secciones.
 20. Como guitarrista, quiero ver un resumen (compases de la sección, líneas escritas), para orientarme.
-21. Como guitarrista, quiero que «Exportar letra…» ofrezca «ChordPro» y «Cifrado», para elegir el formato.
+21. Como guitarrista, quiero que «Exportar letra…» exporte en ChordPro, sin otros formatos que sobren.
 22. Como guitarrista, quiero que «ChordPro» exporte exactamente el texto del área, para no encontrar sorpresas.
 23. Como guitarrista, quiero «Copiar» y «Guardar como .cho» con un nombre propuesto («<vídeo> - acordes.cho»), para sacarlo rápido.
-24. Como guitarrista, quiero que la salida ChordPro se pueda exportar aunque falte alguna cosa del cifrado, mientras haya texto.
+24. Como guitarrista, quiero poder exportar la letra aunque no haya cuadrícula ni acordes con nombre, mientras haya una canción abierta.
 25. Como guitarrista, quiero que reanalizar el vídeo conserve la letra, igual que conserva acordes y secciones.
 26. Como guitarrista, quiero que el compás por línea y la forma de pegar se recuerden, para no repetirlos.
 27. Como guitarrista, quiero que un fichero antiguo sin letra se abra igual.
@@ -56,8 +55,8 @@ exactamente ese texto, con vista previa, «Copiar» y «Guardar como .cho».
   Reanalizar lo conserva. No entra en el historial de deshacer de la app: el propio área de texto deshace lo que se escribe.
 - **Dominio (puro):** reglas para la cabecera (título, compás `N/4`, tempo redondeado), para el tipo de directiva según el nombre de la
   sección (estribillo/coro → chorus; puente → bridge; resto → verse) y para el bloque de una sección en línea o como rejilla. Reutiliza el
-  cálculo de acordes por pulso del cifrado, con su redondeo y su tolerancia; en línea, un acorde igual al anterior de la misma línea no se repite.
-- **Aplicación:** el caso de uso del cifrado gana la cabecera y el bloque de una sección; el guardado del `.cho` pasa por el mismo puerto de
+  cálculo de acordes por pulso (`chord_bars`), con su redondeo y su tolerancia; en línea, un acorde igual al anterior de la misma línea no se repite.
+- **Aplicación:** un caso de uso de la letra escribe la cabecera y el bloque de una sección; el guardado del `.cho` pasa por el mismo puerto de
   archivos de texto. La ventana no calcula acordes ni compases.
 - **Modo «Letra»:** un modo de trabajo nuevo entre «Nombrar acordes» y «Práctica» (atajo Ctrl+7; Práctica conserva Ctrl+6). Su inspector es solo
   el panel «Letra», que ocupa todo el alto.
@@ -68,7 +67,7 @@ exactamente ese texto, con vista previa, «Copiar» y «Guardar como .cho».
   ahí es del usuario y la app nunca la reescribe.
 - **Pegar acordes:** nunca sustituye la selección ni parte una línea; se inserta debajo de la línea del cursor (o desde el principio si el área
   está vacía) con una línea en blanco de separación. Desactivado, con el motivo, sin cuadrícula, sin acordes con nombre o sin secciones.
-- **Exportar:** la ventana «Exportar letra…» gana un selector «ChordPro / Cifrado» (ChordPro, por defecto). En ChordPro se ocultan las opciones del cifrado, la vista
+- **Exportar:** la ventana «Exportar letra…» solo exporta ChordPro (el cifrado `| G | C |` del PRD 0010 se retiró). La vista
   previa es el texto de la letra (o la cabecera si está vacía) y se guarda como `.cho`. El formato elegido se recuerda.
 - **Ajustes:** compases por línea y forma de pegar se recuerdan, globales (no por sección).
 - **Fuera del modelo:** la app no interpreta el texto; no valida ChordPro ni lo vuelve a leer para ajustar nada.
@@ -82,7 +81,7 @@ exactamente ese texto, con vista previa, «Copiar» y «Guardar como .cho».
 - **Ventana (sin pantalla):** pegar con el cursor al final, a mitad de línea, con todo seleccionado y con el área vacía no borra nada; escribir
   actualiza el análisis; cambiar de sección no toca el texto; botón desactivado con motivo; cabecera inicial; exportar en ChordPro da el texto
   tal cual y guarda `.cho`; el selector de formato se recuerda.
-- Antecedentes: `tests/test_cifrado_domain.py`, `tests/test_cifrado_ui.py`, `tests/test_sections_ui.py`.
+- Antecedentes: `tests/test_chord_bars.py`, `tests/test_lyrics_export_ui.py`, `tests/test_sections_ui.py`.
 
 ## Out of Scope
 

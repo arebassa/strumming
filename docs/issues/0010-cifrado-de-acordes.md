@@ -1,6 +1,6 @@
 # Fases (tracer bullets) del PRD 0010 — Exportar los acordes como cifrado
 
-Estado a 2026-12-15: las 4 fases están implementadas en la rama `cifrado` y probadas sin pantalla; la ventana real no se ha visto. Archivo local, igual que las fases de los PRD anteriores (`README.md`).
+**Sustituido por `0011-chordpro-y-letra.md`:** el cifrado como texto ya no se exporta; se conserva el cálculo de acordes por compás. Estado a 2026-12-15: las 4 fases están implementadas en la rama `cifrado` y probadas sin pantalla; la ventana real no se ha visto. Archivo local, igual que las fases de los PRD anteriores (`README.md`).
 Padre: `docs/prd/0010-cifrado-de-acordes.md`. Vocabulario: `CONTEXT.md` (Cifrado, Tramo de acorde, Cuadrícula, Sección).
 HITL = necesita que una persona lo juzgue; se deja implementado pero **sin validar a ojo** hasta que lo vea.
 

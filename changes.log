@@ -23,12 +23,7 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   inspector es solo el panel «Letra», con un único área de texto libre que se guarda con la canción, con la cabecera
   (`{title}`, `{time}`, `{tempo}`) como texto normal. «Pegar acordes» inserta, debajo del cursor y sin borrar nada, los acordes de la sección
   elegida (en línea, `[C]  [G]`, o como rejilla, `| C | G |`) con su directiva (`start_of_verse`, `chorus`, `bridge`, `grid`) y los compases
-  por línea que elijas. «Exportar letra…» (menú Archivo y botón del modo Letra) ofrece «ChordPro» (la letra tal cual, guardada como `.cho`; por defecto) o «Cifrado».
-- **Exportar los acordes como cifrado (PRD 0010):** Archivo → «Exportar letra…» abre una ventana con la vista previa del texto, compás
-  a compás (`| G | C | F | G C |`), con «Copiar» y «Guardar como .txt…». Repite el nombre cuando el acorde no cambia, usa `N.C.` y `?`,
-  pone cada sección como título y deja elegir qué secciones incluir y cuántos compases por línea (2, 4, 6 u 8). Con «Indicar el pulso
-  del cambio» los compases con varios acordes marcan el pulso (`G . C .`). Los cambios se redondean al pulso más cercano. Exige cuadrícula
-  y al menos un acorde con nombre.
+  por línea que elijas. «Exportar letra…» (menú Archivo y botón del modo Letra) copia o guarda la letra tal cual en ChordPro (`.cho`).
 - **La sección tiene su propio rótulo sobre el vídeo** (pestaña «Sección» en Superposición: posición, tamaño, opacidad y fondo propios),
   ya no va dentro del recuadro del metrónomo y se ve aunque este esté oculto.
 - **Exportar varias secciones en un solo vídeo:** en «Qué parte» → «Varias secciones» marcas las que quieras y salen seguidas, en el orden

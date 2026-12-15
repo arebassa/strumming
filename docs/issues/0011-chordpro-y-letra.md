@@ -1,7 +1,7 @@
 # Fases (tracer bullets) del PRD 0011 — Letra y ChordPro
 
-Estado a 2026-12-15: las 4 fases están implementadas en la rama `chordpro` (parte de `cifrado`) y probadas sin pantalla; el panel real no se ha visto.
-Padre: `docs/prd/0011-chordpro-y-letra.md`. Vocabulario: `CONTEXT.md` (Cifrado, Letra, Sección). Archivo local (`README.md`).
+Estado a 2026-12-15: las 4 fases están implementadas en la rama `chordpro` y probadas sin pantalla; el panel real no se ha visto.
+Padre: `docs/prd/0011-chordpro-y-letra.md`. Vocabulario: `CONTEXT.md` (Letra, Sección). Archivo local (`README.md`).
 HITL = necesita que una persona lo juzgue; se deja implementado pero **sin validar a ojo** hasta que lo vea.
 
 | # | Fase | Tipo | Bloqueada por | Historias | Estado |
@@ -81,13 +81,12 @@ La forma «Rejilla» del mismo botón: `{start_of_grid: Nombre}`, filas `| C | G
 `docs/prd/0011-chordpro-y-letra.md`
 
 ### What to build
-En la ventana «Exportar letra…», un selector «ChordPro / Cifrado» (ChordPro, por defecto). En ChordPro se ocultan las opciones del cifrado y la vista previa es el texto de
+En la ventana «Exportar letra…», solo ChordPro; la vista previa es el texto de
 la letra tal cual (la cabecera si está vacía); «Copiar» y «Guardar como .cho…» con el nombre propuesto «<vídeo> - acordes.cho». El formato se recuerda.
 
 ### Acceptance criteria
 - [ ] ChordPro muestra exactamente el texto del área; vacío, la cabecera.
 - [ ] «Guardar como .cho…» escribe ese texto con la extensión `.cho`.
-- [ ] El formato elegido se recuerda.
 - [ ] Pruebas de ventana sin pantalla.
 
 ### Blocked by
