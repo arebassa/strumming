@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable, Optional
 
+from . import engines
 from . import quality as Q
 
 DEFAULT_CACHE = Path.home() / "Library" / "Caches" / "strumming"
@@ -22,6 +23,8 @@ def _cache_key(video: Path, speed: float, quality: str = Q.DEFAULT) -> str:
     raw = f"{video.resolve()}|{st.st_size}|{int(st.st_mtime)}|{speed:.4f}"
     if Q.normalize(quality) != Q.MAX:         # el de máxima calidad conserva su clave de siempre (la caché ya hecha sigue valiendo)
         raw += f"|{Q.slow_preset(quality)}"
+    if engines.selected(engines.STRETCH) != engines.DEFAULTS[engines.STRETCH]:      # otro motor de audio = otro resultado
+        raw += f"|{engines.selected(engines.STRETCH)}"
     return hashlib.sha1(raw.encode()).hexdigest()[:16]
 
 
@@ -43,13 +46,12 @@ def has_audio(video: Path) -> bool:
 
 
 def slow_audio(video: Path, speed: float, tmp: Path, start: float = 0.0, span: Optional[float] = None) -> Path:
-    """WAV del audio (primer flujo) a `speed` sin cambiar el tono (Rubber Band R3), opcionalmente de un tramo."""
+    """WAV del audio (primer flujo) a `speed` sin cambiar el tono (motor de estirado elegido, Rubber Band por defecto), opcionalmente de un tramo."""
     wav_in, wav_out = tmp / "a.wav", tmp / "a_slow.wav"
     cut = (["-ss", f"{start}"] if start else []) + (["-t", f"{span}"] if span else [])
     subprocess.run(["ffmpeg", "-y", "-v", "error", *cut, "-i", str(video), "-vn", "-map", "0:a:0",
                     "-acodec", "pcm_s24le", str(wav_in)], check=True)
-    subprocess.run(["rubberband", "-3", "-c", "5", "-T", f"{speed}", str(wav_in), str(wav_out)],
-                   check=True, capture_output=True)
+    engines.stretch_audio(wav_in, wav_out, speed)
     return wav_out
 
 
@@ -82,15 +84,12 @@ def slow_video(video: str | Path, speed: float,
             subprocess.run(
                 ["ffmpeg", "-y", "-v", "error", "-i", str(video), "-vn",
                  "-acodec", "pcm_s24le", str(wav_in)], check=True)
-            subprocess.run(
-                ["rubberband", "-3", "-c", "5", "-T", f"{speed}",
-                 str(wav_in), str(wav_out)],
-                check=True, capture_output=True)
+            engines.stretch_audio(wav_in, wav_out, speed)
 
         # el audio se estira a la vez que se recodifica el vídeo (no dependen el uno del otro): tarda lo que el más lento
         with ThreadPoolExecutor(1) as ex:
             job = ex.submit(stretch_audio) if audio else None
-            say("Ralentizando vídeo y estirando el audio (Rubber Band, alta calidad)…" if audio else "Ralentizando vídeo…")
+            say(f"Ralentizando vídeo y estirando el audio ({engines.current(engines.STRETCH).label})…" if audio else "Ralentizando vídeo…")
             # Máxima calidad: fps constante (se repiten fotogramas). Los otros niveles no los repiten: cada fotograma se queda en
             # pantalla el tiempo que toca (mismos fotogramas e instantes, mitad de trabajo para el codificador).
             vfr = speed < 1.0 and not Q.slow_duplicates_frames(quality)

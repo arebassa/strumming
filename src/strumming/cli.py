@@ -5,7 +5,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import __version__
+from . import __version__, engines
 from .quality import DEFAULT, LEVELS
 
 
@@ -30,11 +30,15 @@ def main(argv=None) -> int:
     s.add_argument("video")
     s.add_argument("speed", type=float, help="0.5 = mitad de velocidad")
     s.add_argument("--quality", choices=LEVELS, default=DEFAULT, help="calidad frente a tiempo (por defecto: max)")
+    s.add_argument("--stretch", choices=[e.name for e in engines.choices(engines.STRETCH)], default=engines.DEFAULTS[engines.STRETCH],
+                   help="motor de estirado del audio (por defecto: rubberband)")
     s = sub.add_parser("analyze", help="analiza un vídeo y guarda <vídeo>.strum.json")
     s.add_argument("video")
     s.add_argument("--keep-manual", action="store_true", help="conserva correcciones previas")
     s.add_argument("--audio-only", action="store_true")
     s.add_argument("--quality", choices=LEVELS, default=DEFAULT, help="calidad frente a tiempo (por defecto: max)")
+    s.add_argument("--tempo", choices=[e.name for e in engines.choices(engines.TEMPO)], default=engines.DEFAULTS[engines.TEMPO],
+                   help="método de tempo (por defecto: strokes = rasgueos detectados)")
     s = sub.add_parser("backups", help="lista las copias con historial de un vídeo")
     s.add_argument("video")
     s = sub.add_parser("restore", help="restaura una copia con historial (número de «backups»; 1 = la más reciente)")
@@ -46,9 +50,11 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
 
     if args.cmd == "slow":
+        engines.select(engines.STRETCH, args.stretch)
         from .slowdown import slow_video
         print(slow_video(args.video, args.speed, quality=args.quality, progress=lambda m: print(m, file=sys.stderr)))
     elif args.cmd == "analyze":
+        engines.select(engines.TEMPO, args.tempo)
         from . import store
         from .analyzer import analyze
         try:

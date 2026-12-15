@@ -10,7 +10,7 @@ import numpy as np
 from . import audio as audio_mod
 from . import quality as Q
 from .hand import HandTrack, Stroke, seed_roi, strokes_from_track, track_hand
-from .grid import estimate_grid
+from . import engines
 from .models import Analysis, FANTASMA, SONORO, Strum
 
 MATCH_TOL = 0.07  # s
@@ -103,7 +103,7 @@ def analyze(video: str | Path, roi: Optional[tuple] = None,
     onsets = audio_mod.detect_onsets(y)
     if not use_video:
         a = audio_only_analysis(video, onsets, fps, duration)
-        a.grid = estimate_grid(a.strums)
+        a.grid = engines.estimate_grid(a.strums, video, y)
         return a
     say("Siguiendo la mano en el vídeo…", 0.2)
     if roi is not None:  # el usuario marcó la mano: el cuadro es una semilla, no el límite
@@ -118,7 +118,7 @@ def analyze(video: str | Path, roi: Optional[tuple] = None,
         # los ataques del audio, sin dirección ni fantasmas, y se avisa
         a = audio_only_analysis(video, onsets, fps, duration)
         a.roi = track.roi
-        a.grid = estimate_grid(a.strums)
+        a.grid = engines.estimate_grid(a.strums, video, y)
         a.warning = ("No se detectó una mano rasgueando en la región analizada "
                      f"(alternancia abajo/arriba {alt:.0%}, se esperaba más de {MIN_ALTERNATION:.0%}). "
                      "Solo se muestran los rasgueos del audio. Prueba «Reanalizar» (región automática) "
@@ -130,4 +130,4 @@ def analyze(video: str | Path, roi: Optional[tuple] = None,
     env_t = np.arange(len(env)) * audio_mod.HOP / audio_mod.SR
     strums = cross(env, env_t, strokes, onsets, off)
     say("Listo", 1.0)
-    return Analysis(str(video), duration, fps, strums, estimate_grid(strums), tuple(track.roi), off)
+    return Analysis(str(video), duration, fps, strums, engines.estimate_grid(strums, video, y), tuple(track.roi), off)

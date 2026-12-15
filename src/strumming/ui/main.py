@@ -24,10 +24,10 @@ from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication
 
 from . import icons
 from .. import chords as chordlib
-from .. import __version__
+from .. import __version__, engines
 from .. import app as boot
 from .. import store
-from ..grid import (bar_at, bar_pattern, bar_spans, dominant_pattern, estimate_grid,
+from ..grid import (bar_at, bar_pattern, bar_spans, dominant_pattern,
                     format_pattern, pattern_symbol, quantize, slot_label)
 from .. import click as clickmod
 from ..click import ClickSettings
@@ -256,6 +256,8 @@ class MainWindow(QMainWindow):
         self._last_commit = (0.0, "")
         self._orphans: list = []    # tareas abandonadas al cambiar de vídeo (siguen hasta terminar)
         self.settings = QSettings()
+        for _k in (engines.STRETCH, engines.TEMPO):              # motores elegidos la última vez
+            engines.select(_k, self.settings.value(f"engine/{_k}"))
         self.setAcceptDrops(True)
 
         self.player = QMediaPlayer(self)
@@ -707,6 +709,14 @@ class MainWindow(QMainWindow):
             act = add(mq, Q.LABELS[lv], lambda *_, k=lv: self._set_quality(k), checkable=True)
             act.setToolTip(Q.TIPS[lv]); qgrp.addAction(act); self.quality_actions[lv] = act
         self.quality_actions[self.quality].setChecked(True)
+        self.engine_actions = {}
+        for kind, title in ((engines.STRETCH, "Motor de estirado del audio"), (engines.TEMPO, "Método de tempo")):
+            me = m.addMenu(title); me.setToolTipsVisible(True)
+            egrp = QActionGroup(self); egrp.setExclusive(True)
+            for eng in engines.choices(kind):
+                act = add(me, eng.label, lambda *_, k=kind, n=eng.name: self._set_engine(k, n), checkable=True)
+                act.setToolTip(eng.tip); egrp.addAction(act); self.engine_actions[(kind, eng.name)] = act
+            self.engine_actions[(kind, engines.selected(kind))].setChecked(True)
         m.addSeparator()
         add(m, "Cerrar ventana", self.close, "Ctrl+W")
         quit_act = add(m, "Salir de Strumming", QApplication.quit, "Ctrl+Q")
@@ -789,6 +799,13 @@ class MainWindow(QMainWindow):
     def quality(self) -> str:
         """Nivel de calidad/velocidad de Ralentizar, Exportar y Analizar (guardado en los ajustes)."""
         return Q.normalize(self.settings.value("quality", Q.DEFAULT))
+
+    def _set_engine(self, kind: str, name: str):
+        """Elige el motor (estirado de audio o método de tempo) y lo recuerda; vale desde la próxima tarea."""
+        name = engines.select(kind, name)
+        self.settings.setValue(f"engine/{kind}", name)
+        if hasattr(self, "engine_actions"):
+            self.engine_actions[(kind, name)].setChecked(True)
 
     def _set_quality(self, level: str):
         level = Q.normalize(level)
@@ -1668,7 +1685,7 @@ class MainWindow(QMainWindow):
     def set_analysis(self, a: Analysis, keep_history: bool = False):
         self.analysis = a
         if a.grid is None:
-            a.grid = estimate_grid(a.strums)
+            a.grid = engines.estimate_grid(a.strums, self.video)
         self._load_grid_widgets()
         self.timeline.set_data(a.duration, a.strums, a.grid)
         self.timeline.set_chords(a.chords)

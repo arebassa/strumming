@@ -9,6 +9,11 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+### Añadido
+- **Motores intercambiables** (`engines.py`): estirado del audio (`rubberband` por defecto o `ffmpeg-atempo`) y método de tempo
+  (`strokes`, el de siempre, o `librosa`). Se eligen en Archivo → «Motor de estirado del audio» / «Método de tempo» y con
+  `slow --stretch` / `analyze --tempo`. Añadir otro es escribir una función y registrarla.
+
 
 ## [0.1.0] - 2026-12-15
 
