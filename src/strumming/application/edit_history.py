@@ -7,7 +7,7 @@ from __future__ import annotations
 import time
 from typing import Optional
 
-from ..domain.models import Analysis, Chord, ClickSettings, Grid, Strum
+from ..domain.models import Analysis, Chord, ClickSettings, Grid, Section, Strum
 
 
 class EditHistory:
@@ -29,7 +29,8 @@ class EditHistory:
                 "chords": tuple((c.time, c.name) for c in sorted(a.chords, key=lambda c: c.time)),
                 "start": a.start, "click": a.click.to_dict() if a.click else None,
                 "grid": (g.bpm, g.beats_per_bar, g.first_beat, g.subdivisions, g.anchored) if g else None,
-                "roi": tuple(a.roi) if a.roi else None, "av": a.av_offset, "warning": a.warning}
+                "roi": tuple(a.roi) if a.roi else None, "av": a.av_offset, "warning": a.warning,
+                "sections": tuple((s.name, s.first, s.last) for s in sorted(a.sections, key=lambda s: (s.first, s.last)))}
 
     @staticmethod
     def apply(a: Analysis, snap) -> None:
@@ -39,6 +40,7 @@ class EditHistory:
         a.click = ClickSettings.from_dict(snap["click"]) if snap.get("click") else None
         a.grid = Grid(*snap["grid"]) if snap["grid"] else None
         a.roi, a.av_offset, a.warning = snap["roi"], snap["av"], snap["warning"]
+        a.sections = [Section(*t) for t in snap.get("sections", ())]
 
     def reset(self, a: Optional[Analysis]) -> None:
         self.undo_stack.clear(); self.redo_stack.clear()

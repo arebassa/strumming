@@ -13,9 +13,11 @@ from ...domain import chords as chordlib
 from ...domain.gridtime import GridTime
 from ...domain.viewport import Viewport
 from ...domain.models import DOWN, FANTASMA, Chord, Grid, SONORO, Strum, UP
+from .sections_panel import section_color
 
 HIT = 10  # px de tolerancia para agarrar un rasgueo
 ROW_H = 26   # alto de la fila de acordes
+SEC_H = 18   # alto de la franja de secciones (solo si hay secciones)
 
 
 class Timeline(QWidget):
@@ -36,6 +38,8 @@ class Timeline(QWidget):
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
         self.view = Viewport()     # ventana visible y zoom (lógica pura)
+        self.sections: list = []   # (inicio, fin, nombre, color) de cada sección, en segundos
+        self.cur_section = -1
         self.gt = GridTime()       # cuadrícula con el tiempo real de cada posición (lógica pura)
         self.strums: list[Strum] = []
         self.grid: Optional[Grid] = None
@@ -78,8 +82,22 @@ class Timeline(QWidget):
             return self._start_drag
         return self.fixed_start if self.fixed_start is not None else self.auto_start
 
+    def set_sections(self, sections: list) -> None:
+        """Franja con las secciones: (inicio, fin, nombre, índice de color)."""
+        self.sections = list(sections)
+        self.update()
+
+    def set_current_section(self, i: int) -> None:
+        if i != self.cur_section:
+            self.cur_section = i
+            self.update()
+
+    def _top(self) -> float:
+        """Alto reservado arriba para la franja de secciones."""
+        return SEC_H if self.sections else 0
+
     def _on_flag(self, x, y) -> bool:
-        return y < 22 and abs(self._x(self._flag_t()) - x) <= 14
+        return y - self._top() < 22 and abs(self._x(self._flag_t()) - x) <= 14
 
     def snap(self, t: float) -> float:
         return self.gt.snap(t) if self.snap_chords else t
@@ -261,8 +279,12 @@ class Timeline(QWidget):
         bg, fg = pal.window().color(), pal.windowText().color()
         dark = bg.lightness() < 128
         p.fillRect(self.rect(), bg)
-        w, h = self.width(), self.height()
-        row_top = self._row_top() if self.show_chords else h - 24
+        w, top = self.width(), self._top()
+        if top:
+            self._paint_sections(p, w, fg, dark)
+            p.translate(0, top)                                     # el resto se dibuja bajo la franja
+        h = self.height() - top
+        row_top = self._row_top() - top if self.show_chords else h - 24
         mid = (34 + row_top) / 2                                   # los rasgueos ocupan el hueco entre las etiquetas y la banda de acordes
         amode = self.arrow_mode()
         level, bpx = self.detail_level(), self.bar_px()
@@ -373,8 +395,24 @@ class Timeline(QWidget):
         p.setPen(col)
         p.drawText(QRectF(x - 124, 0, 120, 12), Qt.AlignRight | Qt.AlignVCenter, "Inicio" if fixed else "inicio automático")
 
+    def _paint_sections(self, p, w, fg, dark):
+        f = QFont(self.font()); f.setPointSize(9); f.setBold(True); p.setFont(f)
+        for i, (t0, t1, name, slot) in enumerate(self.sections):
+            x0, x1 = self._x(t0), self._x(t1)
+            if x1 < 0 or x0 > w:
+                continue
+            c = section_color(slot)
+            fill = QColor(c); fill.setAlpha(190 if i == self.cur_section else 95)
+            r = QRectF(max(x0, 0) + 0.5, 1, max(min(x1, w) - max(x0, 0) - 1, 1), SEC_H - 3)
+            p.setPen(Qt.NoPen); p.setBrush(fill); p.drawRoundedRect(r, 4, 4)
+            if i == self.cur_section:
+                p.setBrush(Qt.NoBrush); p.setPen(QPen(c, 1.5)); p.drawRoundedRect(r, 4, 4)
+            if r.width() >= 24:
+                p.setPen(QColor("white") if dark or i == self.cur_section else fg)
+                p.drawText(r.adjusted(6, 0, -3, 0), Qt.AlignVCenter | Qt.AlignLeft, p.fontMetrics().elidedText(name, Qt.ElideRight, int(r.width() - 9)))
+
     def _paint_chords(self, p, w, fg, dark):
-        top = self._row_top()
+        top = self._row_top() - self._top()
         p.fillRect(QRectF(0, top, w, ROW_H), QColor(255, 255, 255, 14) if dark else QColor(0, 0, 0, 12))
         f = QFont(self.font()); f.setPointSize(10); f.setBold(True); p.setFont(f)
         p.setPen(QColor(150, 150, 150)); p.drawText(QPointF(4, top - 3), "Acordes")

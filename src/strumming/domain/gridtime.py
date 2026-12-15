@@ -44,6 +44,29 @@ class GridTime:
         kt = np.asarray(self.ktimes, dtype=float)
         return kt[(self.kmin + np.arange(len(kt))) % self.grid.subdivisions == 0]
 
+    def bar_edges(self) -> dict[int, float]:
+        """Instante en que empieza cada compás (numerado como la lista), con el borde final del último: {n: segundos}.
+        Los compases que la cuadrícula no cubre por completo no aparecen."""
+        if not self.ready:
+            return {}
+        spb = self.grid.beats_per_bar * self.grid.subdivisions
+        kt = self.ktimes
+        out: dict[int, float] = {}
+        n = 1
+        while True:
+            j = (n - 1 + self.bar_base) * spb - self.kmin
+            if j >= len(kt):
+                break
+            if j >= 0:
+                out[n] = float(kt[j])
+            n += 1
+        return out
+
+    def bar_count(self) -> int:
+        """Número de compases completos (con principio y fin conocidos)."""
+        e = self.bar_edges()
+        return sum(1 for n in e if n + 1 in e)
+
     def snap(self, t: float) -> float:
         """Pulso más cercano a t (siempre al pulso, no a la subdivisión); t si no hay cuadrícula."""
         bt = self.beat_times()

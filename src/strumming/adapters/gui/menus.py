@@ -114,6 +114,8 @@ def build_menu(win) -> None:
     add(m, "Rasgueo siguiente", lambda *_: win.step_strum(1), "Right")
     m.addSeparator()
     add(m, "Quitar el bucle", win._clear_loop, "L")
+    add(m, "Sección anterior", lambda *_: win.sections.step(-1), "[")
+    add(m, "Sección siguiente", lambda *_: win.sections.step(1), "]")
     m.addSeparator()
     for secs, mods in ((0.5, "Alt+Shift"), (1.0, "Alt"), (5.0, "Shift")):
         lab = f"{secs:g}".replace(".", ",")

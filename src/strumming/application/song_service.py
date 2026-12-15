@@ -36,6 +36,7 @@ class SongService:
             new.chords = list(old.chords)
             new.start = old.start
             new.click = old.click
+            new.sections = list(old.sections)
         if new.start is not None and new.grid is not None:
             new.grid.first_beat, new.grid.anchored = new.start, True
         self.repository.save(new, video)
