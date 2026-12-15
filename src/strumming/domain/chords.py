@@ -234,3 +234,17 @@ def remove_before(chords: list[Chord], start: Optional[float]) -> list[Chord]:
     for c in prior:
         chords.remove(c)
     return prior
+
+
+def free_time(chords: list[Chord], t: float, duration: float, snap=None, fallback_exact: bool = False) -> Optional[float]:
+    """Instante en el que se puede añadir un cambio pedido en `t` (ajustado con `snap` si se da), o None si ya hay uno ahí.
+
+    `fallback_exact`: si el instante ajustado está ocupado, se usa `t` tal cual en vez de rechazarlo."""
+    t0 = max(0.0, min(t, duration))
+    ts = snap(t) if snap else t
+    ts = max(0.0, min(ts, duration))
+    taken = lambda x: any(abs(c.time - x) < MIN_GAP for c in chords)
+    if taken(ts) and fallback_exact:
+        ts = t0
+    return None if taken(ts) else ts
+

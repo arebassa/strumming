@@ -26,6 +26,10 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   (`application/edit_history.py`), integrar un análisis nuevo con lo corregido a mano y abrir una canción
   (`application/song_service.py`) y las reglas de acordes «pegar al pulso» y «borrar anteriores al inicio» (`domain/chords.py`)
   viven fuera de la ventana y se prueban sin interfaz. «Mostrar en el Finder» pasa por un puerto (`Desktop`) y su adaptador macOS.
+- **Línea de tiempo pura:** su lógica sale del widget al dominio: `GridTime` (tiempo real de cada posición de la cuadrícula, pulsos,
+  ajuste al pulso, compás de un instante), `Viewport` (desplazamiento, zoom y niveles de detalle) y `chord_reading` (acorde actual,
+  siguiente y acordes del compás). `Timeline` solo pinta y recoge el ratón; `MainWindow._chord_info` y `_bar_chords` ya no
+  consultan sus campos privados. `ChordInfo` pasa al dominio (sigue importable desde `overlay`). Pruebas sin ventana.
 - `merge_keep_manual` (volver a analizar sin perder lo corregido) pasa al dominio (`domain/merge.py`).
 - El test de arquitectura exige también: la aplicación solo depende del dominio, los adaptadores no se conocen entre sí y la
   interfaz/CLI no importan adaptadores de salida .

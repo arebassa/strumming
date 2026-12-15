@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication
 
 from . import icons
 from ...domain import chords as chordlib
+from ...domain.chord_reading import chord_info, song_start
 from ... import __version__, bootstrap
 from ... import app as boot
 from ...domain.grid import (bar_at, bar_pattern, bar_spans, dominant_pattern,
@@ -36,7 +37,7 @@ from ...domain import quality as Q
 from ...domain.timecodes import frame_times
 from .click_dialog import ClickDialog
 from .exporter import ExportDialog, ExportWorker
-from .overlay import ANCHORS, ChordInfo, OverlayConfig, OverlayDialog, SpeedInfo, VideoView, speed_pct
+from .overlay import ANCHORS, OverlayConfig, OverlayDialog, SpeedInfo, VideoView, speed_pct
 from .shortcuts import ShortcutsDialog, tip_with_key
 from .tables import RowItem, RowTable, SegTable
 from .timeline import Timeline
@@ -982,8 +983,7 @@ class MainWindow(QMainWindow):
         if save:
             self._save(label)
     def _song_start(self) -> float:
-        a = self.analysis
-        return chordlib.effective_start(a.start, a.strums, a.chords) if a else 0.0
+        return song_start(self.analysis)
 
     def _update_start_flag(self):
         a = self.analysis
@@ -1217,57 +1217,9 @@ class MainWindow(QMainWindow):
     def _sync_next_checkbox(self, on):
         self.chk_next.blockSignals(True); self.chk_next.setChecked(on); self.chk_next.blockSignals(False)
 
-    def _bar_chords(self, t: float, cur):
-        """Acordes del compás en el que está t: [(etiqueta, inicio 0..1, fin 0..1, estado)], más el avance del compás. None si no se sabe."""
-        a = self.analysis
-        g = a.grid if a else None
-        tl = self.timeline
-        pos = tl.position_at(t) if g else None
-        if pos is None or tl._ktimes is None or pos.bar < 1:
-            return None
-        spb = g.beats_per_bar * g.subdivisions
-        kb = (pos.k // spb) * spb
-        j0, j1 = kb - tl._kmin, kb + spb - tl._kmin
-        if j0 < 0 or j1 >= len(tl._ktimes):
-            return None
-        t0, t1 = float(tl._ktimes[j0]), float(tl._ktimes[j1])
-        tol = 0.25 * (t1 - t0) / g.beats_per_bar                       # un cambio casi al inicio del compás cuenta como de ese compás
-        segs = chordlib.segments(a.chords, a.duration, a.start)
-        inside = [s for s in segs if s.start < t1 - tol and s.end > t0 + tol]
-        if not inside:
-            return None
-        out = []
-        for s in inside:
-            lo, hi = max(s.start, t0), min(s.end, t1)
-            state = "now" if s.index == cur.index else ("past" if s.start < cur.start else "next")
-            out.append((s.label, (lo - t0) / (t1 - t0), (hi - t0) / (t1 - t0), state))
-        return out, (t - t0) / (t1 - t0)
-
     def _chord_info(self, t: float):
-        a = self.analysis
-        if not (a and a.chords):
-            return None
-        if t < self._song_start() - 1e-6:
-            return None                              # aún no ha empezado la canción: la capa no dice nada
-        sg = chordlib.segment_at(a.chords, a.duration, t, a.start)
-        if sg is None:
-            return ChordInfo(label=chordlib.NC, since=1e9)
-        nx = chordlib.next_segment(a.chords, a.duration, t, a.start)
-        n_in = None
-        if nx is not None:
-            g = a.grid
-            p0, p1 = self.timeline.position_at(t), self.timeline.position_at(nx.start + 1e-4)
-            if g and p0 and p1:
-                beats = max(1, math.ceil((p1.k - p0.k) / g.subdivisions - 1e-6))
-                n_in = f"{beats} {'pulso' if beats == 1 else 'pulsos'}"
-            else:
-                n_in = f"{nx.start - t:.1f} s".replace(".", ",")
-        info = ChordInfo(label=sg.label, since=t - sg.start, next_label=nx.label if nx else None, next_in=n_in, changed=True)
-        r = self._bar_chords(t, sg)
-        if r is not None:
-            info.bar, info.bar_progress = r
-            info.bar_beats = a.grid.beats_per_bar
-        return info
+        return chord_info(self.analysis, self.timeline.gt, t)
+
     def _set_inspector(self, on=None):
         """Muestra u oculta el panel de opciones (en cualquier modo); la elección se recuerda."""
         on = (not self.inspector.isVisibleTo(self)) if on is None else bool(on)
@@ -1376,9 +1328,9 @@ class MainWindow(QMainWindow):
         """Disparos del clic de [t0, t1) del vídeo original, para mezclarlos al exportar."""
         a = self.analysis
         s = self._click_settings()
-        if not (a and a.grid and s and self.timeline._ktimes is not None):
+        if not (a and a.grid and s and self.timeline.gt.ready):
             return []
-        return clickmod.click_events(self.timeline._ktimes, self.timeline._kmin, s, anchored=a.grid.anchored,
+        return clickmod.click_events(self.timeline.gt.ktimes, self.timeline.gt.kmin, s, anchored=a.grid.anchored,
                                      song_start=self._song_start(), t0=t0, t1=a.duration if t1 is None else t1)
 
     def open_click_settings(self):

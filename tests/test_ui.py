@@ -102,10 +102,10 @@ def test_timeline_bar_numbers_match_list(strum_video, tmp_path):
     for b, (start, _end) in w._spans.items():
         if start <= 1e-9:   # compás parcial al inicio del vídeo: el inicio se recorta a 0
             continue
-        k = (b + tl._bar_base) * spb                      # posición 0 de ese compás
-        if not (tl._kmin <= k < tl._kmin + len(tl._ktimes)):
+        k = (b + tl.gt.bar_base) * spb                      # posición 0 de ese compás
+        if not (tl.gt.kmin <= k < tl.gt.kmin + len(tl.gt.ktimes)):
             continue
-        line_t = float(tl._ktimes[k - tl._kmin])
+        line_t = float(tl.gt.ktimes[k - tl.gt.kmin])
         assert abs(line_t - start) < 0.15, (b + 1, line_t, start)
         checked += 1
     assert checked >= 3
