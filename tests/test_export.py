@@ -95,9 +95,9 @@ from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from strumming.domain.models import Analysis, Chord, DOWN, Grid, SONORO, Strum, UP  # noqa: E402
-from strumming.ui.exporter import ExportDialog, render_overlay_frame  # noqa: E402
-from strumming.ui.main import MainWindow  # noqa: E402
-from strumming.ui.overlay import ChordInfo, OverlayConfig  # noqa: E402
+from strumming.adapters.gui.exporter import ExportDialog, render_overlay_frame  # noqa: E402
+from strumming.adapters.gui.main import MainWindow  # noqa: E402
+from strumming.adapters.gui.overlay import ChordInfo, OverlayConfig  # noqa: E402
 
 
 def wait_idle(app, w, t=60):

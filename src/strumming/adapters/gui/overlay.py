@@ -338,7 +338,7 @@ def paint_speed_overlay(p: QPainter, video: QRectF, cfg: OverlayConfig, info: Op
     return box
 
 
-from ..domain.grid import BeatPosition  # noqa: E402
+from ...domain.grid import BeatPosition  # noqa: E402
 
 _SAMPLE_POS = BeatPosition(bar=1, beat=1, sub=0, k=0, since=99.0, phase=0.0)
 

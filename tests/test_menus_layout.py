@@ -8,7 +8,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from strumming.domain.models import DOWN, SONORO, UP, Analysis, Chord, Grid, Strum
-from strumming.ui.main import WORK_MODES, MainWindow
+from strumming.adapters.gui.main import WORK_MODES, MainWindow
 
 
 def make_window(tmp_path):
@@ -152,7 +152,7 @@ def _rows(d):
 
 
 def test_shortcuts_help_is_generated_from_the_menu_actions(tmp_path):
-    from strumming.ui.shortcuts import keycaps
+    from strumming.adapters.gui.shortcuts import keycaps
     from PySide6.QtGui import QKeySequence
     w = make_window(tmp_path)
     w._show_shortcuts()

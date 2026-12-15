@@ -11,10 +11,10 @@ from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QPushButton, QRadioButton, QSpinBox, QVBoxLayout)
 
-from ..domain import quality as Q
-from .. import bootstrap
-from ..application.errors import Cancelled
-from ..domain.timecodes import (VideoInfo, bar_range_span, format_time, frame_times, parse_time, target_size)
+from ...domain import quality as Q
+from ... import bootstrap
+from ...application.errors import Cancelled
+from ...domain.timecodes import (VideoInfo, bar_range_span, format_time, frame_times, parse_time, target_size)
 from .overlay import OverlayConfig, paint_chord_overlay, paint_overlay, paint_speed_overlay, speed_text
 
 

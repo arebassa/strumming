@@ -5,12 +5,12 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import __version__, bootstrap
-from .domain.quality import DEFAULT, LEVELS
+from .. import __version__, bootstrap
+from ..domain.quality import DEFAULT, LEVELS
 
 
 def _print_pattern(a) -> None:
-    from .domain.grid import dominant_pattern, format_pattern, quantize
+    from ..domain.grid import dominant_pattern, format_pattern, quantize
     if not a.grid:
         print("No hay suficientes rasgueos para estimar la cuadrícula.")
         return
@@ -55,7 +55,7 @@ def main(argv=None) -> int:
     elif args.cmd == "analyze":
         bootstrap.select(bootstrap.TEMPO, args.tempo)
         svc = bootstrap.services()
-        from .domain.merge import merge_keep_manual
+        from ..domain.merge import merge_keep_manual
         try:
             a = svc.analyze.run(args.video, use_video=not args.audio_only, quality=args.quality,
                         progress=lambda m, f: print(f"[{f:4.0%}] {m}", file=sys.stderr))
@@ -82,10 +82,10 @@ def main(argv=None) -> int:
             return 1
         print("Restaurado:", repo.restore(args.video, bs[args.n - 1]))
     elif args.cmd == "clear-cache":
-        from .application.slow_video import SlowVideo
+        from ..application.slow_video import SlowVideo
         print(f"{SlowVideo.clear_cache()} archivos borrados")
     elif args.cmd == "gui":
-        from .ui.main import run
+        from .gui.main import run
         return run(args.video)
     return 0
 

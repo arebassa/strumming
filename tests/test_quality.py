@@ -68,7 +68,7 @@ def test_analysis_finds_the_strokes_at_every_level(strum_video, level):
 def test_menu_selector_is_persisted_and_feeds_the_workers(tmp_path):
     from PySide6.QtCore import QSettings
     from PySide6.QtWidgets import QApplication
-    from strumming.ui.main import MainWindow
+    from strumming.adapters.gui.main import MainWindow
     QApplication.instance() or QApplication([])
     w = MainWindow()
     assert w.quality == Q.MAX and w.quality_actions[Q.MAX].isChecked()          # por defecto: máxima calidad
@@ -81,8 +81,8 @@ def test_menu_selector_is_persisted_and_feeds_the_workers(tmp_path):
 def test_export_dialog_offers_the_levels_and_remembers_the_choice(tone_video):
     from PySide6.QtCore import QSettings
     from PySide6.QtWidgets import QApplication
-    from strumming.ui.exporter import ExportDialog
-    from strumming.ui.overlay import OverlayConfig
+    from strumming.adapters.gui.exporter import ExportDialog
+    from strumming.adapters.gui.overlay import OverlayConfig
     QApplication.instance() or QApplication([])
     st = QSettings()
     d = ExportDialog(tone_video, 100, None, OverlayConfig(), False, False, st)

@@ -28,6 +28,12 @@ class VideoInspector(Protocol):
         """(fotogramas por segundo, duración en s) tal como se leen al seguir la mano."""
 
 
+class FrameSource(Protocol):
+    def frame_rgb(self, video: Path, at_s: float, width: int) -> tuple[np.ndarray, int]:
+        """Fotograma del instante `at_s` reescalado a `width` de ancho (matriz RGB alto×ancho×3) y el ancho original.
+        RuntimeError si no se puede leer."""
+
+
 class AudioAnalyzer(Protocol):
     def load(self, video: Path) -> np.ndarray:
         """Audio mono del vídeo, listo para analizar."""

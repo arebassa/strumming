@@ -6,8 +6,8 @@ from PySide6.QtWidgets import QApplication
 from strumming.domain import click as ck
 from strumming.adapters import json_store as store
 from strumming.domain.models import Analysis, Grid, Strum, SONORO, DOWN, UP
-from strumming.ui.click_dialog import ClickDialog
-from strumming.ui.main import MainWindow
+from strumming.adapters.gui.click_dialog import ClickDialog
+from strumming.adapters.gui.main import MainWindow
 
 
 def make_window(tmp_path, subs=2, beats=4):
@@ -147,8 +147,8 @@ def test_entry_points_menu_and_bar(tmp_path, monkeypatch):
 
 def test_export_dialog_offers_the_click_only_with_a_grid(tone_video):
     from PySide6.QtCore import QSettings
-    from strumming.ui.exporter import ExportDialog
-    from strumming.ui.overlay import OverlayConfig
+    from strumming.adapters.gui.exporter import ExportDialog
+    from strumming.adapters.gui.overlay import OverlayConfig
     QApplication.instance() or QApplication([])
     d = ExportDialog(tone_video, 100, None, OverlayConfig(), True, False, QSettings(), has_click=True)
     assert d.chk_click.isEnabled() and not d.click

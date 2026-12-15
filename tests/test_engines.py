@@ -112,7 +112,7 @@ def test_librosa_tempo_finds_the_beat_of_a_click_track():
 
 
 def test_cli_exposes_the_adapter_choices(capsys):
-    from strumming import cli
+    from strumming.adapters import cli
     with pytest.raises(SystemExit):
         cli.main(["analyze", "x.mp4", "--tempo", "inventado"])
     assert "invalid choice" in capsys.readouterr().err

@@ -14,7 +14,7 @@ from strumming.domain import chords as ch  # noqa: E402
 from strumming.adapters import json_store as store
 from strumming.domain.merge import merge_keep_manual  # noqa: E402
 from strumming.domain.models import Analysis, Chord, DOWN, Grid, SONORO, Strum, UP  # noqa: E402
-from strumming.ui.main import MainWindow  # noqa: E402
+from strumming.adapters.gui.main import MainWindow  # noqa: E402
 
 
 def make_window(tmp_path, chords=None, anchored=False):
@@ -495,7 +495,7 @@ def test_insert_falls_back_to_exact_instant_when_grid_slot_is_taken_and_icons_si
 
 def test_changing_mode_does_not_write_a_status_message(tmp_path):
     from PySide6.QtWidgets import QApplication
-    from strumming.ui.main import MainWindow
+    from strumming.adapters.gui.main import MainWindow
     QApplication.instance() or QApplication([])
     w = MainWindow()
     w.status.setText("otra cosa")
@@ -507,7 +507,7 @@ def test_changing_mode_does_not_write_a_status_message(tmp_path):
 def test_status_bar_is_not_used_for_things_already_visible_elsewhere(tmp_path):
     """Bucle, repetir y marcar el inicio ya se ven en la línea de tiempo y en los botones: la barra queda para tareas y avisos."""
     from PySide6.QtWidgets import QApplication
-    from strumming.ui.main import MainWindow
+    from strumming.adapters.gui.main import MainWindow
     QApplication.instance() or QApplication([])
     w = MainWindow()
     w.status.setText("otra cosa")
@@ -519,7 +519,7 @@ def test_status_bar_is_not_used_for_things_already_visible_elsewhere(tmp_path):
 def _window_with_chords(tmp_path):
     from PySide6.QtWidgets import QApplication
     from strumming.domain.models import Analysis, Chord, Grid, Strum, SONORO, DOWN, UP
-    from strumming.ui.main import MainWindow
+    from strumming.adapters.gui.main import MainWindow
     QApplication.instance() or QApplication([])
     w = MainWindow(); w.resize(1500, 900)
     v = tmp_path / "v.mp4"; v.write_bytes(b"x"); w.video = v
@@ -571,7 +571,7 @@ def test_chord_overlay_can_show_every_chord_of_the_bar(tmp_path):
     from PySide6.QtCore import QRectF
     from PySide6.QtGui import QImage, QPainter
     from strumming.domain.models import Chord
-    from strumming.ui.overlay import OverlayConfig, paint_chord_overlay
+    from strumming.adapters.gui.overlay import OverlayConfig, paint_chord_overlay
     w = _window_with_chords(tmp_path)
     w.analysis.chords = [Chord(0.1, "C"), Chord(2.2, "G"), Chord(3.1, "Am"), Chord(4.6, "F"), Chord(7.1, "C")]
     info = w._chord_info(3.5)                                    # compás 2 (2,1–4,1): suenan G y luego Am
@@ -592,7 +592,7 @@ def test_chord_overlay_can_show_every_chord_of_the_bar(tmp_path):
 
 def test_bar_chords_option_is_in_the_overlay_settings_and_is_saved(tmp_path):
     from PySide6.QtCore import QSettings
-    from strumming.ui.overlay import OverlayConfig, OverlayDialog, VideoView
+    from strumming.adapters.gui.overlay import OverlayConfig, OverlayDialog, VideoView
     from PySide6.QtWidgets import QApplication
     QApplication.instance() or QApplication([])
     d = OverlayDialog(VideoView(OverlayConfig()))
@@ -681,7 +681,7 @@ def test_nudge_buttons_follow_their_column_while_resizing(tmp_path):
 def test_closing_the_window_stops_running_analysis_instead_of_aborting(tmp_path, monkeypatch):
     import time
     from strumming.application.analyze_song import AnalyzeSong
-    from strumming.ui.workers import AnalyzeWorker
+    from strumming.adapters.gui.workers import AnalyzeWorker
     w = make_window(tmp_path)
     started = []
 

@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from strumming.adapters import json_store as store  # noqa: E402
 from strumming.domain.models import Strum  # noqa: E402
-from strumming.ui.main import MainWindow  # noqa: E402
+from strumming.adapters.gui.main import MainWindow  # noqa: E402
 
 
 def wait(app, cond, t=60):
@@ -131,7 +131,7 @@ def test_bad_region_does_not_replace_good_analysis(strum_video, tmp_path, monkey
 def test_block_adjustments():
     QApplication.instance() or QApplication([])
     from strumming.domain.models import Analysis, Grid, Strum, DOWN, UP, SONORO
-    from strumming.ui.main import MainWindow
+    from strumming.adapters.gui.main import MainWindow
     w = MainWindow()
     sts = [Strum(1.0 + 0.2 * i, SONORO, DOWN if i % 2 == 0 else UP) for i in range(10)]
     w.set_analysis(Analysis("x.mov", 10.0, 30.0, sts, grid=Grid(150.0, 4, 1.0, 2)))

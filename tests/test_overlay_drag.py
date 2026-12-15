@@ -9,7 +9,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from strumming.domain.grid import BeatPosition
-from strumming.ui.overlay import (ChordInfo, OverlayConfig, OverlayDialog, VideoView, element_xy, place_box,
+from strumming.adapters.gui.overlay import (ChordInfo, OverlayConfig, OverlayDialog, VideoView, element_xy, place_box,
                                   xy_from_topleft)
 
 POS = BeatPosition(bar=2, beat=3, sub=0, k=5, since=0.5, phase=0.0)
@@ -138,7 +138,7 @@ def test_custom_position_persists_validates_and_dialog_presets_reset_it(view):
 def test_metronome_and_chords_have_the_same_settings_laid_out_the_same_way():
     """Misma estructura para los tres elementos: mostrar, posición (3×3), aspecto propio y detalles (el destello, salvo la velocidad)."""
     from PySide6.QtWidgets import QFrame
-    from strumming.ui.overlay import ELEMENTS
+    from strumming.adapters.gui.overlay import ELEMENTS
     QApplication.instance() or QApplication([])
     view = VideoView(OverlayConfig()); dlg = OverlayDialog(view)
     assert dlg.windowTitle() == "Superposición" and [e.key for e in ELEMENTS] == ["metro", "chords", "speed"]
@@ -174,7 +174,7 @@ def test_metronome_and_chords_have_the_same_settings_laid_out_the_same_way():
 
 def test_chords_inherit_the_old_shared_look_and_use_their_own_margin_and_size(tmp_path):
     from PySide6.QtCore import QSettings
-    from strumming.ui.overlay import paint_chord_overlay
+    from strumming.adapters.gui.overlay import paint_chord_overlay
     st = QSettings(str(tmp_path / "old.ini"), QSettings.IniFormat)
     st.setValue("overlay/size", 160); st.setValue("overlay/opacity", 70); st.setValue("overlay/margin", 8)
     st.setValue("overlay/background", False); st.setValue("overlay/text_color", "#ff0000")
@@ -189,7 +189,7 @@ def test_chords_inherit_the_old_shared_look_and_use_their_own_margin_and_size(tm
 
 def test_export_uses_the_dragged_position():
     import numpy as np
-    from strumming.ui.exporter import render_overlay_frame
+    from strumming.adapters.gui.exporter import render_overlay_frame
     cfg = OverlayConfig(show_dots=False, chord_enabled=False)
     def where(c):
         raw = render_overlay_frame((640, 360), c, POS, 4, 2, None)
@@ -207,7 +207,7 @@ def test_export_uses_the_dragged_position():
 
 # ---------- etiqueta de velocidad (tercer elemento) ----------
 def test_speed_label_text_rules():
-    from strumming.ui.overlay import SpeedInfo, speed_text
+    from strumming.adapters.gui.overlay import SpeedInfo, speed_text
     c = OverlayConfig()
     assert speed_text(c, None) is None and speed_text(c, SpeedInfo(1.0)) is None        # a velocidad normal no se ve…
     assert speed_text(c, SpeedInfo(0.6)) == "60 %"
@@ -220,7 +220,7 @@ def test_speed_label_text_rules():
 
 
 def test_speed_label_is_placed_dragged_and_styled_like_the_others():
-    from strumming.ui.overlay import SpeedInfo, paint_speed_overlay, element_xy
+    from strumming.adapters.gui.overlay import SpeedInfo, paint_speed_overlay, element_xy
     c = OverlayConfig()
     assert c.speed_anchor == "bottom-right" and element_xy(c, "speed") == (1.0, 1.0)
     video = QRectF(0, 0, 1000, 600)
@@ -238,7 +238,7 @@ def test_speed_label_is_placed_dragged_and_styled_like_the_others():
 def test_speed_label_can_be_dragged_and_is_saved(tmp_path):
     from PySide6.QtCore import QSettings
     QApplication.instance() or QApplication([])
-    from strumming.ui.overlay import SpeedInfo
+    from strumming.adapters.gui.overlay import SpeedInfo
     v = VideoView(OverlayConfig()); v.resize(800, 500); v.show()
     v.video_item.setSize(__import__("PySide6.QtCore", fromlist=["QSizeF"]).QSizeF(800, 450)); v.scene().setSceneRect(v.video_item.boundingRect()); v._fit()
     v.set_speed(SpeedInfo(0.6)); v.grab()

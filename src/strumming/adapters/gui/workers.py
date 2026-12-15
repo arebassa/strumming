@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QThread, Signal
 
-from ..domain.quality import DEFAULT
+from ...domain.quality import DEFAULT
 
 
 class _Cancelled(Exception):
@@ -31,7 +31,7 @@ class AnalyzeWorker(QThread):
                 raise _Cancelled()
             self.progress.emit(m, f)
         try:
-            from .. import bootstrap
+            from ... import bootstrap
             out = bootstrap.services().analyze.run(self.video, roi=self.roi, progress=say, quality=self.quality)
             if not self._cancelled:
                 self.done.emit(out)
@@ -54,7 +54,7 @@ class SlowWorker(QThread):
 
     def run(self):
         try:
-            from .. import bootstrap
+            from ... import bootstrap
             out = bootstrap.services().slow_video.run(self.video, self.speed, progress=self.progress.emit, quality=self.quality)
             self.done.emit(str(out), self.speed)
         except Exception as e:

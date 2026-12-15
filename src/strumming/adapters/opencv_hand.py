@@ -248,3 +248,15 @@ class OpenCVVideo:
         n = cap.get(cv2.CAP_PROP_FRAME_COUNT)
         cap.release()
         return fps, n / fps
+
+    def frame_rgb(self, video, at_s: float, width: int):
+        """Implementa `FrameSource`."""
+        cap = cv2.VideoCapture(str(video))
+        cap.set(cv2.CAP_PROP_POS_MSEC, at_s * 1000)
+        ok, frame = cap.read()
+        cap.release()
+        if not ok:
+            raise RuntimeError("No se pudo leer un fotograma del vídeo")
+        h, w = frame.shape[:2]
+        frame = cv2.resize(frame, (width, int(h * width / w)))
+        return cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), w

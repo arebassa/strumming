@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QApplication
 
 from strumming.adapters import json_store as store
 from strumming.domain.models import DOWN, SONORO, UP, Analysis, Chord, Grid, Strum
-from strumming.ui.main import MainWindow
+from strumming.adapters.gui.main import MainWindow
 
 
 def make_window(tmp_path, chords=None, anchored=False, n=20):
@@ -92,7 +92,7 @@ def test_grid_spinbox_bursts_are_one_step_but_later_ones_are_separate(tmp_path, 
     assert w.bpm.value() == 120.0
     w.redo()
     assert w.bpm.value() == 130.0
-    import strumming.ui.main as m
+    import strumming.adapters.gui.main as m
     t = [1000.0]
     monkeypatch.setattr(m._time_mod, "monotonic", lambda: t[0])
     w.bpm.setValue(131.0)                                      # pasado el tiempo de agrupación: paso nuevo

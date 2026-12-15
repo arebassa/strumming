@@ -8,7 +8,7 @@ dependencies = ["PySide6", "opencv-python", "numpy", "scipy", "librosa", "soundf
 dev = ["pytest"]
 
 [project.scripts]
-strumming = "strumming.cli:main"
+strumming = "strumming.adapters.cli:main"
 
 [build-system]
 requires = ["setuptools"]

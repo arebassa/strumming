@@ -26,7 +26,7 @@ def test_changes_log_latest_release_matches_the_package_version():
 
 
 def test_about_and_cli_show_the_version(capsys):
-    from strumming import cli
+    from strumming.adapters import cli
     with pytest.raises(SystemExit):
         cli.main(["--version"])
     assert strumming.__version__ in capsys.readouterr().out

@@ -2,8 +2,8 @@
 
   domain       → nada propio fuera de domain; solo numpy y la biblioteca estándar «pura»
   application  → solo domain y application
-  adapters     → application y domain; nunca otro adaptador, ni la interfaz, ni bootstrap
-  ui, cli      → application, domain y bootstrap; nunca un adaptador de salida directamente
+  adapters/    → de salida (ffmpeg, librosa…): application y domain; nunca otro adaptador ni bootstrap
+  gui, cli     → de entrada: application, domain y bootstrap; nunca un adaptador de salida directamente
   bootstrap    → es la raíz de composición: lo conoce todo
 """
 import ast
@@ -16,8 +16,8 @@ PKG = "strumming"
 IO_LIBS = {"cv2", "librosa", "scipy", "soundfile", "subprocess", "json", "sklearn", "numba"}
 DOMAIN_FORBIDDEN = IO_LIBS | {"PySide6", "threading"}
 APPLICATION_FORBIDDEN = IO_LIBS | {"PySide6"}
-# Excepciones temporales de la fase 2 (se eliminan en la fase 3, cuando la interfaz lea fotogramas mediante un caso de uso)
-UI_LIB_EXCEPTIONS = {"roi_dialog.py": {"cv2"}, "main.py": {"subprocess"}}     # «Mostrar en Finder» (fase 4)
+# Excepción temporal (fase 4)
+UI_LIB_EXCEPTIONS = {"main.py": {"subprocess"}}     # «Mostrar en Finder» (se resuelve en la fase 4)
 
 
 def _module_name(path: Path) -> str:
@@ -90,23 +90,53 @@ def test_application_only_depends_on_the_domain():
     assert not bad, "La capa de aplicación depende de algo que no es dominio:\n" + "\n".join(bad)
 
 
-def test_adapters_do_not_depend_on_each_other_nor_on_the_screen():
-    def other_adapter(f, m):
-        if _layer_of(m) == "adapters" and m != _module_name(f):
-            return f"{f.name}: importa otro adaptador ({m})"
-    bad = _violations("adapters", {"domain", "application", "adapters"}, set(), other_adapter)
-    bad = [b for b in bad if "importa otro adaptador" in b or "(capa" in b]
-    assert not bad, "Los adaptadores se conocen entre sí o conocen la interfaz:\n" + "\n".join(bad)
+DRIVING = {"gui", "cli"}          # adaptadores de entrada: pueden usar bootstrap; los de salida, no
+
+
+def _adapter_files(driving: bool):
+    out = []
+    for f in _files("adapters"):
+        rel = f.relative_to(SRC / PKG / "adapters").parts
+        is_driving = rel[0] in DRIVING or rel[0] in {"cli.py"}
+        if rel[0] in {"__init__.py"}:
+            continue
+        if is_driving == driving:
+            out.append(f)
+    return out
+
+
+def _adapter_group(f: Path) -> str:
+    return f.relative_to(SRC / PKG / "adapters").parts[0].removesuffix(".py")
+
+
+def test_driven_adapters_only_know_application_and_domain():
+    """Los adaptadores de salida no se conocen entre sí, ni conocen la pantalla, ni bootstrap."""
+    bad = []
+    for f in _adapter_files(driving=False):
+        for m in _imports(f):
+            lay = _layer_of(m)
+            if lay == "bootstrap":
+                bad.append(f"{f.name}: importa {m}")
+            parts = m.split(".")
+            if lay == "adapters" and len(parts) > 2 and parts[2] != _adapter_group(f):
+                bad.append(f"{f.name}: importa otro adaptador ({m})")
+    assert not bad, "\n".join(bad)
 
 
 def test_entry_adapters_reach_the_outside_world_only_through_bootstrap():
     """La interfaz gráfica y la línea de órdenes no importan adaptadores de salida (ffmpeg, librosa, OpenCV, JSON…)."""
     offenders = []
-    for f in _files("ui") + [SRC / PKG / "cli.py"]:
+    for f in _adapter_files(driving=True):
         for m in _imports(f):
-            if _layer_of(m) == "adapters":
+            parts = m.split(".")
+            if _layer_of(m) == "adapters" and len(parts) > 2 and parts[2] not in DRIVING | {"cli"}:
                 offenders.append(f"{f.name}: importa {m}")
-            top = m.split(".")[0]
+            top = parts[0]
             if top in {"cv2", "librosa", "scipy", "soundfile", "subprocess"} and top not in UI_LIB_EXCEPTIONS.get(f.name, ()):
                 offenders.append(f"{f.name}: usa la librería {m}")
     assert not offenders, "Una entrada salta la raíz de composición:\n" + "\n".join(offenders)
+
+
+def test_nothing_but_bootstrap_and_entries_knows_the_concrete_adapters():
+    """Ni dominio ni aplicación importan adaptadores (ya cubierto arriba); y no queda el paquete antiguo `ui/`."""
+    assert not (SRC / PKG / "ui").exists() and not (SRC / PKG / "cli.py").exists()

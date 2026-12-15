@@ -18,9 +18,13 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   `ExportVideo`) y adaptadores (`adapters/`: ffmpeg, rubberband, ffmpeg_atempo, librosa_audio, strokes_tempo, opencv_hand,
   json_store). `bootstrap.py` es la única raíz de composición y sustituye a `engines.py`, `analyzer.py`, `slowdown.py`,
   `export.py`, `hand.py`, `audio.py` y `store.py`. La CLI, los hilos y la ventana llaman a los casos de uso. Sin cambios visibles.
+- **Arquitectura hexagonal, fase 3 (ADR 0003):** la interfaz gráfica (`ui/` → `adapters/gui/`) y la línea de órdenes
+  (`cli.py` → `adapters/cli.py`) son adaptadores de entrada que solo llaman a los casos de uso a través de `bootstrap`.
+  El diálogo de región de la mano lee el fotograma mediante un puerto nuevo (`FrameSource`) en vez de usar OpenCV.
+  El lanzador `./strumming` y el script `strumming` de pyproject apuntan a `strumming.adapters.cli`.
 - `merge_keep_manual` (volver a analizar sin perder lo corregido) pasa al dominio (`domain/merge.py`).
 - El test de arquitectura exige también: la aplicación solo depende del dominio, los adaptadores no se conocen entre sí y la
-  interfaz/CLI no importan adaptadores de salida (excepción temporal: `roi_dialog.py`, fase 3).
+  interfaz/CLI no importan adaptadores de salida (excepción temporal: «Mostrar en Finder» en `main.py`, fase 4).
 
 ### Añadido
 - **Motores intercambiables** (hoy en `bootstrap.py`): estirado del audio (`rubberband` por defecto o `ffmpeg-atempo`) y método de tempo

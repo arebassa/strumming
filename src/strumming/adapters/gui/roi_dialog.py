@@ -1,10 +1,11 @@
 """Diálogo para marcar a mano la región donde está la mano de rasgueo."""
 from __future__ import annotations
 
-import cv2
 from PySide6.QtCore import QPoint, QRect, QSize, Qt
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QLabel, QRubberBand, QVBoxLayout)
+
+from ... import bootstrap
 
 
 class _Canvas(QLabel):
@@ -32,16 +33,8 @@ class RoiDialog(QDialog):
     def __init__(self, video, at_s: float, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Marca la mano de rasgueo")
-        cap = cv2.VideoCapture(str(video))
-        cap.set(cv2.CAP_PROP_POS_MSEC, at_s * 1000)
-        ok, frame = cap.read()
-        cap.release()
-        if not ok:
-            raise RuntimeError("No se pudo leer un fotograma del vídeo")
-        h, w = frame.shape[:2]
-        self.scale = 960 / w
-        frame = cv2.resize(frame, (960, int(h * self.scale)))
-        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        rgb, original_w = bootstrap.services().inspector.frame_rgb(video, at_s, 960)
+        self.scale = 960 / original_w
         img = QImage(rgb.data, rgb.shape[1], rgb.shape[0], rgb.strides[0], QImage.Format_RGB888).copy()
         self.canvas = _Canvas(QPixmap.fromImage(img))
         lay = QVBoxLayout(self)
