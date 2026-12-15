@@ -64,3 +64,15 @@ _Avoid_: Capa, iteración, fase
 **Inicio de la canción**:
 Instante que el usuario fija como el comienzo real de la canción: pulso 1 del compás 1, arranque del metrónomo y comienzo del primer acorde. Puede ser el segundo 0 del vídeo. Antes de él no se muestra nada; los cambios de acorde anteriores quedan atenuados y no cuentan como tramos. Si no se fija, el inicio es automático (lo primero que ocurre: un rasgueo o un cambio de acorde).
 _Avoid_: Compás 1, primer pulso, punto de partida
+
+**Stem**:
+Una de las pistas en que se separa el audio de la canción (guitarra, voz, bajo, batería, piano…). Solo se ofrecen los que suenan de verdad en el vídeo. Cada stem se activa o apaga y tiene su propio volumen.
+_Avoid_: Pista, canal, instrumento
+
+**Práctica**:
+Forma de reproducir pensada para tocar encima: el audio se oye ralentizado en vivo, con solo los stems elegidos, y el vídeo le sigue. No produce datos para otras pasadas; se usa al final, con la canción ya preparada.
+_Avoid_: Ensayo, modo lento
+
+**Escalón**:
+Velocidad fija dentro de una subida progresiva de la Práctica (p. ej. 70 %), que se repite un número de vueltas del bucle antes de pasar al siguiente.
+_Avoid_: Paso, nivel, etapa
