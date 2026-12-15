@@ -9,6 +9,9 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+
+## [0.3.0] - 2026-12-15
+
 ### Añadido
 - **Modo «Práctica» (⌘6), PRD 0008 / ADR 0004:** para tocar encima de una canción ya preparada.
   - **Stems:** el audio se separa en voz, guitarra, bajo, batería, piano y otros (Demucs `htdemucs_6s`) la primera vez que se entra, con
@@ -36,7 +39,6 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 - **⌘Q y «Salir de Strumming» no cerraban la aplicación (macOS):** Qt tomaba «Quitar el bucle» por la acción de salir (por contener «quit») y la enlazaba al elemento nativo. Ahora todas las acciones del menú tienen rol explícito y «Salir» cierra la ventana y sale.
 - Al ejecutar desde el código (`./strumming gui …`), el menú de la aplicación en macOS decía «Python»; ahora dice «Strumming».
 - El lápiz ✎ bajo un rasgueo de la línea de tiempo (rasgueo corregido o añadido a mano) ahora tiene tooltip que lo explica.
-
 
 ## [0.2.0] - 2026-12-15
 
