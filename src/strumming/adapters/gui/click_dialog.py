@@ -8,7 +8,7 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton,
                                QSizePolicy, QSpinBox, QVBoxLayout)
 
-from ..click import SILENCE, SOUND_LABELS, SOUNDS, ClickSettings
+from ...domain.click import SILENCE, SOUND_LABELS, SOUNDS, ClickSettings
 
 LETTER = {"clic": "C", "madera": "M", "cencerro": "Ce", "pitido": "P", SILENCE: "–"}
 SUB_NAMES = {1: [""], 2: ["", "y"], 3: ["", "y", "a"], 4: ["", "e", "y", "a"]}

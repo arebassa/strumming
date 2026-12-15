@@ -1,7 +1,7 @@
 import numpy as np
-from strumming.grid import (estimate_grid, quantize, bar_pattern, dominant_pattern,
+from strumming.domain.grid import (estimate_grid, quantize, bar_pattern, dominant_pattern,
                             format_pattern, slot_label)
-from strumming.models import Strum, Grid, SONORO, FANTASMA, DOWN, UP
+from strumming.domain.models import Strum, Grid, SONORO, FANTASMA, DOWN, UP
 
 # patrón de 8 corcheas a 120 bpm: ↓ · ↓ ↑ · ↑ ↓ ↑ ; la posición 4 es un fantasma
 PATTERN = [(0, DOWN, SONORO), (1, UP, FANTASMA), (2, DOWN, SONORO), (3, UP, SONORO),
@@ -66,7 +66,7 @@ def test_quantize_follows_tempo_drift():
 
 
 def test_bar_spans_and_bar_at():
-    from strumming.grid import bar_spans, bar_at
+    from strumming.domain.grid import bar_spans, bar_at
     g = Grid(120, 4, 0.37, 2)
     slots = quantize(make(bars=6, jitter=0.005), g)
     spans = bar_spans(slots, g)
@@ -79,7 +79,7 @@ def test_bar_spans_and_bar_at():
 
 
 def test_bar_spans_never_negative():
-    from strumming.grid import bar_spans
+    from strumming.domain.grid import bar_spans
     g = Grid(120, 4, 0.37, 2)
     slots = quantize([s for s in make(bars=3) if s.time > 1.2], g)  # el vídeo empieza a mitad de compás
     assert all(a >= 0 and e > a for a, e in bar_spans(slots, g).values())
@@ -87,7 +87,7 @@ def test_bar_spans_never_negative():
 
 def test_slot_timeline_follows_drift():
     """Con tempo derivando, las posiciones de la cuadrícula caen sobre los rasgueos."""
-    from strumming.grid import slot_timeline, assign_slots
+    from strumming.domain.grid import slot_timeline, assign_slots
     step0, t, times = 0.25, 0.4, []
     for i in range(200):
         times.append(t)
@@ -105,7 +105,7 @@ def test_slot_timeline_follows_drift():
 
 def test_period_not_split_in_half():
     """Rasgueos cada 0,25 s: la rejilla es 0,25 s, no su mitad (subarmónico)."""
-    from strumming.grid import _fit_period
+    from strumming.domain.grid import _fit_period
     rng = np.random.default_rng(3)
     times = 0.4 + 0.25 * np.arange(120) + rng.normal(0, 0.006, 120)
     P, _ = _fit_period(times)
@@ -116,7 +116,7 @@ def test_period_not_split_in_half():
 
 def test_split_stroke_does_not_shift_following_slots():
     """Un movimiento partido en dos (misma dirección, muy seguido) no desplaza el resto."""
-    from strumming.grid import assign_slots
+    from strumming.domain.grid import assign_slots
     g = Grid(120, 4, 0.0, 2)  # paso 0,25 s
     strums = [Strum(0.25 * i, SONORO, DOWN if i % 2 == 0 else UP) for i in range(16)]
     base = assign_slots(strums, g)
@@ -124,3 +124,12 @@ def test_split_stroke_does_not_shift_following_slots():
     idx = assign_slots(strums, g)
     assert idx[5] == idx[4]                      # comparte posición
     assert idx[:5] + idx[6:] == base             # el resto no se mueve
+
+
+def test_running_median_matches_scipy_median_filter():
+    from scipy.ndimage import median_filter
+    from strumming.domain.grid import running_median
+    rng = np.random.default_rng(3)
+    for n in (1, 3, 8, 9, 40):
+        x = rng.normal(size=n)
+        assert np.allclose(running_median(x, 9), median_filter(x, size=9, mode="nearest"))

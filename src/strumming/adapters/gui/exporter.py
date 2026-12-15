@@ -11,9 +11,10 @@ from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QPushButton, QRadioButton, QSpinBox, QVBoxLayout)
 
-from .. import quality as Q
-from ..export import (Cancelled, VideoInfo, bar_range_span, export_video, format_time, frame_times, parse_time, probe_info,
-                      target_size)
+from ...domain import quality as Q
+from ... import bootstrap
+from ...application.errors import Cancelled
+from ...domain.timecodes import (VideoInfo, bar_range_span, format_time, frame_times, parse_time, target_size)
 from .overlay import OverlayConfig, paint_chord_overlay, paint_overlay, paint_speed_overlay, speed_text
 
 
@@ -63,13 +64,13 @@ class ExportWorker(QThread):
 
     def run(self):
         try:
-            info = probe_info(self.video)
+            info = bootstrap.services().probe.info(self.video)
             size = target_size(info, self.max_height)
 
             def render(i, t):
                 pos, chord = self.states[min(i, len(self.states) - 1)]
                 return render_overlay_frame(size, self.cfg, pos, self.beats, self.subs, chord, self.speed_info)
-            out = export_video(self.video, self.out, speed=self.speed, start=self.start_s, end=self.end_s,
+            out = bootstrap.services().export_video.run(self.video, self.out, speed=self.speed, start=self.start_s, end=self.end_s,
                                max_height=self.max_height, render=render, click=self.click,
                                progress=lambda f, m: self.progress.emit(f, m), cancel=self._cancel, quality=self.quality)
             self.done.emit(str(out))
@@ -90,7 +91,7 @@ class ExportDialog(QDialog):
         """`spans`: compases con rasgueos {n.º−1: (inicio, fin)}; `current`: posición actual del vídeo (s)."""
         super().__init__(parent)
         self.setWindowTitle("Exportar vídeo con la superposición")
-        self.info: VideoInfo = probe_info(video)
+        self.info: VideoInfo = bootstrap.services().probe.info(video)
         self.loop = loop
         self.spin_speed = QSpinBox(); self.spin_speed.setRange(25, 150); self.spin_speed.setSuffix(" %")
         self.spin_speed.setValue(int(speed_pct))

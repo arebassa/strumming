@@ -5,7 +5,7 @@ from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication
 
 from test_speed_indicator import make_window
-from strumming.ui.timeline_bar import DEFAULT_HEIGHT, MIN_HEIGHT
+from strumming.adapters.gui.timeline_bar import DEFAULT_HEIGHT, MIN_HEIGHT
 
 
 def test_zoom_methods_keep_the_anchor_and_respect_the_limits(tmp_path):

@@ -8,10 +8,11 @@ import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QMenu, QWidget
-from .. import chords as chordlib
+from ...domain import chords as chordlib
 
-from ..grid import assign_slots, bar_base, position_at, slot_timeline
-from ..models import DOWN, FANTASMA, Chord, Grid, SONORO, Strum, UP
+from ...domain.gridtime import GridTime
+from ...domain.viewport import Viewport
+from ...domain.models import DOWN, FANTASMA, Chord, Grid, SONORO, Strum, UP
 
 HIT = 10  # px de tolerancia para agarrar un rasgueo
 ROW_H = 26   # alto de la fila de acordes
@@ -34,21 +35,14 @@ class Timeline(QWidget):
         self.setMinimumHeight(120)
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
-        self.duration = 0.0
+        self.view = Viewport()     # ventana visible y zoom (lógica pura)
+        self.gt = GridTime()       # cuadrícula con el tiempo real de cada posición (lógica pura)
         self.strums: list[Strum] = []
         self.grid: Optional[Grid] = None
         self.quantized = False
         self.playhead = 0.0
         self._loop: Optional[tuple[float, float]] = None
-        self.window = 8.0          # segundos visibles
-        self.start = 0.0
-        self.follow = True
         self._drag = None          # ("strum", idx) | ("loop", t0)
-        self._slot_times: list[float] = []
-        self._idx: list[int] = []
-        self._kmin = 0
-        self._ktimes = None        # tiempo real de cada posición de la cuadrícula
-        self._bar_base = 0         # para numerar los compases igual que la lista
         self.chords: list[Chord] = []
         self.show_chords = False   # dibujar la fila «Acordes»
         self.edit_chords = False   # y permitir añadir/arrastrar/borrar en ella
@@ -58,6 +52,16 @@ class Timeline(QWidget):
         self.auto_start = 0.0                      # inicio automático (si no hay fijado)
         self._start_drag: Optional[float] = None
         self._chord_moved = False
+
+    # ---- la ventana vive en `view`; estos atajos mantienen la API de siempre ----
+    MIN_WINDOW = Viewport.MIN_WINDOW
+    LEVEL_PX = Viewport.LEVEL_PX
+    ARROW_FULL_PX, ARROW_TICK_PX = Viewport.ARROW_FULL_PX, Viewport.ARROW_TICK_PX
+
+    window = property(lambda self: self.view.window, lambda self, v: setattr(self.view, "window", v))
+    start = property(lambda self: self.view.start, lambda self, v: setattr(self.view, "start", v))
+    follow = property(lambda self: self.view.follow, lambda self, v: setattr(self.view, "follow", v))
+    duration = property(lambda self: self.view.duration, lambda self, v: setattr(self.view, "duration", v))
 
     # ---- datos ----
     def set_chords(self, chords):
@@ -78,10 +82,7 @@ class Timeline(QWidget):
         return y < 22 and abs(self._x(self._flag_t()) - x) <= 14
 
     def snap(self, t: float) -> float:
-        if not (self.snap_chords and self.grid and self._ktimes is not None):
-            return t
-        bt = self.chord_beat_times()
-        return chordlib.snap_time(t, 0, bt) if bt is not None and len(bt) else t          # siempre al pulso, no a la subdivisión
+        return self.gt.snap(t) if self.snap_chords else t
 
     def _row_top(self) -> float:
         return self.height() - ROW_H - 24
@@ -101,16 +102,11 @@ class Timeline(QWidget):
         """Añade un cambio de acorde (ajustado a la cuadrícula si procede). Devuelve el Chord o None.
 
         `fallback_exact`: si la casilla de la cuadrícula ya tiene una marca, usa el instante exacto en vez de rechazarlo."""
-        t0 = max(0.0, min(t, self.duration))
-        t = self.snap(t) if snap else t
-        t = max(0.0, min(t, self.duration))
-        taken = lambda x: any(abs(c.time - x) < chordlib.MIN_GAP for c in self.chords)
-        if taken(t) and fallback_exact:
-            t = t0
-        if taken(t):
+        at = chordlib.free_time(self.chords, t, self.duration, self.snap if snap else None, fallback_exact)
+        if at is None:
             return None                      # duplicado: no cambia nada, así que tampoco hay paso que deshacer
         self.chordsAboutToChange.emit()
-        c = chordlib.add_change(self.chords, t)
+        c = chordlib.add_change(self.chords, at)
         if c is not None:
             self.sel_chord = chordlib.sorted_chords(self.chords).index(c)
             self.chordsEdited.emit()
@@ -128,10 +124,7 @@ class Timeline(QWidget):
 
     def chord_beat_times(self):
         """Instantes de los pulsos (no de las subdivisiones) de la cuadrícula, siguiendo la deriva del tempo; None sin cuadrícula."""
-        if not self.grid or self._ktimes is None:
-            return None
-        kt = np.asarray(self._ktimes, dtype=float)
-        return kt[(self._kmin + np.arange(len(kt))) % self.grid.subdivisions == 0]
+        return self.gt.beat_times()
 
     def set_chord_times(self, times, select=None):
         """Pone los instantes de los cambios (en el orden de `chords.sorted_chords`) como una sola edición."""
@@ -147,78 +140,51 @@ class Timeline(QWidget):
 
     def set_data(self, duration, strums, grid):
         self.duration, self.strums, self.grid = duration, strums, grid
-        self._refresh_slots()
+        self.gt = GridTime(strums, grid, duration)
         self.update()
-
-    def _refresh_slots(self):
-        """Tiempo ideal de cada rasgueo en la cuadrícula (vista cuantizada)."""
-        self._ktimes = None
-        if not self.grid:
-            self._slot_times, self._idx, self._bar_base = [], [], 0
-            return
-        g = self.grid
-        self._kmin, self._ktimes = slot_timeline(self.strums, g, self.duration)
-        if not self.strums:
-            self._slot_times, self._idx, self._bar_base = [], [], 0
-            return
-        self._idx = assign_slots(self.strums, g)
-        self._slot_times = [float(self._ktimes[k - self._kmin]) for k in self._idx]
-        self._bar_base = bar_base(self._idx, g)
 
     def position_at(self, t: float):
         """Compás / pulso / subdivisión en el instante t (None si no hay cuadrícula)."""
-        if not self.grid or self._ktimes is None:
-            return None
-        return position_at(self._kmin, self._ktimes, self.grid, self._bar_base, t)
+        return self.gt.position_at(t)
 
     def set_playhead(self, t: float):
         self.playhead = t
-        if self.follow and not self._drag and (t < self.start or t > self.start + self.window * 0.85):
-            self.start = max(0.0, t - self.window * 0.15)
+        if not self._drag and self.view.follow_playhead(t):
             self.viewChanged.emit()
         self.update()
 
     def max_start(self) -> float:
-        return max(0.0, self.duration - self.window)
+        return self.view.max_start()
 
     def set_view_start(self, t: float):
         """Desplaza la ventana visible (acción manual: deja de seguir al cursor)."""
-        t = min(max(0.0, t), self.max_start())
-        if abs(t - self.start) < 1e-9:
-            return
-        self.start = t
-        self.follow = False
-        self.update()
-        self.viewChanged.emit()
-
-    MIN_WINDOW = 1.5
+        if self.view.set_start(t):
+            self.update()
+            self.viewChanged.emit()
 
     def _set_window(self, window: float, start: float):
-        self.window = min(max(window, self.MIN_WINDOW), max(self.duration, 3.0))
-        self.start = min(max(0.0, start), self.max_start())
-        self.follow = False
+        self.view.set_window(window, start)
         self.update()
         self.viewChanged.emit()
 
     def zoom_by(self, f: float, center: Optional[float] = None):
         """Acerca (f < 1) o aleja (f > 1) manteniendo fijo el instante `center` (por defecto: el cursor si se ve, si no el centro)."""
-        if center is None:
-            center = self.playhead if self.start <= self.playhead <= self.start + self.window else self.start + self.window / 2
-        frac = (center - self.start) / max(self.window, 1e-9)
-        w = min(max(self.window * f, self.MIN_WINDOW), max(self.duration, 3.0))
-        self._set_window(w, center - frac * w)
+        self.view.zoom_by(f, self.playhead, center)
+        self.update()
+        self.viewChanged.emit()
 
     def zoom_fit(self):
         """Todo el vídeo en la ventana."""
-        self._set_window(max(self.duration, 3.0), 0.0)
+        self.view.zoom_fit()
+        self.update()
+        self.viewChanged.emit()
 
     def zoom_to_loop(self, margin: float = 0.12):
         """Ajusta la vista al bucle, con un margen (fracción de su duración) a cada lado."""
-        if not self.loop:
-            return
-        a, b = self.loop
-        w = max((b - a) * (1 + 2 * margin), self.MIN_WINDOW)
-        self._set_window(w, (a + b) / 2 - w / 2)
+        if self.loop:
+            self.view.zoom_to(*self.loop, margin)
+            self.update()
+            self.viewChanged.emit()
 
     def resume_follow(self):
         self.follow = True
@@ -228,8 +194,8 @@ class Timeline(QWidget):
         self.update()
 
     def display_time(self, i: int) -> float:
-        if self.quantized and i < len(self._slot_times):
-            return self._slot_times[i]
+        if self.quantized and i < len(self.gt.slot_times):
+            return self.gt.slot_times[i]
         return self.strums[i].time
 
     def active_index(self) -> int:
@@ -242,37 +208,31 @@ class Timeline(QWidget):
                 break
         return a
 
-    # ---- coordenadas ----
-    # niveles de detalle según el ancho que ocupa un compás en pantalla (px)
-    LEVEL_PX = (140.0, 60.0, 20.0)          # ≥140: 0 todo · ≥60: 1 · ≥20: 2 · <20: 3 solo acordes y líneas de compás
     HELP_MIN_H = 160                        # con menos altura no se pinta la línea de ayuda
     BEATS_MIN_H = 130                       # ni los números de pulso
 
-    def bar_px(self) -> float:
-        """Ancho de un compás en pantalla (sin cuadrícula, se toma como compás un tramo de 2 s)."""
-        spb_s = self.grid.beats_per_bar * 60.0 / self.grid.bpm if self.grid else 2.0
-        return self.width() / max(self.window, 1e-9) * spb_s
+    def _refresh_slots(self):
+        """Recalcula el tiempo de cada hueco de la cuadrícula tras editar los rasgueos."""
+        self.gt = GridTime(self.strums, self.grid, self.duration)
 
-    ARROW_FULL_PX, ARROW_TICK_PX = 24.0, 4.0    # separación entre rasgueos (px): ≥24 flechas · ≥4 trazos · menos, nada
+    # ---- coordenadas ----
+    def bar_px(self) -> float:
+        return self.view.bar_px(self.width(), self.grid)
 
     def slot_px(self) -> float:
-        """Separación en pantalla entre dos huecos consecutivos de la cuadrícula (lo más juntos que pueden estar dos rasgueos)."""
-        slots = self.grid.beats_per_bar * self.grid.subdivisions if self.grid else 8
-        return self.bar_px() / max(slots, 1)
+        return self.view.slot_px(self.width(), self.grid)
 
     def arrow_mode(self) -> str:
-        px = self.slot_px()
-        return "arrow" if px >= self.ARROW_FULL_PX else "tick" if px >= self.ARROW_TICK_PX else "none"
+        return self.view.arrow_mode(self.width(), self.grid)
 
     def detail_level(self) -> int:
-        px = self.bar_px()
-        return 0 if px >= self.LEVEL_PX[0] else 1 if px >= self.LEVEL_PX[1] else 2 if px >= self.LEVEL_PX[2] else 3
+        return self.view.detail_level(self.width(), self.grid)
 
     def _x(self, t):
-        return (t - self.start) / self.window * self.width()
+        return self.view.x(t, self.width())
 
     def _t(self, x):
-        return self.start + x / max(self.width(), 1) * self.window
+        return self.view.t(x, self.width())
 
     def _hit(self, x) -> int:
         best, bd = -1, HIT + 1
@@ -317,14 +277,14 @@ class Timeline(QWidget):
         if self.grid:
             g = self.grid
             spb = g.beats_per_bar * g.subdivisions
-            kt = self._ktimes
+            kt = self.gt.ktimes
             j0 = max(int(np.searchsorted(kt, self.start)) - 1, 0)
             j1 = min(int(np.searchsorted(kt, self.start + self.window)) + 1, len(kt))
-            k0, k1 = self._kmin + j0, self._kmin + j1
+            k0, k1 = self.gt.kmin + j0, self.gt.kmin + j1
             f = QFont(self.font()); f.setPointSize(8); p.setFont(f)
             bar_font = QFont(self.font()); bar_font.setPointSize(11); bar_font.setBold(True)
             for k in range(k0, k1):
-                x = self._x(float(kt[k - self._kmin]))
+                x = self._x(float(kt[k - self.gt.kmin]))
                 if k % spb == 0:
                     p.setPen(QPen(bar_c, 2))
                 elif k % g.subdivisions == 0:
@@ -337,7 +297,7 @@ class Timeline(QWidget):
                     p.setPen(QPen(grid_c, 1, Qt.DotLine))
                 p.drawLine(QPointF(x, 18), QPointF(x, h))
                 if k % spb == 0:
-                    num = k // spb - self._bar_base + 1
+                    num = k // spb - self.gt.bar_base + 1
                     if num >= 1 and (num - 1) % stride == 0:
                         p.setFont(bar_font)
                         p.setPen(fg)

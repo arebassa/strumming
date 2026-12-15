@@ -1,0 +1,91 @@
+"""Caso de uso: ralentizar un vídeo conservando el tono (con caché).
+
+El audio se estira con el `AudioStretcher` elegido y el vídeo se ralentiza con `MediaTool`; ambos se hacen a la vez."""
+from __future__ import annotations
+
+import hashlib
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Callable, Optional
+
+from ..domain import quality as Q
+from .ports import AudioStretcher, MediaTool, VideoProbe
+
+DEFAULT_CACHE = Path.home() / "Library" / "Caches" / "strumming"
+
+
+class SlowVideo:
+    def __init__(self, probe: VideoProbe, media: MediaTool, stretcher: AudioStretcher, default_stretcher: str):
+        self.probe, self.media, self.stretcher, self.default_stretcher = probe, media, stretcher, default_stretcher
+
+    def cache_key(self, video: Path, speed: float, quality: str = Q.DEFAULT) -> str:
+        st = video.stat()
+        raw = f"{video.resolve()}|{st.st_size}|{int(st.st_mtime)}|{speed:.4f}"
+        if Q.normalize(quality) != Q.MAX:         # el de máxima calidad conserva su clave de siempre (la caché ya hecha sigue valiendo)
+            raw += f"|{Q.slow_preset(quality)}"
+        if self.stretcher.name != self.default_stretcher:      # otro motor de audio = otro resultado
+            raw += f"|{self.stretcher.name}"
+        return hashlib.sha1(raw.encode()).hexdigest()[:16]
+
+    def slow_audio(self, video: Path, speed: float, tmp: Path, start: float = 0.0, span: Optional[float] = None) -> Path:
+        """WAV del audio (primer flujo) a `speed` sin cambiar el tono, opcionalmente de un tramo."""
+        wav_in, wav_out = tmp / "a.wav", tmp / "a_slow.wav"
+        self.media.extract_audio(video, wav_in, start=start, span=span, first_stream=True)
+        self.stretcher.stretch(wav_in, wav_out, speed)
+        return wav_out
+
+    def run(self, video: str | Path, speed: float, cache_dir: Optional[Path] = None,
+            progress: Optional[Callable[[str], None]] = None, quality: str = Q.DEFAULT) -> Path:
+        """Devuelve la ruta de un .mp4 a `speed` (0.5 = mitad de velocidad). Si ya existe en caché, se reutiliza."""
+        video = Path(video)
+        if not (0.1 <= speed <= 4.0):
+            raise ValueError("speed debe estar entre 0.1 y 4.0")
+        cache = Path(cache_dir) if cache_dir else DEFAULT_CACHE
+        cache.mkdir(parents=True, exist_ok=True)
+        out = cache / f"{video.stem}_{speed:g}x_{self.cache_key(video, speed, quality)}.mp4"
+        if out.exists():
+            return out
+
+        say = progress or (lambda _m: None)
+        info = self.probe.info(video)
+        fps, audio = info.fps, info.has_audio
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            vid_slow = tmp / "v.mp4"
+            wav_out = tmp / "a_slow.wav"
+
+            def stretch_audio():
+                wav_in = tmp / "a.wav"
+                self.media.extract_audio(video, wav_in)
+                self.stretcher.stretch(wav_in, wav_out, speed)
+
+            # el audio se estira a la vez que se recodifica el vídeo (no dependen el uno del otro): tarda lo que el más lento
+            with ThreadPoolExecutor(1) as ex:
+                job = ex.submit(stretch_audio) if audio else None
+                say(f"Ralentizando vídeo y estirando el audio ({self.stretcher.label})…" if audio else "Ralentizando vídeo…")
+                # Máxima calidad: fps constante (se repiten fotogramas). Los otros niveles no los repiten: cada fotograma se queda en
+                # pantalla el tiempo que toca (mismos fotogramas e instantes, mitad de trabajo para el codificador).
+                vfr = speed < 1.0 and not Q.slow_duplicates_frames(quality)
+                self.media.encode_slow_video(video, vid_slow, speed=speed, fps=fps, preset=Q.slow_preset(quality), variable_rate=vfr)
+                if job is not None:
+                    job.result()
+            if not audio:
+                vid_slow.replace(out)
+                return out
+            say("Uniendo audio y vídeo…")
+            part = tmp / "out.mp4"
+            self.media.mux(vid_slow, wav_out, part)
+            part.replace(out)
+        say("Listo")
+        return out
+
+    @staticmethod
+    def clear_cache(cache_dir: Optional[Path] = None) -> int:
+        cache = Path(cache_dir) if cache_dir else DEFAULT_CACHE
+        n = 0
+        if cache.exists():
+            for f in cache.glob("*.mp4"):
+                f.unlink()
+                n += 1
+        return n

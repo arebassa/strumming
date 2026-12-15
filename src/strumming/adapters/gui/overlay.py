@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, fields, replace
 from typing import Optional
 
+from ...domain.chord_reading import ChordInfo  # noqa: F401  (se reexporta: antes vivía aquí)
 from PySide6.QtCore import QPointF, QRectF, QSettings, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 from PySide6.QtMultimediaWidgets import QGraphicsVideoItem
@@ -215,18 +216,6 @@ def paint_overlay(p: QPainter, video: QRectF, cfg: OverlayConfig, pos, beats: in
     return box
 
 
-@dataclass
-class ChordInfo:
-    label: str                      # acorde actual ("Am", "Acorde 3" o "N.C.")
-    since: float                    # s desde el último cambio (para el destello); grande si no hay
-    next_label: Optional[str] = None
-    next_in: Optional[str] = None   # "2 pulsos", "1,3 s"…
-    changed: bool = False           # hubo un cambio reciente (el destello solo se dibuja entonces)
-    bar: Optional[list] = None      # acordes del compás: [(etiqueta, inicio 0..1, fin 0..1, "past"|"now"|"next")]
-    bar_progress: float = 0.0       # 0..1: por dónde va el compás
-    bar_beats: int = 4
-
-
 def paint_chord_overlay(p: QPainter, video: QRectF, cfg: OverlayConfig, info: Optional[ChordInfo]) -> Optional[QRectF]:
     """Destello de cambio y cuadro con el acorde actual (y el siguiente, si se pide)."""
     if not cfg.chord_enabled or info is None:
@@ -338,7 +327,7 @@ def paint_speed_overlay(p: QPainter, video: QRectF, cfg: OverlayConfig, info: Op
     return box
 
 
-from ..grid import BeatPosition  # noqa: E402
+from ...domain.grid import BeatPosition  # noqa: E402
 
 _SAMPLE_POS = BeatPosition(bar=1, beat=1, sub=0, k=0, since=99.0, phase=0.0)
 

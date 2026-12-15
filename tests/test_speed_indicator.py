@@ -2,8 +2,8 @@
 import numpy as np
 from PySide6.QtWidgets import QApplication
 
-from strumming.models import Analysis, Grid, Strum, SONORO, DOWN, UP
-from strumming.ui.main import MODE_FAST, MODE_QUALITY, MainWindow
+from strumming.domain.models import Analysis, Grid, Strum, SONORO, DOWN, UP
+from strumming.adapters.gui.main import MODE_FAST, MODE_QUALITY, MainWindow
 
 
 def make_window(tmp_path):
@@ -64,8 +64,8 @@ def test_speed_label_is_drawn_over_the_video_only_when_not_normal(tmp_path):
 
 def test_export_dialog_has_the_speed_checkbox_following_the_config(tone_video):
     from PySide6.QtCore import QSettings
-    from strumming.ui.exporter import ExportDialog
-    from strumming.ui.overlay import OverlayConfig
+    from strumming.adapters.gui.exporter import ExportDialog
+    from strumming.adapters.gui.overlay import OverlayConfig
     QApplication.instance() or QApplication([])
     d = ExportDialog(tone_video, 60, None, OverlayConfig(), True, False, QSettings())
     assert d.chk_speed.isChecked() and d.speed_label
@@ -75,8 +75,8 @@ def test_export_dialog_has_the_speed_checkbox_following_the_config(tone_video):
 
 
 def test_exported_frames_carry_the_speed_label_only_when_asked():
-    from strumming.ui.exporter import render_overlay_frame
-    from strumming.ui.overlay import OverlayConfig, SpeedInfo
+    from strumming.adapters.gui.exporter import render_overlay_frame
+    from strumming.adapters.gui.overlay import OverlayConfig, SpeedInfo
     cfg = OverlayConfig()
     assert render_overlay_frame((640, 360), cfg, None, 4, 2, None, SpeedInfo(1.0)) is None         # 100 %: nada
     f = render_overlay_frame((640, 360), cfg, None, 4, 2, None, SpeedInfo(0.5))

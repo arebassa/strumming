@@ -1,4 +1,4 @@
-"""Persistencia del análisis junto al vídeo: `<vídeo>.strum.json`."""
+"""Adaptador `SongRepository`: el análisis se guarda junto al vídeo, en `<vídeo>.strum.json`, con copias de seguridad."""
 from __future__ import annotations
 
 import hashlib
@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from .models import Analysis
+from ..domain.models import Analysis
 
 VERSION = 1
 BACKUP_EVERY_S = 120        # como mucho una copia con historial cada 2 minutos…
@@ -117,17 +117,23 @@ def load(video: str | Path) -> Optional[Analysis]:
     return Analysis.from_dict(data)
 
 
-def merge_keep_manual(new: Analysis, old: Optional[Analysis], tol: float = 0.05) -> Analysis:
-    """Al volver a analizar, conserva las correcciones manuales previas."""
-    if old is None:
-        return new
-    manual = [s for s in old.strums if s.manual]
-    kept = [s for s in new.strums
-            if not any(abs(s.time - m.time) <= tol for m in manual)]
-    new.strums = sorted(kept + manual, key=lambda s: s.time)
-    if old.grid:
-        new.grid = old.grid
-    new.chords = list(old.chords)     # los acordes no dependen de los rasgueos detectados
-    new.start = old.start             # ni el inicio de la canción que fijó el usuario
-    new.click = old.click             # ni los ajustes del clic
-    return new
+class JsonSongRepository:
+    """Implementa el puerto `SongRepository` con los ficheros `.strum.json`."""
+
+    def load(self, video):
+        return load(video)
+
+    def save(self, analysis, video=None):
+        return save(analysis, video)
+
+    def location(self, video):
+        return sidecar_path(video)
+
+    def backups(self, video):
+        return list_backups(video)
+
+    def describe_backup(self, backup):
+        return _counts(Path(backup).read_bytes())
+
+    def restore(self, video, backup):
+        return restore(video, backup)

@@ -6,10 +6,8 @@ _run = subprocess.run
 import cv2
 import pytest
 
-from strumming import quality as Q
-from strumming.analyzer import analyze
-from strumming.export import export_video
-from strumming.slowdown import _cache_key, slow_video
+from strumming.domain import quality as Q
+from support import analyze, cache_key as _cache_key, export_video, slow_video
 
 
 def _frames(path):
@@ -47,7 +45,7 @@ def test_max_quality_cache_key_is_the_historic_one(tone_video):
 
 @pytest.mark.parametrize("level", Q.LEVELS)
 def test_export_works_at_every_level(tone_video, tmp_path, level, monkeypatch):
-    import strumming.export as EX
+    import strumming.adapters.ffmpeg as EX
     seen = []
     real = subprocess.Popen
     monkeypatch.setattr(EX.subprocess, "Popen", lambda cmd, *a, **k: (seen.append(list(cmd)), real(cmd, *a, **k))[1])
@@ -70,7 +68,7 @@ def test_analysis_finds_the_strokes_at_every_level(strum_video, level):
 def test_menu_selector_is_persisted_and_feeds_the_workers(tmp_path):
     from PySide6.QtCore import QSettings
     from PySide6.QtWidgets import QApplication
-    from strumming.ui.main import MainWindow
+    from strumming.adapters.gui.main import MainWindow
     QApplication.instance() or QApplication([])
     w = MainWindow()
     assert w.quality == Q.MAX and w.quality_actions[Q.MAX].isChecked()          # por defecto: máxima calidad
@@ -83,8 +81,8 @@ def test_menu_selector_is_persisted_and_feeds_the_workers(tmp_path):
 def test_export_dialog_offers_the_levels_and_remembers_the_choice(tone_video):
     from PySide6.QtCore import QSettings
     from PySide6.QtWidgets import QApplication
-    from strumming.ui.exporter import ExportDialog
-    from strumming.ui.overlay import OverlayConfig
+    from strumming.adapters.gui.exporter import ExportDialog
+    from strumming.adapters.gui.overlay import OverlayConfig
     QApplication.instance() or QApplication([])
     st = QSettings()
     d = ExportDialog(tone_video, 100, None, OverlayConfig(), False, False, st)

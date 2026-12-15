@@ -6,9 +6,9 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
-from strumming import store
-from strumming.models import DOWN, SONORO, UP, Analysis, Chord, Grid, Strum
-from strumming.ui.main import MainWindow
+from strumming.adapters import json_store as store
+from strumming.domain.models import DOWN, SONORO, UP, Analysis, Chord, Grid, Strum
+from strumming.adapters.gui.main import MainWindow
 
 
 def make_window(tmp_path, chords=None, anchored=False, n=20):
@@ -92,9 +92,9 @@ def test_grid_spinbox_bursts_are_one_step_but_later_ones_are_separate(tmp_path, 
     assert w.bpm.value() == 120.0
     w.redo()
     assert w.bpm.value() == 130.0
-    import strumming.ui.main as m
+    import strumming.application.edit_history as eh
     t = [1000.0]
-    monkeypatch.setattr(m._time_mod, "monotonic", lambda: t[0])
+    monkeypatch.setattr(eh.time, "monotonic", lambda: t[0])
     w.bpm.setValue(131.0)                                      # pasado el tiempo de agrupación: paso nuevo
     t[0] += 5
     w.bpm.setValue(140.0)
@@ -145,3 +145,15 @@ def test_history_is_capped(tmp_path):
         w._shift_strums(0.01 if i % 2 == 0 else -0.01 + 0.0)
         w._flip_directions()
     assert len(w._undo) == MainWindow.HISTORY_MAX
+
+
+def test_edit_history_works_without_any_interface():
+    """El historial es lógica de aplicación: se prueba sin ventana."""
+    from strumming.application.edit_history import EditHistory
+    a = Analysis("v.mp4", 10.0, 30.0, [Strum(1.0, SONORO, DOWN)], grid=Grid(100.0, 4, 1.0, 2))
+    h = EditHistory(); h.reset(a)
+    a.chords.append(Chord(2.0, "G")); assert h.record(a, "añadir") and h.undo_label == "añadir"
+    assert not h.record(a, "nada")                                  # sin cambios no hay paso
+    assert h.undo(a) == "añadir" and a.chords == [] and h.redo_label == "añadir"
+    assert h.redo(a) == "añadir" and [c.name for c in a.chords] == ["G"] and h.undo(a) and h.undo(a) is None
+    h.depth = 1; a.chords.append(Chord(3.0, "C")); assert not h.record(a, "dentro de otra acción")

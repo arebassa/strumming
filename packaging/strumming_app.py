@@ -8,10 +8,10 @@ if __name__ == "__main__":
         from strumming import app as boot
         boot.prepare_environment()
         print("herramientas que faltan:", boot.missing_tools() or "ninguna", flush=True)
-        from strumming.analyzer import analyze
-        a = analyze(sys.argv[2])
+        from strumming import bootstrap
+        a = bootstrap.services().analyze.run(sys.argv[2])
         print(f"OK: {len(a.strums)} rasgueos, {a.grid.bpm:.1f} bpm, mano={'sí' if a.roi else 'no'}", flush=True)
         raise SystemExit(0)
-    from strumming.ui.main import run
+    from strumming.adapters.gui.main import run
     video = next((a for a in sys.argv[1:] if not a.startswith("-")), None)       # macOS añade -psn_… al abrir desde el Finder
     raise SystemExit(run(video))

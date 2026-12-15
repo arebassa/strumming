@@ -7,7 +7,9 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from strumming.export import Cancelled, export_video, probe_info, target_size
+from strumming.domain.timecodes import target_size
+from strumming.application.errors import Cancelled
+from support import export_video, probe_info
 
 W, H = 320, 240        # tamaño de tone_video
 
@@ -92,10 +94,10 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
-from strumming.models import Analysis, Chord, DOWN, Grid, SONORO, Strum, UP  # noqa: E402
-from strumming.ui.exporter import ExportDialog, render_overlay_frame  # noqa: E402
-from strumming.ui.main import MainWindow  # noqa: E402
-from strumming.ui.overlay import ChordInfo, OverlayConfig  # noqa: E402
+from strumming.domain.models import Analysis, Chord, DOWN, Grid, SONORO, Strum, UP  # noqa: E402
+from strumming.adapters.gui.exporter import ExportDialog, render_overlay_frame  # noqa: E402
+from strumming.adapters.gui.main import MainWindow  # noqa: E402
+from strumming.adapters.gui.overlay import ChordInfo, OverlayConfig  # noqa: E402
 
 
 def wait_idle(app, w, t=60):
@@ -122,7 +124,7 @@ def window_with_overlays(tone_video, tmp_path, monkeypatch):
 def test_render_overlay_frame_draws_with_the_screen_code():
     QApplication.instance() or QApplication([])
     cfg = OverlayConfig()
-    from strumming.grid import BeatPosition
+    from strumming.domain.grid import BeatPosition
     pos = BeatPosition(bar=3, beat=1, sub=0, k=8, since=0.02, phase=0.1)
     raw = render_overlay_frame((640, 360), cfg, pos, 4, 2, ChordInfo(label="Am", since=0.05, changed=True))
     assert raw is not None and len(raw) == 640 * 360 * 4
@@ -217,7 +219,7 @@ def test_export_can_include_next_chord_independently_of_screen_setting(tone_vide
 
 
 # ---------------- selector de tramo ----------------
-from strumming.export import bar_range_span, format_time, parse_time  # noqa: E402
+from strumming.domain.timecodes import bar_range_span, format_time, parse_time  # noqa: E402
 
 SPANS = {0: (0.0, 2.0), 1: (2.0, 4.0), 2: (4.0, 6.0), 4: (8.0, 10.0)}    # el compás 4 (índice 3) no tiene rasgueos
 
@@ -293,7 +295,7 @@ def test_export_range_of_bars_gives_right_duration(tone_video, tmp_path, monkeyp
 
 def test_export_from_the_window_mixes_the_click_with_the_song_settings(tone_video, tmp_path, monkeypatch):
     """Extremo a extremo: ajustes del clic de la canción -> exportación a 0,5x -> picos de clic en el instante de la imagen."""
-    from strumming import click as ck
+    from strumming.domain import click as ck
     app, w = window_with_overlays(tone_video, tmp_path, monkeypatch)
     s = ck.ClickSettings.default(w.analysis.grid.beats_per_bar, w.analysis.grid.subdivisions)
     for c in s.cells:

@@ -1,0 +1,132 @@
+"""Barra de menús de la aplicación."""
+from __future__ import annotations
+
+from PySide6.QtGui import QAction, QActionGroup, QKeySequence
+from PySide6.QtWidgets import QApplication
+
+from ... import bootstrap
+from ...domain import quality as Q
+from .modes import WORK_MODES
+
+
+def build_menu(win) -> None:
+    """Barra de menús de la ventana principal; las acciones quedan en `win._acts` por nombre."""
+    mb = win.menuBar()
+
+    def add(menu, text, slot, shortcut=None, checkable=False):
+        act = QAction(text, win)
+        win._acts[text] = act
+        if shortcut is not None:
+            act.setShortcut(shortcut if not isinstance(shortcut, str) else QKeySequence(shortcut))
+        act.setCheckable(checkable)
+        act.triggered.connect(slot)
+        menu.addAction(act)
+        return act
+
+    def link(act, btn):
+        """Acción de menú marcable ↔ botón de la barra: siempre muestran lo mismo."""
+        act.setChecked(btn.isChecked())
+        act.toggled.connect(btn.setChecked)
+        btn.toggled.connect(act.setChecked)
+
+    m = mb.addMenu("Archivo")
+    add(m, "Abrir vídeo…", win.open_dialog, QKeySequence.Open)
+    win.menu_recent = m.addMenu("Abrir reciente")
+    win._fill_recent()
+    m.addSeparator()
+    add(m, "Exportar vídeo con la superposición…", win.export_dialog, "Ctrl+E")
+    m.addSeparator()
+    add(m, "Vaciar la caché de ralentización", win.clear_cache_clicked)
+    mq = m.addMenu("Calidad de procesado")
+    mq.setToolTipsVisible(True)
+    qgrp = QActionGroup(win); qgrp.setExclusive(True)
+    win.quality_actions = {}
+    for lv in Q.LEVELS:
+        act = add(mq, Q.LABELS[lv], lambda *_, k=lv: win._set_quality(k), checkable=True)
+        act.setToolTip(Q.TIPS[lv]); qgrp.addAction(act); win.quality_actions[lv] = act
+    win.quality_actions[win.quality].setChecked(True)
+    win.engine_actions = {}
+    for kind, title in ((bootstrap.STRETCH, "Motor de estirado del audio"), (bootstrap.TEMPO, "Método de tempo")):
+        me = m.addMenu(title); me.setToolTipsVisible(True)
+        egrp = QActionGroup(win); egrp.setExclusive(True)
+        for eng in bootstrap.choices(kind):
+            act = add(me, eng.label, lambda *_, k=kind, n=eng.name: win._set_engine(k, n), checkable=True)
+            act.setToolTip(eng.tip); egrp.addAction(act); win.engine_actions[(kind, eng.name)] = act
+        win.engine_actions[(kind, bootstrap.selected(kind))].setChecked(True)
+    m.addSeparator()
+    add(m, "Cerrar ventana", win.close, "Ctrl+W")
+    quit_act = add(m, "Salir de Strumming", QApplication.quit, "Ctrl+Q")
+    quit_act.setMenuRole(QAction.QuitRole)               # en macOS va al menú de la aplicación, con su ⌘Q de siempre
+
+    m = mb.addMenu("Edición")
+    win.act_undo = add(m, "Deshacer", win.undo, QKeySequence.Undo)
+    win.act_redo = add(m, "Rehacer", win.redo, QKeySequence.Redo)
+    m.addSeparator()
+    win.mode_only = {"marcar": [], "marcar+nombrar": [], "nombrar": []}      # elementos que solo valen en ciertos modos
+    win.mode_only["marcar"].append(add(m, "Marcar cambio de acorde", win._key_mark, "C"))
+    win.mode_only["marcar+nombrar"] += [
+        add(m, "Insertar cambio de acorde aquí", win._insert_chord_here),
+        add(m, "Borrar el cambio de acorde elegido", win._delete_selected_chord)]
+    m.addSeparator()
+    win.mode_only["nombrar"] += [
+        add(m, "Nombrar: ir al siguiente sin asignar", win._goto_unnamed, "Ctrl+U")]
+    m.addSeparator()
+    add(m, "La canción empieza aquí", win._set_first, "I")
+    add(m, "Inicio automático de la canción", win._unanchor)
+    add(m, "Invertir direcciones ↑↓", win._flip_directions)
+
+    m = mb.addMenu("Modo")
+    grp = QActionGroup(win); grp.setExclusive(True)
+    win.mode_actions = {}
+    for i, (key, label) in enumerate(WORK_MODES):
+        act = add(m, label, lambda *_, k=key: win.set_workmode(k), f"Ctrl+{i + 1}", checkable=True)
+        grp.addAction(act); win.mode_actions[key] = act
+
+    m = mb.addMenu("Visualización")
+    link(add(m, "Metrónomo visual", lambda *_: None, checkable=True), win.chk_overlay)
+    link(add(m, "Acordes sobre el vídeo", lambda *_: None, checkable=True), win.chk_chords_hud)
+    link(add(m, "Avisar del acorde siguiente", lambda *_: None, checkable=True), win.chk_next)
+    add(m, "Ajustes de la superposición…", win.open_overlay_settings)
+    m.addSeparator()
+    link(add(m, "Vista cuantizada de los rasgueos", lambda *_: None, checkable=True), win.chk_quant)
+    win.act_inspector = add(m, "Mostrar el panel de opciones", win._set_inspector, "Ctrl+Alt+P", checkable=True)
+    win.act_inspector.setChecked(win.inspector.isVisibleTo(win) if False else win.btn_panel.isChecked())
+    win.act_timeline = add(m, "Mostrar la línea de tiempo", win._set_timeline, "Ctrl+Alt+T", checkable=True)
+    win.act_timeline.setChecked(win.btn_timeline.isChecked())
+    tl = win.timeline
+    a_in = add(m, "Acercar la línea de tiempo", lambda *_: tl.zoom_by(1 / 1.5))
+    a_in.setShortcuts([QKeySequence("Ctrl+="), QKeySequence("Ctrl++")])
+    add(m, "Alejar la línea de tiempo", lambda *_: tl.zoom_by(1.5), "Ctrl+-")
+    add(m, "Ver todo el vídeo en la línea de tiempo", lambda *_: tl.zoom_fit(), "Ctrl+0")
+    win.act_zoom_loop = add(m, "Ajustar la línea de tiempo al bucle", lambda *_: tl.zoom_to_loop())
+    win.act_zoom_loop.setEnabled(False)
+    tl.loopSet.connect(lambda on: (win.act_zoom_loop.setEnabled(on), win.zoom_row.btn_loop.setEnabled(on)))
+    win.zoom_row.btn_loop.setEnabled(False)
+    m.addSeparator()
+    add(m, "Pantalla completa", lambda *_: win.showNormal() if win.isFullScreen() else win.showFullScreen(), "Ctrl+Meta+F")
+
+    m = mb.addMenu("Reproducción")
+    add(m, "Reproducir / Pausa", win.toggle_play, "Space")
+    add(m, "Rasgueo anterior", lambda *_: win.step_strum(-1), "Left")
+    add(m, "Rasgueo siguiente", lambda *_: win.step_strum(1), "Right")
+    m.addSeparator()
+    add(m, "Quitar el bucle", win._clear_loop, "L")
+    m.addSeparator()
+    for secs, mods in ((0.5, "Alt+Shift"), (1.0, "Alt"), (5.0, "Shift")):
+        lab = f"{secs:g}".replace(".", ",")
+        add(m, f"Retroceder {lab} s", lambda *_, d=-secs: win._skip_key(d), f"{mods}+Left")
+        add(m, f"Avanzar {lab} s", lambda *_, d=secs: win._skip_key(d), f"{mods}+Right")
+    m.addSeparator()
+    link(add(m, "Silenciar", lambda *_: None, checkable=True), win.chk_mute)
+    m.addSeparator()
+    link(add(m, "Clic (metrónomo sonoro)", lambda *_: None, checkable=True), win.chk_metro)
+    add(m, "Ajustes del clic…", win.open_click_settings)
+
+    m = mb.addMenu("Ventana")
+    add(m, "Minimizar", win.showMinimized, "Ctrl+M")
+    add(m, "Zoom", lambda *_: win.showNormal() if win.isMaximized() else win.showMaximized())
+
+    m = mb.addMenu("Ayuda")
+    add(m, "Atajos de teclado…", win._show_shortcuts, "Ctrl+/")
+    add(m, "Acerca de Strumming", win._show_about)
+    win._update_history_buttons()

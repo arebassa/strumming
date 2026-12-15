@@ -5,12 +5,12 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import __version__, engines
-from .quality import DEFAULT, LEVELS
+from .. import __version__, bootstrap
+from ..domain.quality import DEFAULT, LEVELS
 
 
 def _print_pattern(a) -> None:
-    from .grid import dominant_pattern, format_pattern, quantize
+    from ..domain.grid import dominant_pattern, format_pattern, quantize
     if not a.grid:
         print("No hay suficientes rasgueos para estimar la cuadrícula.")
         return
@@ -30,14 +30,14 @@ def main(argv=None) -> int:
     s.add_argument("video")
     s.add_argument("speed", type=float, help="0.5 = mitad de velocidad")
     s.add_argument("--quality", choices=LEVELS, default=DEFAULT, help="calidad frente a tiempo (por defecto: max)")
-    s.add_argument("--stretch", choices=[e.name for e in engines.choices(engines.STRETCH)], default=engines.DEFAULTS[engines.STRETCH],
+    s.add_argument("--stretch", choices=[e.name for e in bootstrap.choices(bootstrap.STRETCH)], default=bootstrap.DEFAULTS[bootstrap.STRETCH],
                    help="motor de estirado del audio (por defecto: rubberband)")
     s = sub.add_parser("analyze", help="analiza un vídeo y guarda <vídeo>.strum.json")
     s.add_argument("video")
     s.add_argument("--keep-manual", action="store_true", help="conserva correcciones previas")
     s.add_argument("--audio-only", action="store_true")
     s.add_argument("--quality", choices=LEVELS, default=DEFAULT, help="calidad frente a tiempo (por defecto: max)")
-    s.add_argument("--tempo", choices=[e.name for e in engines.choices(engines.TEMPO)], default=engines.DEFAULTS[engines.TEMPO],
+    s.add_argument("--tempo", choices=[e.name for e in bootstrap.choices(bootstrap.TEMPO)], default=bootstrap.DEFAULTS[bootstrap.TEMPO],
                    help="método de tempo (por defecto: strokes = rasgueos detectados)")
     s = sub.add_parser("backups", help="lista las copias con historial de un vídeo")
     s.add_argument("video")
@@ -50,43 +50,42 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
 
     if args.cmd == "slow":
-        engines.select(engines.STRETCH, args.stretch)
-        from .slowdown import slow_video
-        print(slow_video(args.video, args.speed, quality=args.quality, progress=lambda m: print(m, file=sys.stderr)))
+        bootstrap.select(bootstrap.STRETCH, args.stretch)
+        print(bootstrap.services().slow_video.run(args.video, args.speed, quality=args.quality, progress=lambda m: print(m, file=sys.stderr)))
     elif args.cmd == "analyze":
-        engines.select(engines.TEMPO, args.tempo)
-        from . import store
-        from .analyzer import analyze
+        bootstrap.select(bootstrap.TEMPO, args.tempo)
+        svc = bootstrap.services()
+        from ..domain.merge import merge_keep_manual
         try:
-            a = analyze(args.video, use_video=not args.audio_only, quality=args.quality,
+            a = svc.analyze.run(args.video, use_video=not args.audio_only, quality=args.quality,
                         progress=lambda m, f: print(f"[{f:4.0%}] {m}", file=sys.stderr))
         except ValueError as e:
             print(f"Error: {e}", file=sys.stderr)
             return 1
         if args.keep_manual:
-            a = store.merge_keep_manual(a, store.load(args.video))
-        print(f"Guardado en {store.save(a)}")
+            a = merge_keep_manual(a, svc.repository.load(args.video))
+        print(f"Guardado en {svc.repository.save(a)}")
         n = len(a.strums)
         f = sum(s.kind == "fantasma" for s in a.strums)
         print(f"{n} rasgueos ({n - f} sonoros, {f} fantasma)")
         _print_pattern(a)
     elif args.cmd == "backups":
-        from . import store
-        for i, b in enumerate(store.list_backups(args.video), 1):
-            n = store._counts(b.read_bytes())
+        repo = bootstrap.services().repository
+        for i, b in enumerate(repo.backups(args.video), 1):
+            n = repo.describe_backup(b)
             print(f"{i:>2}  {b.name}   {n[0]} rasgueos, {n[1]} cambios de acorde ({n[2]} con nombre)")
     elif args.cmd == "restore":
-        from . import store
-        bs = store.list_backups(args.video)
+        repo = bootstrap.services().repository
+        bs = repo.backups(args.video)
         if not 1 <= args.n <= len(bs):
             print("Número de copia no válido (usa «backups»).")
             return 1
-        print("Restaurado:", store.restore(args.video, bs[args.n - 1]))
+        print("Restaurado:", repo.restore(args.video, bs[args.n - 1]))
     elif args.cmd == "clear-cache":
-        from .slowdown import clear_cache
-        print(f"{clear_cache()} archivos borrados")
+        from ..application.slow_video import SlowVideo
+        print(f"{SlowVideo.clear_cache()} archivos borrados")
     elif args.cmd == "gui":
-        from .ui.main import run
+        from .gui.main import run
         return run(args.video)
     return 0
 

@@ -1,8 +1,10 @@
 """Lógica pura de acordes y su guardado."""
 import numpy as np
 
-from strumming import chords as ch, store
-from strumming.models import Analysis, Chord, Grid, Strum
+from strumming.domain import chords as ch
+from strumming.adapters import json_store as store
+from strumming.domain.merge import merge_keep_manual
+from strumming.domain.models import Analysis, Chord, Grid, Strum
 
 
 def mk(*times, names=None):
@@ -58,7 +60,7 @@ def test_store_roundtrip_old_file_and_reanalysis(tmp_path):
     assert store.load(v).chords == []
     # reanalizar conserva acordes y cuadrícula nueva no los mueve
     new = Analysis("v.mp4", 10.0, 30.0, [Strum(2.0)], grid=Grid(90.0))
-    merged = store.merge_keep_manual(new, a)
+    merged = merge_keep_manual(new, a)
     assert [c.time for c in merged.chords] == [1.0, 3.0]
 
 
@@ -106,7 +108,7 @@ def test_start_hides_prior_marks_and_numbers_from_the_start():
 
 
 def test_auto_start_and_first_chord_placement():
-    from strumming.models import Strum
+    from strumming.domain.models import Strum
     assert ch.auto_start([], []) == 0.0
     assert ch.auto_start([Strum(0.4), Strum(2.0)], mk(3.0)) == 0.4
     assert ch.auto_start([Strum(2.0)], mk(1.0)) == 1.0

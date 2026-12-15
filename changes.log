@@ -9,11 +9,43 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
-### Añadido
-- **Motores intercambiables** (`engines.py`): estirado del audio (`rubberband` por defecto o `ffmpeg-atempo`) y método de tempo
-  (`strokes`, el de siempre, o `librosa`). Se eligen en Archivo → «Motor de estirado del audio» / «Método de tempo» y con
-  `slow --stretch` / `analyze --tempo`. Añadir otro es escribir una función y registrarla.
 
+## [0.2.0] - 2026-12-15
+
+### Cambiado
+- **Arquitectura hexagonal, fase 1 (ADR 0003):** las reglas y datos puros pasan a `src/strumming/domain/` (modelos, cuadrícula,
+  acordes, calidad, clic, rasgueos, cruce de audio y vídeo, tiempos de exportación). Sin cambios de comportamiento.
+- La mediana móvil de la cuadrícula ya no depende de scipy (mismo resultado, comprobado con una prueba).
+- Un test de arquitectura impide que el dominio importe librerías externas (OpenCV, librosa, scipy, Qt, subprocess…).
+- **Arquitectura hexagonal, fase 2 (ADR 0003):** puertos (`application/ports.py`), casos de uso (`AnalyzeSong`, `SlowVideo`,
+  `ExportVideo`) y adaptadores (`adapters/`: ffmpeg, rubberband, ffmpeg_atempo, librosa_audio, strokes_tempo, opencv_hand,
+  json_store). `bootstrap.py` es la única raíz de composición y sustituye a `engines.py`, `analyzer.py`, `slowdown.py`,
+  `export.py`, `hand.py`, `audio.py` y `store.py`. La CLI, los hilos y la ventana llaman a los casos de uso. Sin cambios visibles.
+- **Arquitectura hexagonal, fase 3 (ADR 0003):** la interfaz gráfica (`ui/` → `adapters/gui/`) y la línea de órdenes
+  (`cli.py` → `adapters/cli.py`) son adaptadores de entrada que solo llaman a los casos de uso a través de `bootstrap`.
+  El diálogo de región de la mano lee el fotograma mediante un puerto nuevo (`FrameSource`) en vez de usar OpenCV.
+  El lanzador `./strumming` y el script `strumming` de pyproject apuntan a `strumming.adapters.cli`.
+- **Arquitectura hexagonal, fase 4 (ADR 0003):** `MainWindow` deja de contener lógica de aplicación: el historial de deshacer/rehacer
+  (`application/edit_history.py`), integrar un análisis nuevo con lo corregido a mano y abrir una canción
+  (`application/song_service.py`) y las reglas de acordes «pegar al pulso» y «borrar anteriores al inicio» (`domain/chords.py`)
+  viven fuera de la ventana y se prueban sin interfaz. «Mostrar en el Finder» pasa por un puerto (`Desktop`) y su adaptador macOS.
+- **Línea de tiempo pura:** su lógica sale del widget al dominio: `GridTime` (tiempo real de cada posición de la cuadrícula, pulsos,
+  ajuste al pulso, compás de un instante), `Viewport` (desplazamiento, zoom y niveles de detalle) y `chord_reading` (acorde actual,
+  siguiente y acordes del compás). `Timeline` solo pinta y recoge el ratón; `MainWindow._chord_info` y `_bar_chords` ya no
+  consultan sus campos privados. `ChordInfo` pasa al dominio (sigue importable desde `overlay`). Pruebas sin ventana.
+- **Ventana principal más pequeña** (`MainWindow`: de ~2200 a ~1470 líneas): los controles y su disposición pasan a paneles
+  (`panels.py`: velocidad, análisis, cuadrícula, ajuste en bloque, compases, marcar, nombrar, tramos, «ahora», franja de transporte y
+  barra superior); además salen de la ventana el tema (`theme.py`), los botones auxiliares (`widgets.py`), los menús (`menus.py`),
+  los modos (`modes.py`), el sonido del clic (`click_player.py`), los vídeos recientes (`recent_files.py`) y la exportación
+  (`export_controller.py`). La lista de tramos dibuja sus filas y botones ‹ › ella misma. Sin cambios visibles.
+- `merge_keep_manual` (volver a analizar sin perder lo corregido) pasa al dominio (`domain/merge.py`).
+- El test de arquitectura exige también: la aplicación solo depende del dominio, los adaptadores no se conocen entre sí y la
+  interfaz/CLI no importan adaptadores de salida .
+
+### Añadido
+- **Motores intercambiables** (hoy en `bootstrap.py`): estirado del audio (`rubberband` por defecto o `ffmpeg-atempo`) y método de tempo
+  (`strokes`, el de siempre, o `librosa`). Se eligen en Archivo → «Motor de estirado del audio» / «Método de tempo» y con
+  `slow --stretch` / `analyze --tempo`. Añadir otro es escribir un adaptador y registrarlo.
 
 ## [0.1.0] - 2026-12-15
 

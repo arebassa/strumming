@@ -42,7 +42,7 @@ def test_legacy_settings_are_copied_once(tmp_path):
 def test_run_uses_the_boot_module_and_the_file_open_filter_opens_videos(monkeypatch, tmp_path):
     from PySide6.QtCore import QEvent
     from PySide6.QtGui import QFileOpenEvent
-    from strumming.ui import main as ui
+    from strumming.adapters.gui import main as ui
     assert ui.boot is boot
     QApplication.instance() or QApplication([])
     opened = []

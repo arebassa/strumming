@@ -1,0 +1,128 @@
+"""Puertos: lo que los casos de uso necesitan del mundo exterior, descrito sin nombrar ninguna librería.
+
+Cada puerto tiene al menos un adaptador en `adapters/`; `bootstrap.py` decide cuál se usa. Para sustituir una librería (otro
+estirador de audio, otro detector de tempo…) se escribe un adaptador nuevo que cumpla el puerto y se registra allí."""
+from __future__ import annotations
+
+import threading
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable, Optional, Protocol
+
+import numpy as np
+
+from ..domain.models import Analysis, Grid, Strum
+from ..domain.strokes import HandTrack
+from ..domain.timecodes import VideoInfo
+
+Progress = Callable[[str, float], None]
+
+
+class VideoProbe(Protocol):
+    def info(self, video: Path) -> VideoInfo:
+        """Tamaño visible (ya girado), fps, duración, si tiene audio y los datos de color."""
+
+
+class VideoInspector(Protocol):
+    def fps_and_duration(self, video: Path) -> tuple[float, float]:
+        """(fotogramas por segundo, duración en s) tal como se leen al seguir la mano."""
+
+
+class FrameSource(Protocol):
+    def frame_rgb(self, video: Path, at_s: float, width: int) -> tuple[np.ndarray, int]:
+        """Fotograma del instante `at_s` reescalado a `width` de ancho (matriz RGB alto×ancho×3) y el ancho original.
+        RuntimeError si no se puede leer."""
+
+
+class AudioAnalyzer(Protocol):
+    def load(self, video: Path) -> np.ndarray:
+        """Audio mono del vídeo, listo para analizar."""
+
+    def onset_envelope(self, y: np.ndarray) -> np.ndarray: ...
+
+    def envelope_times(self, env: np.ndarray) -> np.ndarray:
+        """Instante (s) de cada valor de la envolvente."""
+
+    def detect_onsets(self, y: np.ndarray, delta: float = 0.25) -> np.ndarray:
+        """Instantes (s) de los ataques del audio."""
+
+
+class HandTracker(Protocol):
+    def seed_roi(self, video: Path, seed: tuple, quality: str) -> tuple:
+        """Región de la mano a partir de un cuadro marcado por el usuario (que es una semilla, no el límite)."""
+
+    def track(self, video: Path, roi: Optional[tuple], progress: Callable[[float], None], quality: str) -> HandTrack:
+        """Velocidad de la mano a lo largo del vídeo; sin `roi`, la región se busca sola."""
+
+
+class TempoEstimator(Protocol):
+    name: str
+    label: str
+    tip: str
+
+    def estimate(self, strums: list[Strum], video: Optional[Path] = None, y: Optional[np.ndarray] = None) -> Optional[Grid]:
+        """Cuadrícula (tempo, compás, primer pulso) o None si hay pocos datos."""
+
+
+class AudioStretcher(Protocol):
+    name: str
+    label: str
+    tip: str
+
+    def stretch(self, wav_in: Path, wav_out: Path, speed: float) -> None:
+        """Estira `wav_in` a `speed` (0,5 = mitad de velocidad) sin cambiar el tono."""
+
+
+class MediaTool(Protocol):
+    """Operaciones de medios que usan los casos de uso de ralentizar."""
+
+    def extract_audio(self, video: Path, wav: Path, *, start: float = 0.0, span: Optional[float] = None, first_stream: bool = False) -> None: ...
+
+    def encode_slow_video(self, video: Path, out: Path, *, speed: float, fps: float, preset: str, variable_rate: bool) -> None: ...
+
+    def mux(self, video: Path, wav: Path, out: Path) -> None: ...
+
+
+@dataclass
+class ExportJob:
+    """Todo lo que `VideoComposer` necesita, ya calculado por el caso de uso."""
+    video: Path
+    part: Path                  # fichero temporal de salida (el caso de uso lo renombra al terminar)
+    info: VideoInfo
+    speed: float
+    start: float
+    span: float
+    width: int
+    height: int
+    n_frames: int
+    quality: str
+    stretched_wav: Optional[Path] = None      # audio ya estirado (si hay que ralentizar)
+    click_wav: Optional[Path] = None          # clic del metrónomo para mezclar
+    log_dir: Optional[Path] = None
+
+
+class VideoComposer(Protocol):
+    def compose(self, job: ExportJob, render: Optional[Callable[[int, float], Optional[bytes]]],
+                progress: Callable[[float, str], None], cancel: Optional[threading.Event]) -> None:
+        """Escribe `job.part`: el vídeo con la capa dibujada por `render(i, t)` (BGRA o None) y el audio indicado."""
+
+
+class Desktop(Protocol):
+    def reveal(self, path: Path) -> None:
+        """Muestra el archivo en el explorador de archivos del sistema."""
+
+
+class SongRepository(Protocol):
+    def load(self, video: Path) -> Optional[Analysis]: ...
+
+    def save(self, analysis: Analysis, video: Optional[Path] = None) -> Path: ...
+
+    def location(self, video: Path) -> Path:
+        """Dónde se guarda el análisis de ese vídeo."""
+
+    def backups(self, video: Path) -> list: ...
+
+    def describe_backup(self, backup) -> tuple[int, int, int]:
+        """(rasgueos, cambios de acorde, con nombre) de una copia."""
+
+    def restore(self, video: Path, backup) -> Path: ...

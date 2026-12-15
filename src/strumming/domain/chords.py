@@ -209,3 +209,42 @@ def place_first_chord(chords: list[Chord], t: float, reuse_within: float = 0.3) 
     chords.append(c)
     chords.sort(key=lambda c: c.time)
     return c
+
+
+def glue_to_beats(chords: list[Chord], beat_times, tol: float = FOLLOW_TOL) -> bool:
+    """Pega a su pulso los cambios que están a pocos milisegundos de uno (modifica `chords`, que queda ordenada).
+    Devuelve si movió alguno."""
+    if not chords or beat_times is None:
+        return False
+    cs = sorted_chords(chords)
+    new = follow_beats(chords, beat_times, tol)
+    if all(abs(c.time - t) < 1e-9 for c, t in zip(cs, new)):
+        return False
+    for c, t in zip(cs, new):
+        c.time = t
+    chords.sort(key=lambda c: c.time)
+    return True
+
+
+def remove_before(chords: list[Chord], start: Optional[float]) -> list[Chord]:
+    """Borra de `chords` los cambios anteriores al inicio de la canción y los devuelve."""
+    if start is None:
+        return []
+    prior = [c for c in chords if c.time < start - 1e-6]
+    for c in prior:
+        chords.remove(c)
+    return prior
+
+
+def free_time(chords: list[Chord], t: float, duration: float, snap=None, fallback_exact: bool = False) -> Optional[float]:
+    """Instante en el que se puede añadir un cambio pedido en `t` (ajustado con `snap` si se da), o None si ya hay uno ahí.
+
+    `fallback_exact`: si el instante ajustado está ocupado, se usa `t` tal cual en vez de rechazarlo."""
+    t0 = max(0.0, min(t, duration))
+    ts = snap(t) if snap else t
+    ts = max(0.0, min(ts, duration))
+    taken = lambda x: any(abs(c.time - x) < MIN_GAP for c in chords)
+    if taken(ts) and fallback_exact:
+        ts = t0
+    return None if taken(ts) else ts
+
