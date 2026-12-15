@@ -98,11 +98,11 @@ def test_hidden_elements_show_a_ghost_on_hover_so_they_can_be_placed(view):
     view._hover = False; view.grab()
     assert view._boxes == {}
     view._hover = True; view.grab()
-    assert set(view._boxes) == {"metro", "chord", "speed"}
+    assert set(view._boxes) == {"metro", "chord", "speed", "section"}
     b = view._boxes["metro"]
     drag(view, b.center().toPoint(), b.center().toPoint() + QPoint(50, 40))
     assert view.cfg.metro_x >= 0
-    view.cfg.enabled = False; view.cfg.chord_enabled = False; view.cfg.speed_enabled = False
+    view.cfg.enabled = False; view.cfg.chord_enabled = False; view.cfg.speed_enabled = False; view.cfg.show_section = False
     view.grab()
     assert view._boxes == {}                                      # desactivados: nada que coger
 
@@ -136,21 +136,21 @@ def test_custom_position_persists_validates_and_dialog_presets_reset_it(view):
 
 
 def test_metronome_and_chords_have_the_same_settings_laid_out_the_same_way():
-    """Misma estructura para los tres elementos: mostrar, posición (3×3), aspecto propio y detalles (el destello, salvo la velocidad)."""
+    """Misma estructura para los cuatro elementos: mostrar, posición (3×3), aspecto propio y detalles (el destello, salvo la velocidad)."""
     from PySide6.QtWidgets import QFrame
     from strumming.adapters.gui.overlay import ELEMENTS
     QApplication.instance() or QApplication([])
     view = VideoView(OverlayConfig()); dlg = OverlayDialog(view)
-    assert dlg.windowTitle() == "Superposición" and [e.key for e in ELEMENTS] == ["metro", "chords", "speed"]
+    assert dlg.windowTitle() == "Superposición" and [e.key for e in ELEMENTS] == ["metro", "chords", "speed", "section"]
     cards = [f for f in dlg.findChildren(QFrame) if f.objectName() == "section"]
-    assert len(cards) == 3 and dlg.tabs.count() == 3                                     # una pestaña por elemento: nada suelto
-    assert [dlg.tabs.tabText(i) for i in range(3)] == ["Metrónomo", "Acordes", "Velocidad"]
+    assert len(cards) == 4 and dlg.tabs.count() == 4                                     # una pestaña por elemento: nada suelto
+    assert [dlg.tabs.tabText(i) for i in range(4)] == ["Metrónomo", "Acordes", "Velocidad", "Sección"]
     for el in ELEMENTS:
         assert len(dlg.groups[el.key].buttons()) == 9                                    # misma cuadrícula de posiciones
         if el.flash:                                                                     # destello + color (la velocidad no tiene)
             assert el.flash in dlg.chk and el.flash_color in dlg.colors
         else:
-            assert el.key == "speed"
+            assert el.key in ("speed", "section")
         assert all(f in dlg.chk for f, _t in el.details)
         for name in OverlayConfig.LOOK:                                                  # y el mismo aspecto, cada uno el suyo
             field = el.prefix + name

@@ -145,6 +145,6 @@ def test_nothing_but_bootstrap_and_entries_knows_the_concrete_adapters():
 def test_gui_views_do_not_know_the_use_cases():
     """Los paneles y piezas visuales son vistas: no importan bootstrap ni la capa de aplicación (la ventana los conecta)."""
     gui = SRC / PKG / "adapters" / "gui"
-    for name in ("panels.py", "widgets.py", "theme.py", "modes.py"):
+    for name in ("panels.py", "widgets.py", "theme.py", "modes.py", "sections_panel.py", "practice_panel.py"):
         bad = [m for m in _imports(gui / name) if _layer_of(m) in ("bootstrap", "application")]
         assert not bad, f"{name} importa {bad}"

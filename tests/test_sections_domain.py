@@ -1,0 +1,92 @@
+"""Reglas de las secciones (dominio puro) y su persistencia."""
+import json
+
+import pytest
+
+from strumming.adapters import json_store
+from strumming.domain.gridtime import GridTime
+from strumming.domain.merge import merge_keep_manual
+from strumming.domain.models import Analysis, Grid, Section, Strum
+from strumming.domain import sections as S
+
+# 8 compases de 2 s: el compás n empieza en (n-1)*2 y acaba en n*2
+EDGES = {n: (n - 1) * 2.0 for n in range(1, 10)}
+
+
+def test_round_loop_snaps_each_end_to_the_nearest_bar():
+    assert S.round_loop((4.0, 8.0), EDGES) == (3, 4)                       # justo en barras
+    assert S.round_loop((4.9, 7.2), EDGES) == (3, 4)                       # a ojo: el inicio cae en el compás 3 (4,0) y el final en el 4 (8,0)
+    assert S.round_loop((5.1, 7.9), EDGES) == (4, 4)                       # más cerca de 6,0 que de 4,0 = compás 4
+    assert S.round_loop((0.0, 16.0), EDGES) == (1, 8)
+
+
+def test_a_section_is_at_least_one_bar_and_stays_in_range():
+    assert S.round_loop((4.2, 4.4), EDGES) == (3, 3)                       # un bucle diminuto = un compás
+    assert S.round_loop((-3.0, 99.0), EDGES) == (1, 8)                     # fuera del vídeo: se queda en los compases que hay
+    assert S.round_loop((4.0, 8.0), {}) is None and S.round_loop((4.0, 8.0), {1: 0.0}) is None
+
+
+def test_overlap_names_the_clashing_section_and_ignores_adjacent_ones():
+    a, b = Section("Verso", 5, 12), Section("Estribillo", 13, 20)
+    assert S.overlapping([a, b], 10, 14) is a                               # el primero que choca
+    assert S.overlapping([a, b], 21, 24) is None and S.overlapping([a, b], 1, 4) is None
+    assert S.overlapping([a, b], 13, 20) is b and S.overlapping([a, b], 13, 20, ignore=b) is None   # al ajustar no choca consigo misma
+
+
+def test_section_at_a_bar_with_gaps_and_repeated_names():
+    secs = [Section("Intro", 1, 4), Section("Estribillo", 13, 20), Section("Estribillo", 29, 36)]
+    assert S.section_at(secs, 3).name == "Intro" and S.section_at(secs, 8) is None
+    assert S.section_at(secs, 30).first == 29 and S.section_at(secs, None) is None
+
+
+def test_next_and_previous_follow_the_player_conventions():
+    secs = [Section("A", 1, 4), Section("B", 5, 8), Section("C", 9, 12)]
+    start = lambda s: (s.first - 1) * 2.0                                   # A=0, B=8, C=16
+    assert S.next_start(secs, 0.0, start).name == "B" and S.next_start(secs, 9.0, start).name == "C"
+    assert S.next_start(secs, 16.0, start) is None                          # la última: no hay siguiente
+    assert S.previous_start(secs, 12.0, start).name == "B"                  # dentro de B, lejos de su inicio: al inicio de B
+    assert S.previous_start(secs, 8.3, start).name == "A"                   # justo al empezar B: a la anterior
+    assert S.previous_start(secs, 0.5, start) is None                       # al principio de la primera: nada
+
+
+def test_fit_to_bars_clips_and_removes_with_a_report():
+    secs = [Section("Intro", 1, 4), Section("Verso", 5, 12), Section("Final", 13, 20)]
+    out, clipped, removed = S.fit_to_bars(secs, 10)
+    assert [(s.name, s.first, s.last) for s in out] == [("Intro", 1, 4), ("Verso", 5, 10)]
+    assert [s.name for s in clipped] == ["Verso"] and [s.name for s in removed] == ["Final"]
+    assert S.fit_to_bars(secs, 99) == (secs, [], [])
+
+
+def test_colors_group_by_first_word_and_suggestions_put_used_names_first():
+    secs = [Section("Verso", 5, 12), Section("Estribillo", 13, 20), Section("Verso", 21, 28), Section("Estribillo final", 37, 44)]
+    assert S.color_slots(secs) == [0, 1, 0, 1]
+    assert S.suggested_names(secs)[:2] == ["Verso", "Estribillo"] and "Intro" in S.suggested_names(secs)
+    assert S.describe(Section("A", 3, 3)) == "compás 3" and S.describe(Section("A", 3, 5)) == "compases 3–5"
+
+
+def test_gridtime_gives_the_start_of_each_complete_bar():
+    g = Grid(120.0, 4, 0.0, 2, anchored=True)                               # 2 s por compás
+    strums = [Strum(0.5 * i) for i in range(40)]                            # 20 s
+    gt = GridTime(strums, g, 20.0)
+    e = gt.bar_edges()
+    assert e[1] == pytest.approx(0.0, abs=0.3) and e[2] == pytest.approx(2.0, abs=0.3)
+    assert gt.bar_count() >= 8 and all(e[n + 1] > e[n] for n in range(1, gt.bar_count()))
+    assert GridTime().bar_edges() == {} and GridTime().bar_count() == 0
+
+
+def test_sections_survive_save_load_and_old_files_open_empty(tmp_path, monkeypatch):
+    monkeypatch.setenv("STRUMMING_BACKUP_DIR", str(tmp_path / "bk"))
+    v = tmp_path / "v.mp4"; v.write_bytes(b"x")
+    a = Analysis(str(v), 10.0, 30.0, sections=[Section("Verso", 5, 12), Section("Intro", 1, 4)])
+    json_store.save(a, v)
+    back = json_store.load(v)
+    assert [(s.name, s.first, s.last) for s in back.sections] == [("Intro", 1, 4), ("Verso", 5, 12)]      # ordenadas
+    d = json.loads(json_store.sidecar_path(v).read_text()); d.pop("sections")
+    json_store.sidecar_path(v).write_text(json.dumps(d))
+    assert json_store.load(v).sections == []                                 # fichero de una versión anterior
+
+
+def test_reanalysing_keeps_the_sections():
+    old = Analysis("v", 10.0, 30.0, sections=[Section("Verso", 5, 12)])
+    new = merge_keep_manual(Analysis("v", 10.0, 30.0, strums=[Strum(1.0)]), old)
+    assert new.sections == [Section("Verso", 5, 12)] and new.sections is not old.sections

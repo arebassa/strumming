@@ -411,6 +411,10 @@ class PracticeController(QObject):
             self._show_speed()
             self._show_stairs()
 
+    def restart_ramp(self) -> None:
+        """La subida (si está en marcha) vuelve a su primer escalón."""
+        self._restart()
+
     def _restart(self) -> None:
         if self.active and self.session.restart(self.win.timeline.loop):
             self._show_speed()

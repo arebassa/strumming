@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLayout, QSizePolicy, QToolButton, QVBoxLayout
+from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QLayout, QPushButton, QSizePolicy, QToolButton, QVBoxLayout)
 
 from . import icons
 from .theme import _ICON_CSS
@@ -51,3 +51,35 @@ def shrinkable(*ws, minw: int = 40) -> None:
     """Los controles de una fila comparten el ancho del panel en vez de imponer el de su texto."""
     for w in ws:
         w.setMinimumWidth(minw); w.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+
+
+_PILL = ("QPushButton{background:#2a2c31;border:1px solid #3a3c44;color:#e3e5ea;padding:6px 14px;%s}"
+         "QPushButton:checked{background:#2b4a85;border-color:#3b78f0;color:white;}"
+         "QPushButton:hover:!checked:enabled{background:#383b43;}"
+         "QPushButton:disabled{background:#202125;border-color:#2c2e34;color:#6b6e76;}")
+
+
+def chip(text: str, checked: bool = False, tip: str = "") -> QPushButton:
+    """Etiqueta que se activa o desactiva: la forma de TODAS las opciones de sí/no (nunca casillas mezcladas con botones)."""
+    b = QPushButton(text); b.setCheckable(True); b.setChecked(checked); b.setCursor(Qt.PointingHandCursor)
+    b.setFocusPolicy(Qt.NoFocus); b.setStyleSheet(_PILL % "border-radius:14px;")
+    if tip:
+        b.setToolTip(tip)
+    return b
+
+
+def segmented(texts: list[str]) -> tuple[QButtonGroup, list[QPushButton], QHBoxLayout]:
+    """Selector de una opción entre varias, con los botones pegados: la forma de TODAS las elecciones excluyentes."""
+    group = QButtonGroup(); group.setExclusive(True)
+    row = QHBoxLayout(); row.setSpacing(0)
+    buttons = []
+    for i, t in enumerate(texts):
+        b = QPushButton(t); b.setCheckable(True); b.setCursor(Qt.PointingHandCursor); b.setFocusPolicy(Qt.NoFocus)
+        left, right = i == 0, i == len(texts) - 1
+        extra = ("border-top-left-radius:7px;border-bottom-left-radius:7px;" if left else "") + \
+                ("border-top-right-radius:7px;border-bottom-right-radius:7px;" if right else "") + ("" if left else "border-left:none;")
+        b.setStyleSheet(_PILL % ("border-radius:0;" + extra))
+        group.addButton(b, i); row.addWidget(b); buttons.append(b)
+    buttons[0].setChecked(True)
+    row.addStretch(1)
+    return group, buttons, row

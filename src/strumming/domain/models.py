@@ -5,6 +5,7 @@ from dataclasses import dataclass, field, asdict
 from typing import Optional
 
 from .click import ClickSettings
+from .sections import Section
 
 SONORO = "sonoro"
 FANTASMA = "fantasma"
@@ -64,6 +65,7 @@ class Analysis:
     chords: list[Chord] = field(default_factory=list)  # cambios de acorde (ADR 0002)
     start: Optional[float] = None  # instante en que el usuario fijó que empieza la canción (None = automático)
     click: Optional[ClickSettings] = None  # ajustes del clic de esta canción (None = usa la preferencia global)
+    sections: list[Section] = field(default_factory=list)  # secciones con nombre (intervalos de compases)
 
     def to_dict(self):
         return {
@@ -76,6 +78,7 @@ class Analysis:
             "chords": [c.to_dict() for c in sorted(self.chords, key=lambda c: c.time)],
             "start": self.start,
             "click": self.click.to_dict() if self.click else None,
+            "sections": [s.to_dict() for s in sorted(self.sections, key=lambda s: (s.first, s.last))],
         }
 
     @staticmethod
@@ -91,4 +94,5 @@ class Analysis:
             roi=tuple(d["roi"]) if d.get("roi") else None,
             av_offset=d.get("av_offset", 0.0), warning=d.get("warning"),
             chords=[Chord(**c) for c in d.get("chords", [])], start=start,
-            click=ClickSettings.from_dict(d["click"]) if d.get("click") else None)
+            click=ClickSettings.from_dict(d["click"]) if d.get("click") else None,
+            sections=[Section.from_dict(s) for s in d.get("sections", [])])

@@ -276,6 +276,7 @@ class BeatPosition:
     k: int          # índice absoluto de la posición
     since: float    # segundos desde que empezó esta posición
     phase: float    # 0..1 dentro de la posición
+    section: Optional[str] = None   # nombre de la sección en la que cae (lo pone quien dibuja la superposición)
 
 
 def position_at(kmin: int, ktimes, grid: Grid, base: int, t: float) -> Optional[BeatPosition]:

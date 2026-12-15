@@ -53,6 +53,8 @@ from .tables import RowItem, RowTable, SegTable
 from .timeline import Timeline
 from .timeline_bar import DEFAULT_HEIGHT, MIN_HEIGHT, ResizeGrip, ZoomRow
 from ...domain.practice import SILENCE_DB
+from .sections import SectionsController
+from .sections_panel import SectionsPanel
 from .workers import AnalyzeWorker, SlowWorker
 
 MODE_QUALITY, MODE_FAST = 0, 1
@@ -144,6 +146,7 @@ class MainWindow(QMainWindow):
         self.mark_panel = MarkPanel(self.settings.value("snap_chords", True, type=bool))
         self.name_panel = NamePanel(float(self.settings.value("peek_s", 0.30)))
         self.segs_panel, self.now_panel = SegmentsPanel(), NowPanel()
+        self.sections_panel = SectionsPanel()
         self.practice_panel = PracticePanel(self.settings.value("practice/show_video", True, type=bool),
                                             self.settings.value("practice/count_in", False, type=bool),
                                             self.settings.value("practice/silence_db", int(SILENCE_DB), type=int))
@@ -155,6 +158,7 @@ class MainWindow(QMainWindow):
         self.status = QLabel("Abre un vídeo para empezar.")
         self.segs_panel.where_of, self.segs_panel.fmt = self._where, self._fmt
         self._wire_controls()
+        self.sections = SectionsController(self)        # secciones de la canción: guardar, navegar, editar
         self.practice = PracticeController(self)        # el modo Práctica: audio propio, mezclador y subida de velocidad
 
         self.timeline = Timeline()
@@ -182,6 +186,7 @@ class MainWindow(QMainWindow):
                            sec("Ajustar en bloque", self.block_panel, "rasgueos"),
                            sec("Patrón dominante · ( ) = fantasma", self.pattern, "rasgueos"),
                            sec("", self.practice_panel, "practica"),
+                           sec("Secciones", self.sections_panel, "ver", "ralentizar", "rasgueos", "practica"),
                            sec("Compases (clic para ir)", self.bars_panel, "ver", "ralentizar", "rasgueos", "practica", stretch=1),
                            sec("Marcar cambios", self.mark_panel, "marcar"),
                            sec("Nombrar", self.name_panel, "nombrar"),
@@ -776,6 +781,12 @@ class MainWindow(QMainWindow):
             self._overlay_dlg.chk["chord_next"].toggled.connect(self._sync_next_checkbox)
         self._overlay_dlg.show(); self._overlay_dlg.raise_()
 
+    def open_overlay_settings_modal(self):
+        """Los mismos ajustes, pero esperando a que se cierren: para abrirlos desde el diálogo de exportar, que es modal y bloquearía una ventana normal."""
+        self.open_overlay_settings()
+        self._overlay_dlg.hide()
+        self._overlay_dlg.exec()
+
     # ---------- clic (metrónomo sonoro) ----------
     @property
     def _click_fx(self) -> dict:
@@ -823,14 +834,17 @@ class MainWindow(QMainWindow):
             return
         self.analysis.click = s.copy()
         self._save("ajustes del clic", key="click")
+        self.practice.refresh_clicks()
 
     def _click_reset(self):
         if self.analysis is not None and self.analysis.click is not None:
             self.analysis.click = None
             self._save("restablecer el clic")
+        self.practice.refresh_clicks()
 
     def _click_make_default(self, s: ClickSettings):
         self.click_player.make_default(s)
+        self.practice.refresh_clicks()
         self.status.setText("Ajustes del clic guardados como predeterminados (para las canciones sin ajustes propios).")
 
     def _overlay_state(self, t: float):
@@ -839,6 +853,8 @@ class MainWindow(QMainWindow):
         g = self.analysis.grid if self.analysis else None
         started = t >= self._song_start() - 1e-6        # antes del inicio de la canción no se dibuja nada
         pos = self.timeline.position_at(t) if (g and started) else None
+        if pos is not None and pos.bar >= 1:
+            pos = dataclasses.replace(pos, section=self.sections.name_at(t))
         return pos, self._chord_info(t)
 
     def _real_speed(self) -> float:
@@ -1105,11 +1121,15 @@ class MainWindow(QMainWindow):
     def _grid_edited(self):
         if not self.analysis:
             return
+        old = self.analysis.grid
+        keep_sections = old is None or old.beats_per_bar == self.bar.value()
         self.analysis.grid = Grid(self.bpm.value(), self.bar.value(), self.first.value(), self.subs.value(),
                                   anchored=self.analysis.grid.anchored if self.analysis.grid else False)
         self.timeline.grid = self.analysis.grid
         self.timeline.refresh()
         self._follow_grid()
+        if keep_sections:
+            self.sections.fit_to_grid()          # con otros pulsos por compás no se toca nada: los compases se redefinen
         self._update_pattern()
         self._update_overlay()
         self._save()
@@ -1208,11 +1228,13 @@ class MainWindow(QMainWindow):
         if not (a and a.grid and a.strums):
             self.pattern.setText("")
             self._fill_bars(None, None)
+            self.sections.refresh()
             return
         slots = quantize(a.strums, a.grid)
         self._fill_bars(slots, a.grid)
         top, bot = format_pattern(dominant_pattern(slots, a.grid), a.grid)
         self.pattern.setText(f"{top}\n{bot}")
+        self.sections.refresh()
 
     def _fill_bars(self, slots, grid):
         """Lista un compás por fila (número e inicio); el patrón de cada uno se ve en la línea de tiempo."""
@@ -1298,6 +1320,7 @@ class MainWindow(QMainWindow):
         self.timeline.set_playhead(t)
         self._highlight_bar(t)
         self._highlight_segment(t)
+        self.sections.highlight(t)
         pos = self._update_overlay(t)
         if not with_click:
             return
@@ -1381,6 +1404,7 @@ class MainWindow(QMainWindow):
             self.seek_orig(nxt)
 
     def _loop_changed(self, loop):
+        self.sections.update_save_state()
         self.practice.loop_changed()                           # (el bucle ya se ve en la línea de tiempo y en el botón de repetir)
 
     def _clear_loop(self):
@@ -1388,6 +1412,7 @@ class MainWindow(QMainWindow):
         self.timeline.update()
         self._update_repeat_ui()
         self.practice.loop_changed()
+        self.sections.update_save_state()
 
     # ---- modo de repetición ----
     def _repeat_mode(self) -> str:

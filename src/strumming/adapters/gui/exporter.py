@@ -8,15 +8,16 @@ from typing import Callable, Optional
 
 from PySide6.QtCore import QRectF, Qt, QThread, Signal
 from PySide6.QtGui import QColor, QImage, QPainter
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
-                               QPushButton, QRadioButton, QSpinBox, QVBoxLayout)
+from PySide6.QtWidgets import (QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea,
+                               QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 
 from ...domain import quality as Q
 from ... import bootstrap
 from ...application.errors import Cancelled
-from ...application.export_practice import RampStep
+from ...application.export_practice import Piece
 from ...domain.timecodes import (VideoInfo, bar_range_span, format_time, frame_times, parse_time, target_size)
-from .overlay import OverlayConfig, paint_chord_overlay, paint_overlay, paint_speed_overlay, speed_text
+from .widgets import chip, segmented
+from .overlay import OverlayConfig, paint_chord_overlay, paint_overlay, paint_section_overlay, paint_speed_overlay, speed_text
 
 
 def render_overlay_frame(size: tuple[int, int], cfg: OverlayConfig, pos, beats: int, subs: int, chord_info,
@@ -26,7 +27,8 @@ def render_overlay_frame(size: tuple[int, int], cfg: OverlayConfig, pos, beats: 
     metro = cfg.enabled and pos is not None
     chord = cfg.chord_enabled and chord_info is not None
     speed = cfg.speed_enabled and speed_text(cfg, speed_info) is not None
-    if not (metro or chord or speed):
+    section = cfg.show_section and bool(getattr(pos, "section", None))
+    if not (metro or chord or speed or section):
         return None
     w, h = size
     img = QImage(w, h, QImage.Format_ARGB32)
@@ -37,6 +39,7 @@ def render_overlay_frame(size: tuple[int, int], cfg: OverlayConfig, pos, beats: 
         paint_overlay(p, r, cfg, pos, beats, subs)
         paint_chord_overlay(p, r, cfg, chord_info)
         paint_speed_overlay(p, r, cfg, speed_info)
+        paint_section_overlay(p, r, cfg, pos)
     finally:
         p.end()
     return bytes(img.constBits())
@@ -86,19 +89,19 @@ class ExportWorker(QThread):
             self.failed.emit(str(e))
 
 
-class RampExportWorker(QThread):
-    """Exporta la subida progresiva completa (un vídeo con todos los escalones)."""
+class PiecesExportWorker(QThread):
+    """Exporta en un solo vídeo varias partes seguidas: la subida progresiva, varias secciones o las dos cosas."""
     progress = Signal(float, str)
     done = Signal(str)
     failed = Signal(str)
     cancelled = Signal()
 
-    def __init__(self, video, out, plan_steps: list, start, end, max_height, cfg: OverlayConfig, beats: int, subs: int, services,
+    def __init__(self, video, out, parts: list, max_height, cfg: OverlayConfig, beats: int, subs: int, services,
                  click: Optional[list] = None, stem_mix: Optional[dict] = None, parent=None, quality: str = Q.DEFAULT):
-        """`plan_steps[i]` = (velocidad %, vueltas, estados, información de velocidad) con los estados de cada fotograma de ese
-        escalón ya calculados en el hilo principal (igual que en `ExportWorker`)."""
+        """`parts[i]` = (inicio, fin, velocidad %, vueltas, estados, información de velocidad, nombre) con los estados de cada
+        fotograma de esa parte ya calculados en el hilo principal (igual que en `ExportWorker`)."""
         super().__init__(parent)
-        self.video, self.out, self.plan_steps, self.start_s, self.end_s, self.max_height = video, out, plan_steps, start, end, max_height
+        self.video, self.out, self.parts, self.max_height = video, out, parts, max_height
         self.cfg, self.beats, self.subs, self.click, self.stem_mix, self.quality = cfg, beats, subs, click, stem_mix, quality
         self.services = services
         self._cancel = threading.Event()
@@ -116,10 +119,10 @@ class RampExportWorker(QThread):
                     pos, chord = states[min(i, len(states) - 1)]
                     return render_overlay_frame(size, self.cfg, pos, self.beats, self.subs, chord, speed_info)
                 return render
-            steps = [RampStep(pct, laps, maker(states, info)) for pct, laps, states, info in self.plan_steps]
-            out = sv.export_practice.run(self.video, self.out, steps, start=self.start_s, end=self.end_s, max_height=self.max_height,
-                                         stem_mix=self.stem_mix, click=self.click, quality=self.quality, cancel=self._cancel,
-                                         progress=lambda f, m: self.progress.emit(f, m))
+            pieces = [Piece(a, b, pct, laps, maker(states, info), name) for a, b, pct, laps, states, info, name in self.parts]
+            out = sv.export_practice.run_pieces(self.video, self.out, pieces, max_height=self.max_height, stem_mix=self.stem_mix,
+                                                click=self.click, quality=self.quality, cancel=self._cancel,
+                                                progress=lambda f, m: self.progress.emit(f, m))
             self.done.emit(str(out))
         except Cancelled:
             self.cancelled.emit()
@@ -127,32 +130,86 @@ class RampExportWorker(QThread):
             self.failed.emit(str(e))
 
 
+class CutOption:
+    """Una opción del desplegable «Qué parte», que se maneja como un botón de opción (`isChecked`, `setChecked`, `isEnabled`…)."""
+
+    def __init__(self, combo: QComboBox, index: int):
+        self.combo, self.index = combo, index
+
+    def isChecked(self) -> bool:
+        return self.combo.currentIndex() == self.index
+
+    def setChecked(self, on: bool = True) -> None:
+        if on:
+            self.combo.setCurrentIndex(self.index)
+
+    def isEnabled(self) -> bool:
+        return self.combo.model().item(self.index).isEnabled()
+
+    def setEnabled(self, on: bool, tip: str = "") -> None:
+        item = self.combo.model().item(self.index)
+        item.setEnabled(on)
+        if tip:
+            self.combo.setItemData(self.index, tip, Qt.ToolTipRole)
+
+    def setText(self, text: str) -> None:
+        self.combo.setItemText(self.index, text)
+
+    def text(self) -> str:
+        return self.combo.itemText(self.index)
+
+
 class ExportDialog(QDialog):
-    """Opciones de la exportación. Tras aceptar: `.speed`, `.start`, `.end`, `.max_height`, `.metro`, `.chords`."""
-    ROW_H = 26      # alto común de las casillas y de las opciones del tramo
-    ROW_GAP = 4     # hueco común entre filas
+    """Opciones de la exportación, en bloques: Qué parte · Velocidad · Sonido · Se dibuja sobre el vídeo.
+
+    Una elección entre varias es un selector segmentado o un desplegable; un sí/no es siempre una etiqueta que se enciende.
+    Tras aceptar: `.speed`, `.start`, `.end`, `.pieces`, `.max_height`, `.metro`, `.chords`…"""
+    ALL, LOOP, SECTION, SECTIONS, BARS, TIME = range(6)
 
     def __init__(self, video: Path, speed_pct: int, loop: Optional[tuple[float, float]], cfg: OverlayConfig,
                  has_grid: bool, has_chords: bool, settings, parent=None, spans: Optional[dict] = None,
-                 current: float = 0.0, has_click: bool = False, stems_summary: Optional[str] = None, ramp_plan=None):
-        """`spans`: compases con rasgueos {n.º−1: (inicio, fin)}; `current`: posición actual del vídeo (s)."""
+                 current: float = 0.0, has_click: bool = False, stems_summary: Optional[str] = None, ramp_plan=None,
+                 sections: Optional[list] = None, edit_plan: Optional[Callable[[], None]] = None,
+                 overlay_settings: Optional[Callable[[], None]] = None):
+        """`spans`: compases con rasgueos {n.º−1: (inicio, fin)}; `current`: posición actual del vídeo (s); `sections`: secciones de la
+        canción como (texto, inicio, fin, nombre para el archivo); `edit_plan` y `overlay_settings`: abren esos ajustes."""
         super().__init__(parent)
         self.setWindowTitle("Exportar vídeo con la superposición")
         self.info: VideoInfo = bootstrap.services().probe.info(video)
-        self.loop = loop
-        self.spin_speed = QSpinBox(); self.spin_speed.setRange(25, 150); self.spin_speed.setSuffix(" %")
-        self.spin_speed.setValue(int(speed_pct))
-        self.spans = spans or {}
+        self.loop, self.spans, self.ramp_plan = loop, spans or {}, ramp_plan
+        self.sections = list(sections or [])
         D = self.info.duration
-        self.r_all = QRadioButton("Todo el vídeo")
-        self.r_loop = QRadioButton("El bucle actual")
+
+        # --- qué parte
+        self.cut = QComboBox()
+        self.cut.addItems(["Todo el vídeo", "El bucle actual", "Una sección", "Varias secciones", "Compases", "De una marca de tiempo a otra"])
+        self.r_all, self.r_loop, self.r_section, self.r_sections, self.r_bars, self.r_time = (CutOption(self.cut, i) for i in range(6))
         if loop is None:
-            self.r_loop.setEnabled(False); self.r_loop.setText("El bucle actual (no hay bucle)")
+            self.r_loop.setEnabled(False, "No hay un bucle marcado"); self.r_loop.setText("El bucle actual (no hay bucle)")
         else:
             self.r_loop.setText(f"El bucle actual ({format_time(loop[0])} – {format_time(loop[1])})")
-        self.r_bars = QRadioButton("Compases")
-        self.r_time = QRadioButton("De una marca de tiempo a otra")
-        self.r_all.setChecked(True)
+        self.cmb_section = QComboBox()
+        for text, a_, b_, name in self.sections:
+            self.cmb_section.addItem(text, (a_, b_, name))
+        inside = next((i for i, (_t, a_, b_, _n) in enumerate(self.sections) if a_ - 1e-6 <= current < b_), 0)
+        if self.sections:
+            self.cmb_section.setCurrentIndex(inside)               # la sección en la que estás
+        else:
+            for r in (self.r_section, self.r_sections):
+                r.setEnabled(False, "Aún no hay secciones: guárdalas desde un bucle")
+            self.r_section.setText("Una sección (aún no hay secciones)"); self.r_sections.setText("Varias secciones (aún no hay secciones)")
+        self.cmb_section.activated.connect(lambda *_: self.r_section.setChecked(True))
+        self.section_chips: list[QPushButton] = []
+        multi = QWidget(); mg = QGridLayout(multi); mg.setContentsMargins(0, 0, 0, 0); mg.setHorizontalSpacing(6); mg.setVerticalSpacing(6)
+        for i, (text, _a, _b, _n) in enumerate(self.sections):
+            c = chip(text, i == inside, "Márcala para incluirla; salen en el orden de la canción")
+            c.toggled.connect(self._update_len)
+            self.section_chips.append(c); mg.addWidget(c, i // 2, i % 2)
+        mg.setColumnStretch(2, 1); mg.setContentsMargins(0, 0, 8, 0)
+        self.multi_area = QScrollArea(); self.multi_area.setWidget(multi); self.multi_area.setWidgetResizable(True)
+        self.multi_area.setFrameShape(QFrame.NoFrame); self.multi_area.setFixedHeight(min(150, 36 * max(1, (len(self.sections) + 1) // 2) + 4))
+        self.multi_area.setStyleSheet("QScrollArea,QScrollArea>QWidget>QWidget{background:transparent;}")
+        multi.setObjectName("multi"); multi.setStyleSheet("QWidget#multi{background:transparent;}")
         self.bar_from, self.bar_to = QSpinBox(), QSpinBox()
         nums = sorted(b + 1 for b in self.spans)
         if nums:
@@ -161,12 +218,72 @@ class ExportDialog(QDialog):
             lo, hi = self._bars_of(loop) if loop else self._bars_of((current, current))
             self.bar_from.setValue(lo); self.bar_to.setValue(hi)
         else:
-            self.r_bars.setEnabled(False); self.r_bars.setText("Compases (aún no hay cuadrícula)")
+            self.r_bars.setEnabled(False, "Hace falta una cuadrícula"); self.r_bars.setText("Compases (aún no hay cuadrícula)")
             self.bar_from.setEnabled(False); self.bar_to.setEnabled(False)
         t0, t1 = loop if loop else (current, min(current + 10.0, D))
         self.t_from, self.t_to = QLineEdit(format_time(t0)), QLineEdit(format_time(t1))
         for le in (self.t_from, self.t_to):
             le.setFixedWidth(80); le.setToolTip("Minutos y segundos: 18,8 · 0:18,8 · 1:05")
+        self.fields = QStackedWidget()                                  # los campos de la opción elegida
+        for w in (QWidget(), QWidget(), self.cmb_section, self.multi_area, self._row("del", self.bar_from, "al", self.bar_to),
+                  self._row("de", self.t_from, "a", self.t_to)):
+            self.fields.addWidget(w)
+        self.cut.currentIndexChanged.connect(self._cut_changed)
+        self.r_all.setChecked(True)
+
+        # --- velocidad
+        self.speed_group, (self.btn_fixed, self.btn_ramp), speed_row = segmented(["Fija", "Subida progresiva"])
+        self.chk_ramp = self.btn_ramp
+        self.spin_speed = QSpinBox(); self.spin_speed.setRange(25, 150); self.spin_speed.setSuffix(" %"); self.spin_speed.setValue(int(speed_pct))
+        self.spin_speed.setFixedWidth(100)
+        self.lbl_plan = QLabel(); self.lbl_plan.setObjectName("muted"); self.lbl_plan.setWordWrap(True)
+        self.btn_edit_plan = QPushButton("Cambiar plan…"); self.btn_edit_plan.setVisible(edit_plan is not None)
+        if edit_plan is not None:
+            self.btn_edit_plan.clicked.connect(lambda: (self.reject(), edit_plan()))
+        plan_row = QWidget(); pl = QHBoxLayout(plan_row); pl.setContentsMargins(0, 0, 0, 0); pl.addWidget(self.lbl_plan, 1); pl.addWidget(self.btn_edit_plan)
+        self.speed_pages = QStackedWidget(); self.speed_pages.addWidget(self.spin_speed); self.speed_pages.addWidget(plan_row)
+        if ramp_plan is None:
+            self.btn_ramp.setEnabled(False); self.btn_ramp.setToolTip("Define el plan de subida en el modo Práctica")
+        else:
+            st = ramp_plan.steps()
+            self.lbl_plan.setText(f"{st[0]} → {st[-1]} %, de {ramp_plan.step} en {ramp_plan.step} · {ramp_plan.laps} vueltas por escalón · "
+                                  f"{len(st)} escalones")
+            self.btn_ramp.setToolTip("Un solo vídeo con los escalones del plan de la Práctica; ignora la velocidad fija")
+        self.speed_group.idToggled.connect(self._speed_mode)
+
+        # --- sonido
+        self.audio_group, (self.btn_original, self.btn_stems), audio_row = segmented(["Audio original", "Stems de la Práctica"])
+        self.chk_stems = self.btn_stems
+        self.lbl_mix = QLabel(); self.lbl_mix.setObjectName("muted"); self.lbl_mix.setWordWrap(True)
+        if stems_summary:
+            self.lbl_mix.setText(f"Mezcla de la Práctica: {stems_summary}")
+            self.btn_stems.setToolTip(f"El audio exportado es la mezcla de la Práctica: {stems_summary}")
+            if settings.value("export_stems", False, type=bool):
+                self.btn_stems.setChecked(True)
+        else:
+            self.btn_stems.setEnabled(False)
+            self.btn_stems.setToolTip("Hace falta haber separado el audio en la Práctica (modo «Práctica»)")
+        self.audio_group.idToggled.connect(lambda *_: self.lbl_mix.setVisible(self.btn_stems.isChecked()))
+        self.lbl_mix.setVisible(self.btn_stems.isChecked())
+        self.chk_click = chip("Clic del metrónomo", False, "Mezcla el clic en el audio, a la velocidad de la imagen, con los sonidos y "
+                              "volúmenes de «Ajustes del clic»." if has_click else "Hace falta una cuadrícula (tempo) para generar el clic.")
+        self.chk_click.setEnabled(has_click)
+
+        # --- se dibuja sobre el vídeo
+        self.chk_metro = chip("Metrónomo", cfg.enabled and has_grid, "Compás y pulso"); self.chk_metro.setEnabled(has_grid)
+        self.chk_chords = chip("Acordes", cfg.chord_enabled and has_chords, "Acorde actual y su destello"); self.chk_chords.setEnabled(has_chords)
+        self.chk_next = chip("Acorde siguiente", cfg.chord_next, "«→ G en 2 pulsos»; solo si el tramo siguiente tiene nombre")
+        self.chk_chords.toggled.connect(self.chk_next.setEnabled); self.chk_next.setEnabled(self.chk_chords.isChecked())
+        self.chk_speed = chip("Velocidad", cfg.speed_enabled, "Dibuja «60 %» (por ejemplo) sobre el vídeo. A velocidad normal solo sale si "
+                              "en «Ajustes…» está activado «Mostrar también a velocidad normal».")
+        self.chk_section = chip("Sección", cfg.show_section and bool(self.sections), "Nombre de la sección mientras suena (su posición se ajusta en la superposición)")
+        self.chk_section.setEnabled(bool(self.sections))
+        self.btn_overlay = QPushButton("Ajustes de la superposición…"); self.btn_overlay.setFlat(True)
+        self.btn_overlay.setVisible(overlay_settings is not None)
+        if overlay_settings is not None:
+            self.btn_overlay.clicked.connect(overlay_settings)
+
+        # --- tamaño, calidad y resumen
         self.cmb_h = QComboBox()
         self.cmb_h.addItem(f"Original ({self.info.width}×{self.info.height})", None)
         for h in (1080, 720):
@@ -183,81 +300,81 @@ class ExportDialog(QDialog):
             self.cmb_quality.setItemData(self.cmb_quality.count() - 1, Q.TIPS[lv], Qt.ToolTipRole)
         self.cmb_quality.setCurrentIndex(max(0, self.cmb_quality.findData(Q.normalize(settings.value("quality", Q.DEFAULT)))))
         self.cmb_quality.setToolTip("Calidad de la codificación frente a tiempo. Es la misma opción del menú Archivo → Calidad de procesado.")
-        self.chk_metro = QCheckBox("Metrónomo visual (compás y pulso)")
-        self.chk_metro.setChecked(cfg.enabled and has_grid); self.chk_metro.setEnabled(has_grid)
-        self.chk_chords = QCheckBox("Acordes (acorde actual, destello y, si está activo, el siguiente)")
-        self.chk_chords.setChecked(cfg.chord_enabled and has_chords); self.chk_chords.setEnabled(has_chords)
-        self.chk_next = QCheckBox("Avisar del acorde siguiente («→ G en 2 pulsos»)")
-        self.chk_next.setChecked(cfg.chord_next)
-        self.chk_next.setToolTip("Solo se muestra si el tramo siguiente tiene nombre")
-        self.chk_chords.toggled.connect(self.chk_next.setEnabled); self.chk_next.setEnabled(self.chk_chords.isChecked())
-        self.chk_speed = QCheckBox("Velocidad (etiqueta con la velocidad del vídeo exportado)")
-        self.chk_speed.setChecked(cfg.speed_enabled)
-        self.chk_speed.setToolTip("Dibuja «60 %» (por ejemplo) sobre el vídeo. A velocidad normal solo sale si en «Ajustes…» está "
-                                  "activado «Mostrar también a velocidad normal».")
-        self.chk_click = QCheckBox("Incluir el clic (metrónomo sonoro, a la velocidad de la imagen)")
-        self.chk_click.setChecked(False); self.chk_click.setEnabled(has_click)
-        self.chk_click.setToolTip("Mezcla el clic en el audio del vídeo con los sonidos y volúmenes de «Ajustes del clic»."
-                                  if has_click else "Hace falta una cuadrícula (tempo) para generar el clic.")
-        self.ramp_plan = ramp_plan
-        self.chk_stems = QCheckBox("Solo los stems elegidos en la Práctica")
-        self.chk_stems.setEnabled(bool(stems_summary))
-        self.chk_stems.setChecked(bool(stems_summary) and settings.value("export_stems", False, type=bool))
-        self.chk_stems.setToolTip(f"El audio exportado es la mezcla de la Práctica: {stems_summary}." if stems_summary else
-                                  "Hace falta haber separado el audio en la Práctica (modo «Práctica»).")
-        self.chk_ramp = QCheckBox("Subida progresiva completa (cada escalón repetido sus vueltas)")
-        self.chk_ramp.setEnabled(ramp_plan is not None)
-        self.chk_ramp.setToolTip(("Un solo vídeo con los escalones del plan de la Práctica: " + ", ".join(f"{v} %" for v in ramp_plan.steps())
-                                  + f", {ramp_plan.laps} vueltas cada uno. Ignora la velocidad de arriba; se usa el tramo elegido.")
-                                 if ramp_plan is not None else "")
-        self.chk_ramp.toggled.connect(lambda on: (self.spin_speed.setEnabled(not on), self._update_len()))
         self.lbl_summary = QLabel(); self.lbl_summary.setObjectName("muted"); self.lbl_summary.setTextFormat(Qt.RichText)
+        self.lbl_summary.setWordWrap(True)
 
-        def section(text):
-            lb = QLabel(text); lb.setObjectName("sect"); return lb
+        # --- disposición
+        def block(text):
+            lb = QLabel(text.upper()); lb.setObjectName("sect"); return lb
 
-        def field(text, w):
-            c = QVBoxLayout(); c.setSpacing(3); c.addWidget(section(text)); c.addWidget(w); return c
-        info = QLabel(f"{Path(video).name} · {self.info.width}×{self.info.height} · {self.info.duration:.1f} s · "
-                      f"{self.info.fps:g} fps")
+        info = QLabel(f"{Path(video).name} · {self.info.width}×{self.info.height} · {self.info.duration:.1f} s · {self.info.fps:g} fps")
         info.setObjectName("muted")
-        top = QHBoxLayout(); top.setSpacing(18)
-        top.addLayout(field("VELOCIDAD", self.spin_speed)); top.addLayout(field("TAMAÑO", self.cmb_h))
-        top.addLayout(field("CALIDAD", self.cmb_quality)); top.addStretch()
-        # las cuatro opciones del tramo (y las casillas) miden y se separan igual, tengan o no campos al lado
-        grid = QGridLayout(); grid.setHorizontalSpacing(10); grid.setVerticalSpacing(self.ROW_GAP)
-        mid = Qt.AlignVCenter
-        grid.addWidget(self.r_all, 0, 0, 1, 5, mid)
-        grid.addWidget(self.r_loop, 1, 0, 1, 5, mid)
-        grid.addWidget(self.r_bars, 2, 0, mid); grid.addWidget(QLabel("del"), 2, 1, mid); grid.addWidget(self.bar_from, 2, 2, mid)
-        grid.addWidget(QLabel("al"), 2, 3, mid); grid.addWidget(self.bar_to, 2, 4, mid)
-        grid.addWidget(self.r_time, 3, 0, mid); grid.addWidget(QLabel("de"), 3, 1, mid); grid.addWidget(self.t_from, 3, 2, mid)
-        grid.addWidget(QLabel("a"), 3, 3, mid); grid.addWidget(self.t_to, 3, 4, mid)
-        for r in range(4):
-            grid.setRowMinimumHeight(r, self.ROW_H + 6)
-        grid.setColumnStretch(5, 1)
-        checks = QVBoxLayout(); checks.setSpacing(self.ROW_GAP)
-        for c in (self.chk_metro, self.chk_chords, self.chk_next, self.chk_speed, self.chk_click, self.chk_stems, self.chk_ramp):
-            c.setMinimumHeight(self.ROW_H); checks.addWidget(c)
-        lay = QVBoxLayout(self); lay.setContentsMargins(18, 14, 18, 14); lay.setSpacing(10)
-        lay.addWidget(info); lay.addLayout(top); lay.addWidget(section("TRAMO")); lay.addLayout(grid)
-        lay.addWidget(self.lbl_summary); lay.addWidget(section("SUPERPOSICIÓN Y SONIDO")); lay.addLayout(checks)
+        lay = QVBoxLayout(self); lay.setContentsMargins(18, 14, 18, 14); lay.setSpacing(8)
+        lay.addWidget(info)
+        lay.addSpacing(4); lay.addWidget(block("Qué parte")); lay.addWidget(self.cut); lay.addWidget(self.fields)
+        lay.addSpacing(6); lay.addWidget(block("Velocidad")); lay.addLayout(speed_row); lay.addWidget(self.speed_pages)
+        lay.addSpacing(6); lay.addWidget(block("Sonido")); lay.addLayout(audio_row); lay.addWidget(self.lbl_mix)
+        lay.addLayout(self._flow(self.chk_click))
+        lay.addSpacing(6); lay.addWidget(block("Se dibuja sobre el vídeo"))
+        lay.addLayout(self._flow(self.chk_metro, self.chk_chords, self.chk_speed, self.chk_section))
+        lay.addLayout(self._flow(self.chk_next)); lay.addWidget(self.btn_overlay, 0, Qt.AlignLeft)
         if not (has_grid or has_chords):
             warn = QLabel("⚠ Este vídeo aún no tiene cuadrícula ni acordes: se exportará sin superposición.")
             warn.setStyleSheet("color:#c60;")
             lay.addWidget(warn)
+        card = QFrame(); card.setObjectName("card"); cl = QVBoxLayout(card); cl.setContentsMargins(12, 10, 12, 10); cl.setSpacing(8)
+        cl.addWidget(self.lbl_summary)
+        r = QHBoxLayout(); r.addWidget(QLabel("Tamaño")); r.addWidget(self.cmb_h); r.addWidget(QLabel("Calidad")); r.addWidget(self.cmb_quality); r.addStretch(1)
+        cl.addLayout(r)
+        lay.addSpacing(6); lay.addWidget(card)
         btns = QHBoxLayout(); ok = QPushButton("Exportar…"); ok.setDefault(True); cancel = QPushButton("Cancelar")
         self.btn_ok = ok
         ok.clicked.connect(self.accept); cancel.clicked.connect(self.reject)
         btns.addStretch(); btns.addWidget(cancel); btns.addWidget(ok); lay.addLayout(btns)
         self.spin_speed.valueChanged.connect(self._update_len)
-        for r in (self.r_all, self.r_loop, self.r_bars, self.r_time):
-            r.toggled.connect(self._update_len)
         for sb in (self.bar_from, self.bar_to):
             sb.valueChanged.connect(self._bars_edited)
         for le in (self.t_from, self.t_to):
             le.textEdited.connect(self._time_edited)
             le.editingFinished.connect(self._time_finished)
+        self._cut_changed(self.cut.currentIndex())
+        self._speed_mode()
+        self._update_len()
+
+    def sync_overlay(self, cfg: OverlayConfig) -> None:
+        """Vuelve a leer las etiquetas de la superposición tras cambiarla en sus ajustes."""
+        for c, on in ((self.chk_metro, cfg.enabled), (self.chk_chords, cfg.chord_enabled), (self.chk_next, cfg.chord_next),
+                      (self.chk_speed, cfg.speed_enabled), (self.chk_section, cfg.show_section)):
+            if c.isEnabled() or c is self.chk_next:
+                c.setChecked(on)
+
+    @staticmethod
+    def _row(a: str, wa, b: str, wb) -> QWidget:
+        w = QWidget(); l = QHBoxLayout(w); l.setContentsMargins(0, 0, 0, 0); l.setSpacing(8)
+        for x in (QLabel(a), wa, QLabel(b), wb):
+            l.addWidget(x)
+        l.addStretch(1)
+        return w
+
+    @staticmethod
+    def _flow(*widgets) -> QHBoxLayout:
+        r = QHBoxLayout(); r.setSpacing(8)
+        for w in widgets:
+            r.addWidget(w)
+        r.addStretch(1)
+        return r
+
+    def _cut_changed(self, i: int) -> None:
+        self.fields.setCurrentIndex(i)
+        self.fields.setVisible(i >= self.SECTION)
+        self.multi_area.setVisible(i == self.SECTIONS)
+        self.adjustSize()
+        self._update_len()
+
+    def _speed_mode(self, *_) -> None:
+        ramp = self.btn_ramp.isChecked()
+        self.speed_pages.setCurrentIndex(1 if ramp else 0)
+        self.spin_speed.setEnabled(not ramp)
         self._update_len()
 
     def _bars_of(self, span: tuple[float, float]) -> tuple[int, int]:
@@ -286,10 +403,22 @@ class ExportDialog(QDialog):
                 le.setText(format_time(min(v, self.info.duration)))
         self._update_len()
 
+    def _chosen(self) -> list[int]:
+        """Índices de las secciones marcadas en «Varias secciones», en el orden de la canción."""
+        return [i for i, c in enumerate(self.section_chips) if c.isChecked()]
+
     def _range(self) -> tuple[float, Optional[float]]:
         """(inicio, fin) del tramo elegido; fin None = hasta el final del vídeo. (nan, nan) si no es válido."""
         if self.r_loop.isChecked() and self.loop:
             return float(self.loop[0]), float(self.loop[1])
+        if self.r_section.isChecked() and self.sections:
+            a_, b_, _name = self.cmb_section.currentData()
+            return float(a_), min(float(b_), self.info.duration)
+        if self.r_sections.isChecked() and self.sections:
+            chosen = self._chosen()
+            if not chosen:
+                return float("nan"), float("nan")
+            return float(self.sections[chosen[0]][1]), min(float(self.sections[chosen[-1]][2]), self.info.duration)
         if self.r_bars.isChecked() and self.spans:
             sp = bar_range_span(self.spans, self.bar_from.value(), self.bar_to.value())
             if sp is not None:
@@ -302,30 +431,58 @@ class ExportDialog(QDialog):
         return 0.0, None
 
     @property
+    def is_multi(self) -> bool:
+        """Dos o más secciones marcadas: se exporta un vídeo con todas seguidas."""
+        return self.r_sections.isChecked() and len(self._chosen()) >= 2
+
+    @property
+    def pieces(self) -> list[tuple[float, float, str]]:
+        """Los tramos a exportar, en el orden del vídeo: [(inicio, fin, nombre)]. Uno solo salvo con varias secciones."""
+        if self.is_multi:
+            return [(float(self.sections[i][1]), min(float(self.sections[i][2]), self.info.duration), self.sections[i][3]) for i in self._chosen()]
+        a, b = self._range()
+        return [(a, self.info.duration if b is None else b, self.label)]
+
+    @property
     def valid(self) -> bool:
         return self._range()[0] == self._range()[0]
 
     def _update_len(self, *_):
-        """Una sola línea: cuánto durará el vídeo exportado y qué tramo del original cubre (o el aviso si las marcas no valen)."""
+        """Cuánto durará el vídeo exportado y qué cubre (o el aviso si lo elegido no vale)."""
+        if not hasattr(self, "btn_ok"):
+            return
         a, b = self._range()
         if a != a:
-            self.lbl_summary.setText("<span style='color:#e0a030'>⚠ Revisa las marcas de tiempo: la segunda debe ser posterior a "
-                                     "la primera y estar dentro del vídeo.</span>")
+            msg = ("Marca al menos una sección." if self.r_sections.isChecked() else
+                   "Revisa las marcas de tiempo: la segunda debe ser posterior a la primera y estar dentro del vídeo.")
+            self.lbl_summary.setText(f"<span style='color:#e0a030'>⚠ {msg}</span>")
             self.btn_ok.setEnabled(False)
             return
         self.btn_ok.setEnabled(True)
-        end = self.info.duration if b is None else b
+        spans = [(p[0], p[1]) for p in self.pieces]
+        bold = lambda t: f"<b style='color:#d7d9de'>{t}</b>"
         if self.ramp:
-            total = sum(self.ramp_plan.laps * (end - a) / (v / 100) for v in self.ramp_plan.steps())
-            self.lbl_summary.setText(f"Subida de {len(self.ramp_plan.steps())} escalones: durará <b style='color:#d7d9de'>{format_time(total)}</b>"
-                                     f" &nbsp;·&nbsp; tramo del original {format_time(a)} – {format_time(end)}")
+            steps = self.ramp_plan.steps()
+            total = sum(self.ramp_plan.laps * (y - x) / (v / 100) for x, y in spans for v in steps)
+            what = f"Subida de {len(steps)} escalones" + (f" en {len(spans)} secciones" if len(spans) > 1 else "")
+            tail = "" if len(spans) > 1 else f" &nbsp;·&nbsp; tramo del original {format_time(spans[0][0])} – {format_time(spans[0][1])}"
+            self.lbl_summary.setText(f"{what}: durará {bold(format_time(total))}{tail}")
             return
-        self.lbl_summary.setText(f"Durará <b style='color:#d7d9de'>{format_time((end - a) / self.speed)}</b>"
-                                 f" &nbsp;·&nbsp; tramo del original {format_time(a)} – {format_time(end)}")
+        total = sum((y - x) / self.speed for x, y in spans)
+        if len(spans) > 1:
+            self.lbl_summary.setText(f"Durará {bold(format_time(total))} &nbsp;·&nbsp; {len(spans)} secciones seguidas")
+        else:
+            self.lbl_summary.setText(f"Durará {bold(format_time(total))} &nbsp;·&nbsp; tramo del original "
+                                     f"{format_time(spans[0][0])} – {format_time(spans[0][1])}")
 
     @property
     def label(self) -> str:
         """Texto corto del tramo para el nombre del archivo."""
+        if self.r_sections.isChecked() and self.sections and self._chosen():
+            names = [self.sections[i][3].replace("/", "-").replace(":", ".") for i in self._chosen()]
+            return "+".join(names) if len(names) <= 3 else f"{len(names)} secciones"
+        if self.r_section.isChecked() and self.sections:
+            return self.cmb_section.currentData()[2].replace("/", "-").replace(":", ".")
         if self.r_bars.isChecked() and self.spans:
             lo, hi = sorted((self.bar_from.value(), self.bar_to.value()))
             return f"compases {lo}" if lo == hi else f"compases {lo}-{hi}"
@@ -364,16 +521,20 @@ class ExportDialog(QDialog):
         return self.chk_speed.isChecked()
 
     @property
+    def show_section(self) -> bool:
+        return self.chk_section.isChecked()
+
+    @property
     def click(self) -> bool:
         return self.chk_click.isChecked()
 
     @property
     def use_stems(self) -> bool:
-        return self.chk_stems.isChecked()
+        return self.btn_stems.isChecked()
 
     @property
     def ramp(self) -> bool:
-        return self.chk_ramp.isChecked() and self.ramp_plan is not None
+        return self.btn_ramp.isChecked() and self.ramp_plan is not None
 
     @property
     def chords(self) -> bool:

@@ -19,4 +19,5 @@ def merge_keep_manual(new: Analysis, old: Optional[Analysis], tol: float = 0.05)
     new.chords = list(old.chords)     # los acordes no dependen de los rasgueos detectados
     new.start = old.start             # ni el inicio de la canción que fijó el usuario
     new.click = old.click             # ni los ajustes del clic
+    new.sections = list(old.sections)  # ni sus secciones (van ligadas a compases, no a rasgueos)
     return new
