@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication
                                QHBoxLayout, QLabel, QListView, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QProgressBar, QDialog,
                                QMenu, QPushButton, QScrollBar, QSlider, QSpinBox, QToolButton, QToolTip, QVBoxLayout, QWidget)
 
-from . import icons
+from . import icloud, icons
 from .theme import stylesheet
 from .menus import build_menu
 from .modes import DEFAULT_MODE, MODE_ICONS, WORK_MODES
@@ -136,6 +136,10 @@ class MainWindow(QMainWindow):
         bar.openSettings.connect(self.open_overlay_settings)
         self.player.positionChanged.connect(self._on_position)
         self.player.mediaStatusChanged.connect(self._media_status)
+        self.player.errorOccurred.connect(self._player_error)
+        self._icloud_path = None
+        self._load_watch = QTimer(self); self._load_watch.setSingleShot(True); self._load_watch.setInterval(6000)
+        self._load_watch.timeout.connect(self._load_stalled)
         self.player.durationChanged.connect(self._on_duration)
         self.player.playbackStateChanged.connect(self._on_state)
 
@@ -1025,6 +1029,10 @@ class MainWindow(QMainWindow):
             return
         if not self._abandon_worker():
             return
+        self._icloud_path = None
+        if icloud.is_dataless(path):                          # en iCloud y sin bajar: avisar y esperar, en vez de dejar la pantalla negra
+            self._wait_for_icloud(path)
+            return
         self._remember(path)
         self.practice.before_video_change()
         self.player.pause()
@@ -1034,6 +1042,7 @@ class MainWindow(QMainWindow):
         self.media_speed = 1.0
         self.speed.setValue(100)
         self.player.setSource(QUrl.fromLocalFile(str(self.video)))
+        self._load_watch.start()
         self.setWindowTitle(f"Strumming — {self.video.name}")
         a = bootstrap.services().songs.open(self.video)
         if a:
@@ -1047,9 +1056,33 @@ class MainWindow(QMainWindow):
             self._apply_chord_row(); self._refresh_segments(); self.vv.set_chord(None)
             self.bars.clear(); self.pattern.setText("")
             self._spans, self._bar_items, self._cur_bar = {}, {}, None
-            self.status.setText("Vídeo abierto. Pulsa «Analizar» para detectar los rasgueos.")
+            self.status.setText(self.LOADING)
         self.player.pause()
         self.practice.after_video_change()
+
+    LOADING = "Cargando el vídeo…"
+    OPENED = "Vídeo abierto. Pulsa «Analizar» para detectar los rasgueos."
+
+    def _wait_for_icloud(self, path: Path):
+        """El archivo está solo en iCloud: pide la descarga y abre el vídeo en cuanto esté en el Mac."""
+        if self._icloud_path != path:
+            self._icloud_path = path
+            icloud.request_download(path)
+        if icloud.is_dataless(path):
+            self.status.setText(f"«{path.name}» está solo en iCloud: descargándolo al Mac… (se abrirá solo al terminar)")
+            QTimer.singleShot(1000, lambda: self._icloud_path == path and self._wait_for_icloud(path))
+            return
+        self._icloud_path = None
+        self.open_video(path)
+
+    def _load_stalled(self):
+        """Pasados unos segundos sin que el reproductor tenga el vídeo: lo dice (y no deja la pantalla negra sin explicación)."""
+        if self.video is not None and self.player.duration() <= 0 and self.player.error() == QMediaPlayer.NoError:
+            self.status.setText("El vídeo tarda en abrirse… Si el archivo está en iCloud, puede estar descargándose.")
+
+    def _player_error(self, _err, message: str):
+        self._load_watch.stop()
+        self.status.setText(f"No se ha podido abrir el vídeo: {message or 'formato no admitido'}")
 
     def analyze(self, keep_manual: bool, roi=None):
         if not self.video or self._worker:
@@ -1317,6 +1350,12 @@ class MainWindow(QMainWindow):
 
     def _on_duration(self, ms):
         self.pos_slider.setRange(0, ms)
+        if ms > 0:
+            self._load_watch.stop()
+            if self.status.text() in (self.LOADING,) or self.status.text().startswith("El vídeo tarda"):
+                self.status.setText(self.OPENED if self.analysis is None else "")
+        if not self.practice.active:
+            self.lbl_time.setText(f"{self._fmt(self.orig_pos())} / {self._fmt(self.duration)}")      # el total llega con el vídeo
 
     def _on_position(self, ms):
         if self.practice.active:                 # en la Práctica el reloj es el audio propio (ver practice.py)

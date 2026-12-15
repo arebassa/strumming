@@ -10,6 +10,11 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 ## [Sin publicar]
 
 ### Corregido
+- **Abrir un vídeo ya no deja la pantalla negra sin explicar nada.** Si el archivo está solo en iCloud (sin bajar al Mac), la app lo dice,
+  pide la descarga y lo abre sola cuando termina. Mientras carga pone «Cargando el vídeo…»; si el reproductor falla, dice por qué; y si
+  tarda más de unos segundos, avisa de que sigue esperando. Además, el tiempo total (`0:00.0 / 3:32.0`) aparece en cuanto el vídeo carga.
+
+### Corregido
 - **Botonera del vídeo sin vídeo:** la botonera de la superposición (bandera, flechas, A−/A+, ojo, ajustes) se veía sobre la pantalla
   negra al abrir la app; ahora solo aparece cuando hay un vídeo.
 
