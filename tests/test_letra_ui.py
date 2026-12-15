@@ -129,3 +129,18 @@ def test_reanalysing_keeps_the_lyrics(tmp_path):
     new2 = Analysis(str(w.video), 20.0, 30.0)
     out = bs.services().songs.integrate(new2, w.video, w.analysis, keep_manual=False)
     assert out.lyrics == "mi letra"
+
+
+def test_letra_is_its_own_mode_between_nombrar_and_practica_with_the_whole_panel(tmp_path):
+    from strumming.adapters.gui.modes import WORK_MODES
+    keys = [k for k, _l in WORK_MODES]
+    assert keys.index("letra") == keys.index("nombrar") + 1 == keys.index("practica") - 1
+    w = make(tmp_path)
+    assert w._acts["Letra"].shortcuts()[0].toString() == "Ctrl+7" and w._acts["Práctica"].shortcuts()[0].toString() == "Ctrl+6"
+    w.set_workmode("letra")
+    assert w.letra_panel.isVisibleTo(w)
+    shown = [f for f, modes in w._panels.items() if f.isVisibleTo(w)]
+    assert len(shown) == 1                                           # en este modo el inspector es solo la letra
+    for mode in ("ver", "ralentizar", "rasgueos", "marcar", "nombrar", "practica"):
+        w.set_workmode(mode)
+        assert not w.letra_panel.isVisibleTo(w), mode

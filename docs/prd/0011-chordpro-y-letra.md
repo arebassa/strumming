@@ -59,8 +59,10 @@ exactamente ese texto, con vista previa, «Copiar» y «Guardar como .cho».
   cálculo de acordes por pulso del cifrado, con su redondeo y su tolerancia; en línea, un acorde igual al anterior de la misma línea no se repite.
 - **Aplicación:** el caso de uso del cifrado gana la cabecera y el bloque de una sección; el guardado del `.cho` pasa por el mismo puerto de
   archivos de texto. La ventana no calcula acordes ni compases.
+- **Modo «Letra»:** un modo de trabajo nuevo entre «Nombrar acordes» y «Práctica» (atajo Ctrl+7; Práctica conserva Ctrl+6). Su inspector es solo
+  el panel «Letra», que ocupa todo el alto.
 - **Panel «Letra»** (vista, sin conocer el análisis): selector de sección, selector «En línea / Rejilla», compases por línea, «Pegar acordes»,
-  área de texto y resumen. Aparece en los modos Ver, Ralentizar, Rasgueos, Nombrar y Práctica. Un controlador lo une a la canción: carga el
+  área de texto y resumen. Un controlador lo une a la canción: carga el
   texto al abrirla, copia cada edición al análisis y guarda con un pequeño retardo.
 - **Cabecera:** al abrir una canción sin letra, el área muestra la cabecera como texto normal; no se guarda hasta que se edita. A partir de
   ahí es del usuario y la app nunca la reescribe.

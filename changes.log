@@ -19,7 +19,8 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   etiquetas que se encienden (se acabaron las casillas mezcladas con botones). Resumen de duración y tamaño/calidad abajo.
 
 ### Añadido
-- **Letra y ChordPro (PRD 0011):** panel «Letra» con un único área de texto libre que se guarda con la canción, con la cabecera
+- **Letra y ChordPro (PRD 0011):** nuevo modo «Letra» (entre «Nombrar acordes» y «Práctica», atajo Ctrl+7; Práctica sigue en Ctrl+6) cuyo
+  inspector es solo el panel «Letra», con un único área de texto libre que se guarda con la canción, con la cabecera
   (`{title}`, `{time}`, `{tempo}`) como texto normal. «Pegar acordes» inserta, debajo del cursor y sin borrar nada, los acordes de la sección
   elegida (en línea, `[C]  [G]`, o como rejilla, `| C | G |`) con su directiva (`start_of_verse`, `chorus`, `bridge`, `grid`) y los compases
   por línea que elijas. «Exportar acordes…» ofrece ahora «Cifrado» o «ChordPro» (la letra tal cual, guardada como `.cho`).

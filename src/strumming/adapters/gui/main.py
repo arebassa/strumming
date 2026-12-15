@@ -193,7 +193,7 @@ class MainWindow(QMainWindow):
                            sec("Patrón dominante · ( ) = fantasma", self.pattern, "rasgueos"),
                            sec("", self.practice_panel, "practica"),
                            sec("Secciones", self.sections_panel, "ver", "ralentizar", "rasgueos", "practica"),
-                           sec("Letra", self.letra_panel, "ver", "ralentizar", "rasgueos", "nombrar", "practica", stretch=1),
+                           sec("Letra", self.letra_panel, "letra", stretch=1),
                            sec("Compases (clic para ir)", self.bars_panel, "ver", "ralentizar", "rasgueos", "practica", stretch=1),
                            sec("Marcar cambios", self.mark_panel, "marcar"),
                            sec("Nombrar", self.name_panel, "nombrar"),

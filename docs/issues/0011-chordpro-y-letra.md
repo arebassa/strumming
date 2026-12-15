@@ -13,13 +13,13 @@ HITL = necesita que una persona lo juzgue; se deja implementado pero **sin valid
 
 ---
 
-## 1. Panel «Letra»
+## 1. Modo y panel «Letra»
 
 ### Parent
 `docs/prd/0011-chordpro-y-letra.md`
 
 ### What to build
-Un panel «Letra» en el inspector (modos Ver, Ralentizar, Rasgueos, Nombrar y Práctica) con un único área de texto libre. El texto se guarda con la
+Un modo de trabajo «Letra» entre «Nombrar acordes» y «Práctica» (Ctrl+7), cuyo inspector es solo el panel «Letra» con un único área de texto libre. El texto se guarda con la
 canción y se recupera al abrirla; reanalizar lo conserva y un fichero antiguo se abre con el área vacía. Al abrir una canción sin letra el área
 muestra una cabecera como texto normal (`{title}`, `{time: N/4}`, `{tempo}`) que no se guarda hasta que se edita y que la app nunca reescribe. Un
 resumen dice cuántas líneas hay y el cambio de sección no toca el texto.

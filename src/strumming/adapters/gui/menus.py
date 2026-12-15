@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QApplication
 
 from ... import bootstrap
 from ...domain import quality as Q
-from .modes import WORK_MODES
+from .modes import SHORTCUT_NUMBER, WORK_MODES
 
 
 def build_menu(win) -> None:
@@ -84,8 +84,8 @@ def build_menu(win) -> None:
     m = mb.addMenu("Modo")
     grp = QActionGroup(win); grp.setExclusive(True)
     win.mode_actions = {}
-    for i, (key, label) in enumerate(WORK_MODES):
-        act = add(m, label, lambda *_, k=key: win.set_workmode(k), f"Ctrl+{i + 1}", checkable=True)
+    for key, label in WORK_MODES:
+        act = add(m, label, lambda *_, k=key: win.set_workmode(k), f"Ctrl+{SHORTCUT_NUMBER[key]}", checkable=True)
         grp.addAction(act); win.mode_actions[key] = act
 
     m = mb.addMenu("Visualización")
