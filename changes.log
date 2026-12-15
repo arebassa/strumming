@@ -9,6 +9,9 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+
+## [0.4.2] - 2026-12-15
+
 ### Corregido
 - **Abrir un vídeo ya no deja la pantalla negra sin explicar nada.** Si el archivo está solo en iCloud (sin bajar al Mac), la app lo dice,
   pide la descarga y lo abre sola cuando termina. Mientras carga pone «Cargando el vídeo…»; si el reproductor falla, dice por qué; y si
@@ -17,7 +20,6 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 ### Corregido
 - **Botonera del vídeo sin vídeo:** la botonera de la superposición (bandera, flechas, A−/A+, ojo, ajustes) se veía sobre la pantalla
   negra al abrir la app; ahora solo aparece cuando hay un vídeo.
-
 
 ## [0.4.1] - 2026-12-15
 
