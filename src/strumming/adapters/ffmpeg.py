@@ -57,6 +57,16 @@ class FFmpeg:
             ["ffmpeg", "-y", "-v", "error", "-i", str(video), "-i", str(wav),
              "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-shortest", str(out)], check=True)
 
+    def concat_av(self, videos: list[Path], wav: Path, out: Path) -> None:
+        lst = Path(out).with_suffix(".concat.txt")
+        lst.write_text("".join("file '" + str(Path(v).resolve()).replace("'", "'\\''") + "'\n" for v in videos))
+        try:
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-i", str(wav),
+                            "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k",
+                            "-movflags", "+faststart", "-shortest", str(out)], check=True)
+        finally:
+            lst.unlink(missing_ok=True)
+
     # ------------------------------------------------------------------ VideoComposer
     def compose(self, job: ExportJob, render: Optional[Callable[[int, float], Optional[bytes]]],
                 progress: Callable[[float, str], None], cancel: Optional[threading.Event]) -> None:
@@ -71,7 +81,9 @@ class FFmpeg:
         part, blank = job.part, bytes(W * H * 4)
         audio_in: list[str] = []
         a_codec = ["-an"]
-        if info.has_audio:
+        if job.no_audio:
+            a_map = []
+        elif info.has_audio:
             if job.stretched_wav is not None:
                 audio_in = ["-i", str(job.stretched_wav)]
                 a_map = ["-map", "2:a"]

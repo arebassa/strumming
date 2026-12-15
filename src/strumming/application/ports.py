@@ -12,6 +12,7 @@ from typing import Callable, Optional, Protocol
 import numpy as np
 
 from ..domain.models import Analysis, Grid, Strum
+from ..domain.practice import StemSet
 from ..domain.strokes import HandTrack
 from ..domain.timecodes import VideoInfo
 
@@ -82,6 +83,9 @@ class MediaTool(Protocol):
 
     def mux(self, video: Path, wav: Path, out: Path) -> None: ...
 
+    def concat_av(self, videos: list[Path], wav: Path, out: Path) -> None:
+        """Une vídeos sin audio (misma codificación) en el orden dado y les pone `wav` como único audio."""
+
 
 @dataclass
 class ExportJob:
@@ -99,6 +103,7 @@ class ExportJob:
     stretched_wav: Optional[Path] = None      # audio ya estirado (si hay que ralentizar)
     click_wav: Optional[Path] = None          # clic del metrónomo para mezclar
     log_dir: Optional[Path] = None
+    no_audio: bool = False                    # sin audio (el audio se une aparte, p. ej. en la subida progresiva)
 
 
 class VideoComposer(Protocol):
@@ -126,3 +131,76 @@ class SongRepository(Protocol):
         """(rasgueos, cambios de acorde, con nombre) de una copia."""
 
     def restore(self, video: Path, backup) -> Path: ...
+
+
+# ───────────────────────────── Práctica (ADR 0004) ─────────────────────────────
+class StemSeparator(Protocol):
+    """Separa el audio de una canción en stems y los guarda (caché)."""
+
+    def available(self) -> bool:
+        """True si las dependencias de la separación están instaladas."""
+
+    def cached(self, video: Path) -> Optional[StemSet]:
+        """Los stems ya separados de ese vídeo (y modelo), o None."""
+
+    def separate(self, video: Path, wav: Path, progress: Callable[[str, float], None],
+                 cancel: Optional[threading.Event] = None) -> StemSet:
+        """Separa `wav` (audio estéreo del vídeo) y devuelve los stems con su nivel; Cancelled si se cancela."""
+
+
+class StemInstaller(Protocol):
+    def installed(self) -> bool: ...
+
+    def size_hint(self) -> str:
+        """Texto con el tamaño aproximado de la descarga (para preguntar antes)."""
+
+    def install(self, progress: Callable[[str, float], None], cancel: Optional[threading.Event] = None) -> None:
+        """Descarga e instala las dependencias en la carpeta propia de la app."""
+
+
+class AudioFiles(Protocol):
+    """Lectura, mezcla y medida de archivos de audio (stems)."""
+
+    def load(self, path: Path) -> tuple[np.ndarray, int]:
+        """Audio estéreo float32 (muestras×2) y su frecuencia de muestreo."""
+
+    def mix(self, gains: dict[Path, float], out: Path, start: float = 0.0, span: Optional[float] = None) -> Path:
+        """Suma los archivos con sus ganancias (tramo opcional) y escribe `out` (WAV)."""
+
+    def concat(self, parts: list[Path], out: Path) -> Path:
+        """Une WAV consecutivos, sin cortes entre ellos."""
+
+    def level_db(self, wav: Path) -> float:
+        """Nivel RMS (dB) del archivo."""
+
+    def fit(self, wav: Path, seconds: float, out: Path) -> Path:
+        """`wav` recortado o completado con silencio hasta durar exactamente `seconds`."""
+
+
+class StreamStretcher(Protocol):
+    """Estirador de audio en flujo (tiempo real): se le da audio, se cambia la velocidad en vivo y se recoge el resultado."""
+    latency: int                  # retraso de la salida, en muestras
+
+    def set_time_ratio(self, ratio: float) -> None:
+        """1/velocidad (1,67 = al 60 %). Puede cambiar con el audio sonando."""
+
+    def required(self) -> int:
+        """Muestras que hay que darle antes de poder recoger más salida."""
+
+    def push(self, block: np.ndarray) -> None: ...
+
+    def available(self) -> int: ...
+
+    def pull(self, frames: int) -> np.ndarray: ...
+
+    def reset(self) -> None:
+        """Descarta lo que tiene dentro (tras un salto)."""
+
+
+class StreamStretcherFactory(Protocol):
+    """Crea estiradores en flujo (uno por reproducción)."""
+
+    def available(self) -> bool:
+        """True si la librería de estirado en vivo está instalada."""
+
+    def create(self, sample_rate: int, channels: int = 2) -> StreamStretcher: ...

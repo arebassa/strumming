@@ -1,6 +1,6 @@
 # 0004 · Práctica con stems, audio propio y PyTorch bajo demanda
 
-**Estado:** aceptada (aún sin implementar). **Fecha:** 2026-12-15.
+**Estado:** aceptada e implementada en la rama `practica` (pendiente de validar a mano). **Fecha:** 2026-12-15.
 
 ## Contexto
 Para practicar la guitarra interesa oír solo ciertos instrumentos, ralentizados con la mejor calidad y con una velocidad que suba por
@@ -13,7 +13,8 @@ sin quedarse sin tiempo de cálculo ni al cambiar la velocidad mientras suena.
 - **Modo «Práctica» aparte**, que no sustituye al reproductor actual: un motor de audio propio (stems → rubberband → salida) es el
   reloj y el vídeo, sin sonido, le sigue. Los demás modos siguen como hasta ahora.
 - **Stems con interruptor y volumen propio**; solo se ofrecen los que suenan. Se separan una vez por canción, al entrar por primera
-  vez en la Práctica, y se guardan en caché junto a la canción.
+  vez en la Práctica, y se guardan en caché (`~/Library/Caches/strumming/stems`, no junto al vídeo: así no ensucia la carpeta ni se sube
+  a iCloud). Solo se guardan los stems con sonido, en 24 bits (~64 MB para una canción de 1,5 min con tres stems).
 - **El clic del metrónomo es una fila más del mezclador** (interruptor y volumen), sincronizado con la cuadrícula y la velocidad
   actual; la cuenta atrás de un compás usa ese mismo clic.
 - **Interruptor «Ver vídeo»:** apagado, el área del vídeo muestra solo la superposición (metrónomo, acordes, velocidad y escalón)

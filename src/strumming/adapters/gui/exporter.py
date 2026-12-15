@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QHBox
 from ...domain import quality as Q
 from ... import bootstrap
 from ...application.errors import Cancelled
+from ...application.export_practice import RampStep
 from ...domain.timecodes import (VideoInfo, bar_range_span, format_time, frame_times, parse_time, target_size)
 from .overlay import OverlayConfig, paint_chord_overlay, paint_overlay, paint_speed_overlay, speed_text
 
@@ -48,15 +49,18 @@ class ExportWorker(QThread):
     cancelled = Signal()
 
     def __init__(self, video, out, speed, start, end, max_height, cfg: OverlayConfig,
-                 states: list, beats: int, subs: int, click: Optional[list] = None, speed_info=None, parent=None, quality: str = Q.DEFAULT):
+                 states: list, beats: int, subs: int, services, click: Optional[list] = None, speed_info=None, parent=None, quality: str = Q.DEFAULT,
+                 stem_mix: Optional[dict] = None):
         """`states[i]` = (BeatPosition | None, ChordInfo | None) del fotograma de salida i, ya calculado en el hilo
         principal: así el hilo no toca los datos que el usuario podría seguir editando."""
         super().__init__(parent)
         self.video, self.out, self.speed, self.start_s, self.end_s, self.max_height = video, out, speed, start, end, max_height
         self.cfg, self.states, self.beats, self.subs = cfg, states, beats, subs
+        self.services = services
         self.speed_info = speed_info          # velocidad que dibuja la etiqueta (la del vídeo exportado), o None
         self.click = click                    # disparos del clic ya calculados (hilo principal), o None
         self.quality = quality
+        self.stem_mix = stem_mix              # {WAV de un stem: ganancia} o None (audio original)
         self._cancel = threading.Event()
 
     def cancel(self):
@@ -64,15 +68,58 @@ class ExportWorker(QThread):
 
     def run(self):
         try:
-            info = bootstrap.services().probe.info(self.video)
+            sv = self.services
+            info = sv.probe.info(self.video)
             size = target_size(info, self.max_height)
 
             def render(i, t):
                 pos, chord = self.states[min(i, len(self.states) - 1)]
                 return render_overlay_frame(size, self.cfg, pos, self.beats, self.subs, chord, self.speed_info)
-            out = bootstrap.services().export_video.run(self.video, self.out, speed=self.speed, start=self.start_s, end=self.end_s,
+            out = sv.export_video.run(self.video, self.out, speed=self.speed, start=self.start_s, end=self.end_s,
                                max_height=self.max_height, render=render, click=self.click,
-                               progress=lambda f, m: self.progress.emit(f, m), cancel=self._cancel, quality=self.quality)
+                               progress=lambda f, m: self.progress.emit(f, m), cancel=self._cancel, quality=self.quality,
+                               stem_mix=self.stem_mix)
+            self.done.emit(str(out))
+        except Cancelled:
+            self.cancelled.emit()
+        except Exception as e:
+            self.failed.emit(str(e))
+
+
+class RampExportWorker(QThread):
+    """Exporta la subida progresiva completa (un vídeo con todos los escalones)."""
+    progress = Signal(float, str)
+    done = Signal(str)
+    failed = Signal(str)
+    cancelled = Signal()
+
+    def __init__(self, video, out, plan_steps: list, start, end, max_height, cfg: OverlayConfig, beats: int, subs: int, services,
+                 click: Optional[list] = None, stem_mix: Optional[dict] = None, parent=None, quality: str = Q.DEFAULT):
+        """`plan_steps[i]` = (velocidad %, vueltas, estados, información de velocidad) con los estados de cada fotograma de ese
+        escalón ya calculados en el hilo principal (igual que en `ExportWorker`)."""
+        super().__init__(parent)
+        self.video, self.out, self.plan_steps, self.start_s, self.end_s, self.max_height = video, out, plan_steps, start, end, max_height
+        self.cfg, self.beats, self.subs, self.click, self.stem_mix, self.quality = cfg, beats, subs, click, stem_mix, quality
+        self.services = services
+        self._cancel = threading.Event()
+
+    def cancel(self):
+        self._cancel.set()
+
+    def run(self):
+        try:
+            sv = self.services
+            size = target_size(sv.probe.info(self.video), self.max_height)
+
+            def maker(states, speed_info):
+                def render(i, t):
+                    pos, chord = states[min(i, len(states) - 1)]
+                    return render_overlay_frame(size, self.cfg, pos, self.beats, self.subs, chord, speed_info)
+                return render
+            steps = [RampStep(pct, laps, maker(states, info)) for pct, laps, states, info in self.plan_steps]
+            out = sv.export_practice.run(self.video, self.out, steps, start=self.start_s, end=self.end_s, max_height=self.max_height,
+                                         stem_mix=self.stem_mix, click=self.click, quality=self.quality, cancel=self._cancel,
+                                         progress=lambda f, m: self.progress.emit(f, m))
             self.done.emit(str(out))
         except Cancelled:
             self.cancelled.emit()
@@ -87,7 +134,7 @@ class ExportDialog(QDialog):
 
     def __init__(self, video: Path, speed_pct: int, loop: Optional[tuple[float, float]], cfg: OverlayConfig,
                  has_grid: bool, has_chords: bool, settings, parent=None, spans: Optional[dict] = None,
-                 current: float = 0.0, has_click: bool = False):
+                 current: float = 0.0, has_click: bool = False, stems_summary: Optional[str] = None, ramp_plan=None):
         """`spans`: compases con rasgueos {n.º−1: (inicio, fin)}; `current`: posición actual del vídeo (s)."""
         super().__init__(parent)
         self.setWindowTitle("Exportar vídeo con la superposición")
@@ -152,6 +199,18 @@ class ExportDialog(QDialog):
         self.chk_click.setChecked(False); self.chk_click.setEnabled(has_click)
         self.chk_click.setToolTip("Mezcla el clic en el audio del vídeo con los sonidos y volúmenes de «Ajustes del clic»."
                                   if has_click else "Hace falta una cuadrícula (tempo) para generar el clic.")
+        self.ramp_plan = ramp_plan
+        self.chk_stems = QCheckBox("Solo los stems elegidos en la Práctica")
+        self.chk_stems.setEnabled(bool(stems_summary))
+        self.chk_stems.setChecked(bool(stems_summary) and settings.value("export_stems", False, type=bool))
+        self.chk_stems.setToolTip(f"El audio exportado es la mezcla de la Práctica: {stems_summary}." if stems_summary else
+                                  "Hace falta haber separado el audio en la Práctica (modo «Práctica»).")
+        self.chk_ramp = QCheckBox("Subida progresiva completa (cada escalón repetido sus vueltas)")
+        self.chk_ramp.setEnabled(ramp_plan is not None)
+        self.chk_ramp.setToolTip(("Un solo vídeo con los escalones del plan de la Práctica: " + ", ".join(f"{v} %" for v in ramp_plan.steps())
+                                  + f", {ramp_plan.laps} vueltas cada uno. Ignora la velocidad de arriba; se usa el tramo elegido.")
+                                 if ramp_plan is not None else "")
+        self.chk_ramp.toggled.connect(lambda on: (self.spin_speed.setEnabled(not on), self._update_len()))
         self.lbl_summary = QLabel(); self.lbl_summary.setObjectName("muted"); self.lbl_summary.setTextFormat(Qt.RichText)
 
         def section(text):
@@ -178,7 +237,7 @@ class ExportDialog(QDialog):
             grid.setRowMinimumHeight(r, self.ROW_H + 6)
         grid.setColumnStretch(5, 1)
         checks = QVBoxLayout(); checks.setSpacing(self.ROW_GAP)
-        for c in (self.chk_metro, self.chk_chords, self.chk_next, self.chk_speed, self.chk_click):
+        for c in (self.chk_metro, self.chk_chords, self.chk_next, self.chk_speed, self.chk_click, self.chk_stems, self.chk_ramp):
             c.setMinimumHeight(self.ROW_H); checks.addWidget(c)
         lay = QVBoxLayout(self); lay.setContentsMargins(18, 14, 18, 14); lay.setSpacing(10)
         lay.addWidget(info); lay.addLayout(top); lay.addWidget(section("TRAMO")); lay.addLayout(grid)
@@ -256,6 +315,11 @@ class ExportDialog(QDialog):
             return
         self.btn_ok.setEnabled(True)
         end = self.info.duration if b is None else b
+        if self.ramp:
+            total = sum(self.ramp_plan.laps * (end - a) / (v / 100) for v in self.ramp_plan.steps())
+            self.lbl_summary.setText(f"Subida de {len(self.ramp_plan.steps())} escalones: durará <b style='color:#d7d9de'>{format_time(total)}</b>"
+                                     f" &nbsp;·&nbsp; tramo del original {format_time(a)} – {format_time(end)}")
+            return
         self.lbl_summary.setText(f"Durará <b style='color:#d7d9de'>{format_time((end - a) / self.speed)}</b>"
                                  f" &nbsp;·&nbsp; tramo del original {format_time(a)} – {format_time(end)}")
 
@@ -302,6 +366,14 @@ class ExportDialog(QDialog):
     @property
     def click(self) -> bool:
         return self.chk_click.isChecked()
+
+    @property
+    def use_stems(self) -> bool:
+        return self.chk_stems.isChecked()
+
+    @property
+    def ramp(self) -> bool:
+        return self.chk_ramp.isChecked() and self.ramp_plan is not None
 
     @property
     def chords(self) -> bool:

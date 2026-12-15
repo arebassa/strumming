@@ -178,12 +178,19 @@ la deja en `dist/`. Se abre desde Launchpad o Spotlight, y también con «Abrir 
 - Para actualizar tras cambiar el código: volver a ejecutar `packaging/build_app.sh --install`.
 
 
+## Modo Práctica (stems, velocidad en vivo y subida progresiva)
+Para tocar encima de una canción ya preparada. Elige el modo «Práctica» (⌘6): la primera vez separa el audio en stems (necesita
+descargar PyTorch y el modelo, unos 700 MB; la app te lo pregunta antes) y después oyes solo los que elijas, con su volumen, a
+cualquier velocidad en vivo y con la calidad del estirado fino. Requiere `rubberband` (`brew install rubberband`, ya necesario).
+Detalles y decisiones: `docs/prd/0008-practica-con-stems.md`, `docs/adr/0004-practica-con-stems-y-audio-propio.md`.
+
 ## Arquitectura
 Arquitectura hexagonal (puertos y adaptadores), decidida en `docs/adr/0003-arquitectura-hexagonal.md`. Todo apunta hacia el dominio:
 
 - `domain/` — reglas puras (cuadrícula, acordes, línea de tiempo, calidad…); solo numpy.
-- `application/` — casos de uso (`AnalyzeSong`, `SlowVideo`, `ExportVideo`, `SongService`) y los puertos que necesitan.
-- `adapters/` — ffmpeg, rubberband, librosa, OpenCV, JSON, macOS (salida) y `gui`, `cli` (entrada).
+- `application/` — casos de uso (`AnalyzeSong`, `SlowVideo`, `ExportVideo`, `ExportPractice`, `SeparateStems`, `SongService`), el motor de la
+  Práctica (`LivePlayer`) y los puertos que necesitan.
+- `adapters/` — ffmpeg, rubberband (archivo y en vivo), Demucs, librosa, OpenCV, JSON, macOS (salida) y `gui`, `cli` (entrada).
 - `bootstrap.py` — único sitio que conecta puertos con adaptadores; elige por nombre el estirador de audio y el método de tempo
   (menú Archivo o `--stretch` / `--tempo`).
 

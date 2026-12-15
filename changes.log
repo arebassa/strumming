@@ -9,6 +9,26 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+### Añadido
+- **Modo «Práctica» (⌘6), PRD 0008 / ADR 0004:** para tocar encima de una canción ya preparada.
+  - **Stems:** el audio se separa en voz, guitarra, bajo, batería, piano y otros (Demucs `htdemucs_6s`) la primera vez que se entra, con
+    barra de progreso y cancelación; solo se guardan y se ofrecen los que suenan de verdad. PyTorch (~600 MB) no va en la app: se
+    instala bajo demanda, previa confirmación, en `~/Library/Application Support/Strumming/stems-env`. Los stems quedan en
+    `~/Library/Caches/strumming/stems`.
+  - **Audio propio:** el audio manda y el vídeo (mudo) le sigue. Rubber Band en tiempo real (motor fino) estira a cualquier velocidad
+    (25–150 %) sin cortes, también al cambiarla con el audio sonando, y con el mismo tono. Latencia ~46 ms, compensada.
+  - **Mezclador:** interruptor y volumen por stem y para el clic del metrónomo; doble clic = oír solo ese. Se recuerda por canción.
+  - **Subida progresiva:** escalones de velocidad (de X a Y, de Z en Z %) con N vueltas cada uno; una vuelta es el bucle marcado o, sin
+    bucle, la canción entera. Escalera con el escalón actual, «escalón 2 de 5 · vuelta 3 de 4 · después 80 %», saltar, reiniciar y
+    parar. El escalón se ve también en la etiqueta de velocidad sobre el vídeo.
+  - **Avanzado → umbral de silencio de los stems** (−80 a −30 dB, por defecto −60): decide qué stems se muestran. Se guardan los de
+    más de −80 dB, así que se puede bajar o subir el umbral sin volver a separar (las separaciones hechas antes se rehacen una vez).
+  - **Cuenta atrás** de un compás con el clic antes de empezar, y **«Ver el vídeo»** apagable (solo la superposición sobre fondo oscuro).
+  - **Exportar** con solo los stems elegidos (a sus volúmenes) y, opcionalmente, **la subida completa** en un solo vídeo (cada escalón
+    repetido sus vueltas, con el audio unido de forma continua y la etiqueta de escalón).
+- Pruebas: dominio de la Práctica, motor en vivo con estirador falso y con Rubber Band real, la ventana con sonido falso, la
+  exportación con ffmpeg real y (opcional, `STRUMMING_TEST_STEMS=<intérprete con demucs>`) la separación real.
+
 ### Cambiado
 - Los botones «Ajustar» y «Al bucle» de la barra de zoom son ahora iconos (lupas) con tooltip.
 

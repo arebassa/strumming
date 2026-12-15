@@ -25,6 +25,8 @@ QFrame#topbar { background: #232428; border-bottom: 1px solid #0e0e10; }
 QFrame#section { background: #232428; border: 1px solid #2f3138; border-radius: 8px; }
 QLabel#sectionTitle { color: #8d919b; font-size: 11px; font-weight: 600; letter-spacing: 1px; }
 QLabel#hint { color: #9a9ea8; }
+QPushButton#disclosure { background: transparent; border: none; color: #8d919b; font-weight: 600; text-align: left; padding: 4px 0; }
+QPushButton#disclosure:hover { color: #eceef2; }
 QLabel#nowchord { font-size: 44px; font-weight: 700; color: #ffffff; }
 QScrollArea { background: transparent; border: none; }
 QWidget#inspector { background: #1b1c1f; }
