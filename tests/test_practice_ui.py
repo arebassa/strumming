@@ -257,3 +257,32 @@ def test_loop_change_moves_the_audio_into_the_loop(tmp_path):
     w._clear_loop()
     assert pr.engine.loop is None
     w.close()
+
+
+def test_export_dialog_offers_the_practice_mix_and_the_ramp(tmp_path, monkeypatch):
+    from pathlib import Path
+    from strumming.adapters.gui.exporter import ExportDialog
+    from strumming.domain.practice import StairPlan
+    w, svc = make(tmp_path)
+    svc.set.tracks = {"guitar": Path("g.wav"), "vocals": Path("v.wav"), "bass": Path("b.wav")}
+    sel = w.practice.export_selection()                           # sin estar en la Práctica, con los stems ya en caché
+    assert sel[0] == {Path("g.wav"): 1.0} and sel[1] == "Guitarra 100 %"
+    w.set_workmode("practica"); w.practice_panel.rows["vocals"].check.setChecked(True); w.practice_panel.rows["vocals"].slider.setValue(35)
+    gains, label = w.practice.export_selection()
+    assert gains == {Path("g.wav"): 1.0, Path("v.wav"): 0.35} and label == "Guitarra 100 %, Voz 35 %"
+    w.video.write_bytes(b"x")
+    import strumming.adapters.gui.exporter as ex
+    from strumming.domain.timecodes import VideoInfo
+    monkeypatch.setattr(ex.bootstrap.services().probe, "info", lambda v: VideoInfo(320, 240, 30.0, 20.0, True, "", "", ""))
+    plan = StairPlan(60, 100, 10, 4)
+    d = ExportDialog(w.video, 100, None, w.overlay_cfg, True, False, w.settings, spans={}, stems_summary=label, ramp_plan=plan)
+    assert d.chk_stems.isEnabled() and "Voz 35 %" in d.chk_stems.toolTip() and not d.ramp
+    d.chk_ramp.setChecked(True)
+    assert d.ramp and not d.spin_speed.isEnabled() and "5 escalones" in d.lbl_summary.text()
+    # 20 s a 60, 70, 80, 90 y 100 %, 4 vueltas cada uno
+    total = sum(4 * 20 / (v / 100) for v in plan.steps())
+    from strumming.domain.timecodes import format_time
+    assert format_time(total) in d.lbl_summary.text()
+    d2 = ExportDialog(w.video, 100, None, w.overlay_cfg, True, False, w.settings, spans={})
+    assert not d2.chk_stems.isEnabled() and not d2.chk_ramp.isEnabled()          # sin stems ni plan, ninguna de las dos
+    w.close()

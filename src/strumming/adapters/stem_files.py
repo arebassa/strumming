@@ -46,6 +46,13 @@ class SoundFileAudio:
         sf.write(str(out), np.clip(acc, -1.0, 1.0), sr, subtype="PCM_24")
         return out
 
+    def fit(self, wav: Path, seconds: float, out: Path) -> Path:
+        x, sr = self.load(Path(wav))
+        n = int(round(seconds * sr))
+        y = x[:n] if len(x) >= n else np.concatenate([x, np.zeros((n - len(x), 2), np.float32)])
+        sf.write(str(out), y, sr, subtype="PCM_24")
+        return out
+
     def concat(self, parts: list[Path], out: Path) -> Path:
         chunks, sr0 = [], None
         for p in parts:

@@ -83,6 +83,9 @@ class MediaTool(Protocol):
 
     def mux(self, video: Path, wav: Path, out: Path) -> None: ...
 
+    def concat_av(self, videos: list[Path], wav: Path, out: Path) -> None:
+        """Une vídeos sin audio (misma codificación) en el orden dado y les pone `wav` como único audio."""
+
 
 @dataclass
 class ExportJob:
@@ -100,6 +103,7 @@ class ExportJob:
     stretched_wav: Optional[Path] = None      # audio ya estirado (si hay que ralentizar)
     click_wav: Optional[Path] = None          # clic del metrónomo para mezclar
     log_dir: Optional[Path] = None
+    no_audio: bool = False                    # sin audio (el audio se une aparte, p. ej. en la subida progresiva)
 
 
 class VideoComposer(Protocol):
@@ -165,6 +169,9 @@ class AudioFiles(Protocol):
 
     def concat(self, parts: list[Path], out: Path) -> Path:
         """Une WAV consecutivos, sin cortes entre ellos."""
+
+    def fit(self, wav: Path, seconds: float, out: Path) -> Path:
+        """`wav` recortado o completado con silencio hasta durar exactamente `seconds`."""
 
 
 class StreamStretcher(Protocol):

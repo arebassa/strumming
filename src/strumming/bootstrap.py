@@ -20,6 +20,7 @@ from .adapters import rubberband_live
 from .adapters.stem_files import SoundFileAudio
 from .adapters.strokes_tempo import StrokesTempo
 from .application.analyze_song import AnalyzeSong
+from .application.export_practice import ExportPractice
 from .application.export_video import ExportVideo
 from .application.live_player import LivePlayer
 from .application.separate_stems import SeparateStems
@@ -85,6 +86,7 @@ class Services:
     analyze: AnalyzeSong
     slow_video: SlowVideo
     export_video: ExportVideo
+    export_practice: ExportPractice
     songs: SongService
     desktop: MacDesktop
     stems: SeparateStems
@@ -99,14 +101,15 @@ def build(stretch: Optional[str] = None, tempo: Optional[str] = None) -> Service
     tempo_est = REGISTRY[TEMPO][tempo or _selected[TEMPO]]
     ff, audio, hand, video = FFmpeg(), LibrosaAudio(), OpenCVHand(), OpenCVVideo()
     repository = JsonSongRepository()
-    demucs = DemucsStems()
+    demucs, files = DemucsStems(), SoundFileAudio()
+    export = ExportVideo(ff, ff, stretcher, ff, files)
     return Services(
         probe=ff, inspector=video, audio=audio, hand=hand, repository=repository, stretcher=stretcher, tempo=tempo_est,
         analyze=AnalyzeSong(ff, video, audio, hand, tempo_est),
         slow_video=SlowVideo(ff, ff, stretcher, DEFAULTS[STRETCH]),
-        export_video=ExportVideo(ff, ff, stretcher, ff),
+        export_video=export, export_practice=ExportPractice(ff, export, ff, files),
         songs=SongService(repository, tempo_est), desktop=MacDesktop(),
-        stems=SeparateStems(ff, demucs, demucs), stem_installer=demucs, audio_files=SoundFileAudio(), live=LiveFactory(),
+        stems=SeparateStems(ff, demucs, demucs), stem_installer=demucs, audio_files=files, live=LiveFactory(),
     )
 
 

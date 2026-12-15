@@ -12,25 +12,47 @@ from typing import Callable, Optional
 from ..domain import quality as Q
 from ..domain.click import click_track, write_wav
 from ..domain.timecodes import frame_times, target_size
-from .ports import AudioStretcher, ExportJob, MediaTool, VideoComposer, VideoProbe
+from .ports import AudioFiles, AudioStretcher, ExportJob, MediaTool, VideoComposer, VideoProbe
 
 
 class ExportVideo:
-    def __init__(self, probe: VideoProbe, media: MediaTool, stretcher: AudioStretcher, composer: VideoComposer):
-        self.probe, self.media, self.stretcher, self.composer = probe, media, stretcher, composer
+    def __init__(self, probe: VideoProbe, media: MediaTool, stretcher: AudioStretcher, composer: VideoComposer,
+                 files: Optional[AudioFiles] = None):
+        self.probe, self.media, self.stretcher, self.composer, self.files = probe, media, stretcher, composer, files
+
+    def prepare_audio(self, video: Path, speed: float, start: float, span: float, tmp: Path,
+                      stem_mix: Optional[dict] = None) -> Optional[Path]:
+        """WAV del audio del tramo ya a `speed`: la mezcla de stems elegida (`stem_mix` = {archivo: ganancia}) o el audio del
+        vídeo. None si no hay audio que preparar."""
+        if stem_mix:
+            if self.files is None:
+                raise RuntimeError("Falta el lector de audio para mezclar stems.")
+            wav_in = self.files.mix(stem_mix, tmp / "a.wav", start=start, span=span)
+        elif self.probe.info(video).has_audio:
+            wav_in = tmp / "a.wav"
+            self.media.extract_audio(video, wav_in, start=start, span=span, first_stream=True)
+        else:
+            return None
+        if abs(speed - 1.0) <= 1e-6:
+            return wav_in
+        out = tmp / "a_slow.wav"
+        self.stretcher.stretch(wav_in, out, speed)
+        return out
 
     def run(self, video: str | Path, out: str | Path, *, speed: float = 1.0, start: float = 0.0,
             end: Optional[float] = None, max_height: Optional[int] = None,
             render: Optional[Callable[[int, float], Optional[bytes]]] = None,
             progress: Optional[Callable[[float, str], None]] = None,
             cancel: Optional[threading.Event] = None,
-            click: Optional[list] = None, quality: str = Q.DEFAULT) -> Path:
+            click: Optional[list] = None, quality: str = Q.DEFAULT, stem_mix: Optional[dict] = None,
+            with_audio: bool = True) -> Path:
         """Escribe en `out` un .mp4 (H.264 + AAC) con la capa mezclada.
 
         `render(i, t)` devuelve los píxeles BGRA (sin premultiplicar) de la capa del fotograma de salida `i`, cuyo
         instante en el vídeo ORIGINAL es `t`; None = fotograma transparente. `start`/`end` recortan un tramo
         (segundos del original). `click` = disparos del clic [(instante del original, sonido, volumen %)] que se mezclan en
-        el audio siguiendo a la imagen. Se escribe en un archivo temporal y solo se renombra si todo salió bien."""
+        el audio siguiendo a la imagen. `stem_mix` = {WAV de un stem: ganancia}: en lugar del audio del vídeo suena esa mezcla.
+        `with_audio=False` escribe solo la imagen (el audio se une aparte). Se escribe en un archivo temporal y solo se renombra si todo salió bien."""
         video, out = Path(video), Path(out)
         if not (0.1 <= speed <= 4.0):
             raise ValueError("speed debe estar entre 0.1 y 4.0")
@@ -47,15 +69,14 @@ class ExportVideo:
 
         with tempfile.TemporaryDirectory() as tmpd:
             tmp = Path(tmpd)
-            click_wav = write_wav(tmp / "click.wav", click_track(click, speed=speed, t0=start, span=span)) if click else None
+            click_wav = write_wav(tmp / "click.wav", click_track(click, speed=speed, t0=start, span=span)) if (click and with_audio) else None
             stretched = None
-            if info.has_audio and abs(speed - 1.0) > 1e-6:
+            if with_audio and (stem_mix or (info.has_audio and abs(speed - 1.0) > 1e-6)):
                 say(0.0, f"Estirando el audio ({self.stretcher.label}, tono conservado)…")
-                wav_in, stretched = tmp / "a.wav", tmp / "a_slow.wav"
-                self.media.extract_audio(video, wav_in, start=start, span=span, first_stream=True)
-                self.stretcher.stretch(wav_in, stretched, speed)
+                stretched = self.prepare_audio(video, speed, start, span, tmp, stem_mix)
             job = ExportJob(video=video, part=part, info=info, speed=speed, start=start, span=span, width=W, height=H,
-                            n_frames=n_frames, quality=quality, stretched_wav=stretched, click_wav=click_wav, log_dir=tmp)
+                            n_frames=n_frames, quality=quality, stretched_wav=stretched, click_wav=click_wav, log_dir=tmp,
+                            no_audio=not with_audio)
             self.composer.compose(job, render, say, cancel)
         part.replace(out)
         say(1.0, "Listo")

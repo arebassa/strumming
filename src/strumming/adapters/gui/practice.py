@@ -14,7 +14,7 @@ from PySide6.QtWidgets import QMessageBox
 
 from ... import bootstrap
 from ...domain import click as clickmod
-from ...domain.practice import CLICK, MixState, StairPlan, Stairs
+from ...domain.practice import CLICK, MixState, StairPlan, Stairs, stem_label
 from .workers import StemsWorker
 
 TICK_MS = 33
@@ -300,6 +300,22 @@ class PracticeController(QObject):
         """Vuelve a calcular los disparos del clic (tras cambiar la cuadrícula o sus ajustes)."""
         if self.engine:
             self.engine.set_clicks(self.win._click_events(0.0, None))
+
+    def export_selection(self):
+        """(mezcla para exportar {WAV: ganancia}, texto que la resume) con los stems y volúmenes de la Práctica, o None si la
+        canción aún no tiene stems separados. No hace falta estar en el modo Práctica."""
+        if not self.win.video:
+            return None
+        stems = self.stems or self._services().stems.cached(self.win.video)
+        if stems is None or not stems.present:
+            return None
+        mix = self.mix if (self.mix is not None and self.stems is not None) else MixState.from_dict(
+            self._load_state().get("mix", {}), stems.present)
+        gains = {stems.tracks[n]: g for n, g in mix.gains().items() if n != CLICK and g > 0 and n in stems.tracks}
+        if not gains:
+            return None
+        label = ", ".join(f"{stem_label(n)} {round(g * 100)} %" for n, g in mix.gains().items() if n != CLICK and g > 0 and n in stems.tracks)
+        return gains, label
 
     # ------------------------------------------------------------------ opciones
     def set_show_video(self, on: bool) -> None:
