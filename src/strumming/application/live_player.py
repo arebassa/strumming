@@ -31,6 +31,7 @@ class LivePlayer:
         self.ended = False
         self.loop: Optional[tuple[float, float]] = None
         self.wraps = 0                      # vueltas de bucle completadas (para la subida progresiva)
+        self._wrapped = False               # ya se dio la vuelta desde el último salto (para la posición oída)
         self.ipos = 0                       # por dónde se lee la entrada (muestras)
         self.pos = 0.0                      # posición de la fuente (s) correspondiente a lo que se acaba de entregar
         self._target: dict[str, float] = {k: 0.0 for k in tracks}
@@ -48,6 +49,11 @@ class LivePlayer:
         return self.n / self.sr
 
     @property
+    def counting(self) -> bool:
+        """¿Está sonando la cuenta atrás (la canción aún no ha empezado)?"""
+        return self._pre is not None
+
+    @property
     def latency_s(self) -> float:
         return self.st.latency / self.sr
 
@@ -59,7 +65,7 @@ class LivePlayer:
 
     def _heard(self, pos: float) -> float:
         t = pos - self.latency_s * self.speed
-        if self.loop and t < self.loop[0] and self.wraps > 0:
+        if self.loop and t < self.loop[0] and self._wrapped:
             t += self.loop[1] - self.loop[0]
         return min(max(t, 0.0), self.duration)
 
@@ -102,7 +108,7 @@ class LivePlayer:
     def _seek(self, t: float) -> None:
         t = min(max(float(t), 0.0), self.duration)
         self.ipos, self.pos, self.ended = int(t * self.sr), t, False
-        self.wraps = 0 if self.loop is None else self.wraps
+        self._wrapped = False
         self.st.reset()
         self._active.clear()
         self._pre = None
@@ -213,6 +219,7 @@ class LivePlayer:
             while self.pos >= b:
                 self.pos -= b - a
                 self.wraps += 1
+                self._wrapped = True
         elif self.pos >= self.duration + self.latency_s * self.speed:
             self.ended, self.playing = True, False
             self.pos = self.duration

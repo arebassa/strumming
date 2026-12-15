@@ -25,6 +25,8 @@ from . import icons
 from .theme import stylesheet
 from .menus import build_menu
 from .modes import DEFAULT_MODE, MODE_ICONS, WORK_MODES
+from .practice import PracticeController
+from .practice_panel import PracticePanel
 from .panels import (AnalysisPanel, BarsPanel, BlockEditPanel, GridPanel, MarkPanel, NamePanel, NowPanel, PatternLabel, SegmentsPanel,
                      SpeedPanel, TopBar, TransportStrip)
 from .widgets import section
@@ -141,6 +143,8 @@ class MainWindow(QMainWindow):
         self.mark_panel = MarkPanel(self.settings.value("snap_chords", True, type=bool))
         self.name_panel = NamePanel(float(self.settings.value("peek_s", 0.30)))
         self.segs_panel, self.now_panel = SegmentsPanel(), NowPanel()
+        self.practice_panel = PracticePanel(self.settings.value("practice/show_video", True, type=bool),
+                                            self.settings.value("practice/count_in", False, type=bool))
         for p in (self.top, self.transport, self.speed_panel, self.analysis_panel, self.grid_panel, self.block_panel, self.bars_panel,
                   self.mark_panel, self.name_panel, self.segs_panel, self.now_panel):
             vars(self).update(p.exposed())              # los controles quedan accesibles como atributos de la ventana
@@ -149,6 +153,7 @@ class MainWindow(QMainWindow):
         self.status = QLabel("Abre un vídeo para empezar.")
         self.segs_panel.where_of, self.segs_panel.fmt = self._where, self._fmt
         self._wire_controls()
+        self.practice = PracticeController(self)        # el modo Práctica: audio propio, mezclador y subida de velocidad
 
         self.timeline = Timeline()
         self.timeline.seekRequested.connect(self.seek_orig)
@@ -174,7 +179,8 @@ class MainWindow(QMainWindow):
                            sec("Cuadrícula e inicio", self.grid_panel, "rasgueos"),
                            sec("Ajustar en bloque", self.block_panel, "rasgueos"),
                            sec("Patrón dominante · ( ) = fantasma", self.pattern, "rasgueos"),
-                           sec("Compases (clic para ir)", self.bars_panel, "ver", "ralentizar", "rasgueos", stretch=1),
+                           sec("Compases (clic para ir)", self.bars_panel, "ver", "ralentizar", "rasgueos", "practica", stretch=1),
+                           sec("", self.practice_panel, "practica"),
                            sec("Marcar cambios", self.mark_panel, "marcar"),
                            sec("Nombrar", self.name_panel, "nombrar"),
                            sec("", self.segs_panel, "marcar", "nombrar", stretch=1)):
@@ -294,12 +300,19 @@ class MainWindow(QMainWindow):
     # ---------- utilidades de tiempo ----------
     def _factor(self) -> float:
         """Segundos de vídeo original por segundo de archivo cargado."""
+        if self.practice.active:                 # en la Práctica el vídeo es siempre el original
+            return 1.0
         return self.media_speed if self.mode.currentIndex() == MODE_QUALITY else 1.0
 
     def orig_pos(self) -> float:
+        if self.practice.active:                 # manda el audio propio
+            return self.practice.position()
         return self.player.position() / 1000.0 * self._factor()
 
     def seek_orig(self, t: float):
+        if self.practice.active:
+            self.practice.seek(t)
+            return
         self.player.setPosition(int(t / self._factor() * 1000))
 
     @property
@@ -365,6 +378,10 @@ class MainWindow(QMainWindow):
                 self._select_segment(segs[0].index, False)
         if key == "ver" and self.video:
             self._update_overlay()
+        if key == "practica":
+            self.practice.enter()
+        elif self.practice.entered:
+            self.practice.leave()
 
     def _apply_chord_row(self):
         k = self.workmode
@@ -824,17 +841,19 @@ class MainWindow(QMainWindow):
 
     def _real_speed(self) -> float:
         """Velocidad con la que suena ahora: la del archivo cargado (Calidad) o la de la casilla (Rápido, tiempo real)."""
+        if self.practice.active:
+            return self.practice.speed
         return self.media_speed if self.mode.currentIndex() == MODE_QUALITY else self.speed.value() / 100
 
     def _pending_speed(self) -> Optional[float]:
         """Velocidad pedida en la casilla que aún no se ha aplicado (solo en Calidad: ahí hay que pulsar «Aplicar»)."""
-        if self.mode.currentIndex() != MODE_QUALITY:
+        if self.practice.active or self.mode.currentIndex() != MODE_QUALITY:
             return None
         want = self.speed.value() / 100
         return want if abs(want - self.media_speed) > 1e-6 else None
 
     def _speed_info(self) -> SpeedInfo:
-        return SpeedInfo(self._real_speed(), self._pending_speed())
+        return SpeedInfo(self._real_speed(), self._pending_speed(), self.practice.ramp_note())
 
     def _update_speed_ui(self):
         """Pastilla de la franja y etiqueta sobre el vídeo: la velocidad real, y la pendiente si la hay."""
@@ -889,7 +908,9 @@ class MainWindow(QMainWindow):
         v = self.vol.value() / 100
         self.audio.setVolume(QAudio.convertVolume(v, QAudio.VolumeScale.LogarithmicVolumeScale,
                                                    QAudio.VolumeScale.LinearVolumeScale))
-        self.audio.setMuted(self.chk_mute.isChecked())
+        self.audio.setMuted(self.chk_mute.isChecked() or self.practice.active)     # en la Práctica suena el audio propio
+        self.practice.apply_volume(0.0 if self.chk_mute.isChecked() else QAudio.convertVolume(
+            v, QAudio.VolumeScale.LogarithmicVolumeScale, QAudio.VolumeScale.LinearVolumeScale))
         self.lbl_vol.setText(f"{self.vol.value()} %")
         self.settings.setValue("volume", self.vol.value())
         self.settings.setValue("muted", self.chk_mute.isChecked())
@@ -921,6 +942,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, e):
         """Al cerrar, las tareas en segundo plano se detienen antes: un hilo destruido en marcha aborta toda la aplicación."""
+        self.practice.shutdown()
         ws = ([self._worker] if self._worker else []) + list(self._orphans)
         for w in ws:
             if hasattr(w, "cancel"):
@@ -970,6 +992,7 @@ class MainWindow(QMainWindow):
         if not self._abandon_worker():
             return
         self._remember(path)
+        self.practice.before_video_change()
         self.player.pause()
         self.timeline.loop = None
         self._sel_seg = -1
@@ -992,6 +1015,7 @@ class MainWindow(QMainWindow):
             self._spans, self._bar_items, self._cur_bar = {}, {}, None
             self.status.setText("Vídeo abierto. Pulsa «Analizar» para detectar los rasgueos.")
         self.player.pause()
+        self.practice.after_video_change()
 
     def analyze(self, keep_manual: bool, roi=None):
         if not self.video or self._worker:
@@ -1049,6 +1073,7 @@ class MainWindow(QMainWindow):
         self._apply_chord_row()
         self._refresh_segments()
         self._update_overlay()
+        self.practice.refresh_clicks()
         if not keep_history:
             self._reset_history()
 
@@ -1229,6 +1254,9 @@ class MainWindow(QMainWindow):
 
     # ---------- reproducción ----------
     def toggle_play(self):
+        if self.practice.active:
+            self.practice.toggle()
+            return
         if self.player.playbackState() == QMediaPlayer.PlayingState:
             self.player.pause()
         else:
@@ -1236,17 +1264,32 @@ class MainWindow(QMainWindow):
             self.player.play()
 
     def _on_state(self, st):
-        self.btn_play.setIcon(icons.icon("pause" if st == QMediaPlayer.PlayingState else "play", "#ffffff"))
+        if self.practice.active:                 # el vídeo mudo se para y arranca solo: el icono lo decide el audio propio
+            return
+        self._set_play_icon(st == QMediaPlayer.PlayingState)
+
+    def _update_play_icon(self):
+        self._set_play_icon(self.practice.playing if self.practice.active else self.player.playbackState() == QMediaPlayer.PlayingState)
+
+    def _set_play_icon(self, playing: bool):
+        self.btn_play.setIcon(icons.icon("pause" if playing else "play", "#ffffff"))
 
     def _on_duration(self, ms):
         self.pos_slider.setRange(0, ms)
 
     def _on_position(self, ms):
+        if self.practice.active:                 # en la Práctica el reloj es el audio propio (ver practice.py)
+            return
         t = ms / 1000.0 * self._factor()
         loop = self.timeline.loop
         if loop and self.player.playbackState() == QMediaPlayer.PlayingState and t >= loop[1]:
             self.seek_orig(loop[0])
             return
+        self._advance(t, ms, with_click=True)
+
+    def _advance(self, t: float, ms=None, with_click: bool = False):
+        """Pone al día lo que depende del instante t (original): control de posición, tiempo, línea de tiempo, capa y clic."""
+        ms = int(t * 1000 / self._factor()) if ms is None else ms
         if not self._seeking:
             self.pos_slider.setValue(ms)
         self.lbl_time.setText(f"{self._fmt(t)} / {self._fmt(self.duration)}")
@@ -1254,6 +1297,8 @@ class MainWindow(QMainWindow):
         self._highlight_bar(t)
         self._highlight_segment(t)
         pos = self._update_overlay(t)
+        if not with_click:
+            return
         g = self.analysis.grid if self.analysis else None
         if g and pos and self.chk_metro.isChecked() and self.player.playbackState() == QMediaPlayer.PlayingState:
             if pos.k != self._last_beat:
@@ -1265,6 +1310,9 @@ class MainWindow(QMainWindow):
 
     def _slider_released(self):
         self._seeking = False
+        if self.practice.active:
+            self.practice.seek(self.pos_slider.value() / 1000.0)
+            return
         self.player.setPosition(self.pos_slider.value())
 
     def _skip_key(self, d: float):
@@ -1331,12 +1379,13 @@ class MainWindow(QMainWindow):
             self.seek_orig(nxt)
 
     def _loop_changed(self, loop):
-        pass                                                   # el bucle ya se ve en la línea de tiempo y en el botón de repetir
+        self.practice.loop_changed()                           # (el bucle ya se ve en la línea de tiempo y en el botón de repetir)
 
     def _clear_loop(self):
         self.timeline.loop = None
         self.timeline.update()
         self._update_repeat_ui()
+        self.practice.loop_changed()
 
     # ---- modo de repetición ----
     def _repeat_mode(self) -> str:

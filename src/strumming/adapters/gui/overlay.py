@@ -283,6 +283,7 @@ def paint_chord_overlay(p: QPainter, video: QRectF, cfg: OverlayConfig, info: Op
 class SpeedInfo:
     value: float                         # velocidad con la que suena ahora (1,0 = normal)
     pending: Optional[float] = None      # velocidad pedida y aún sin aplicar (solo en pantalla), o None
+    note: Optional[str] = None           # texto extra junto a la velocidad (p. ej. «escalón 2/5»)
 
 
 def speed_pct(v: float) -> str:
@@ -294,9 +295,9 @@ def speed_text(cfg: OverlayConfig, info: Optional[SpeedInfo]) -> Optional[str]:
     if info is None:
         return None
     pend = info.pending if (cfg.speed_pending and info.pending is not None) else None
-    if abs(info.value - 1.0) < 1e-6 and not cfg.speed_always and pend is None:
+    if abs(info.value - 1.0) < 1e-6 and not cfg.speed_always and pend is None and not info.note:
         return None
-    return speed_pct(info.value) + (f"  →  {speed_pct(pend)}" if pend is not None else "")
+    return speed_pct(info.value) + (f"  →  {speed_pct(pend)}" if pend is not None else "") + (f"  ·  {info.note}" if info.note else "")
 
 
 def paint_speed_overlay(p: QPainter, video: QRectF, cfg: OverlayConfig, info: Optional[SpeedInfo]) -> Optional[QRectF]:
