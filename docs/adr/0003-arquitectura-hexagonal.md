@@ -47,6 +47,10 @@ src/strumming/
    **La app (`packaging/build_app.sh`) solo se construye cuando el usuario lo pida**, al hacer una release; y **no se toca
    `/Applications`** salvo petición expresa (`--install`).
 
+## Restricción de uso
+`./strumming gui "vídeo"` (y el resto de órdenes del lanzador) **debe seguir funcionando al final de cada fase**: es como se prueba
+la app durante el desarrollo. Si el módulo de la CLI cambia de sitio, se actualiza `strumming` (el lanzador) en el mismo commit.
+
 ## Consecuencias
 - Más ficheros y algo de código de unión; a cambio, cualquier librería se sustituye en un solo sitio y el núcleo se prueba sin
   Qt, ffmpeg ni disco.
