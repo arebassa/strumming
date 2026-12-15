@@ -1,6 +1,6 @@
 # Fases (tracer bullets) del PRD 0001 y su estado
 
-> Las fases del PRD 0002 (acordes y pasadas) están en `0002-acordes-y-pasadas.md`; las del PRD 0003 (clic) en `0003-clic-del-metronomo.md`, las del 0004 (saltos y atajos) en `0004-saltos-y-ayuda-de-atajos.md` las del 0005 (indicador de velocidad) en `0005-indicador-de-velocidad.md`, las del 0008 (Práctica con stems) en `0008-practica-con-stems.md` y las del 0009 (secciones) en `0009-secciones.md`.
+> Las fases del PRD 0002 (acordes y pasadas) están en `0002-acordes-y-pasadas.md`; las del PRD 0003 (clic) en `0003-clic-del-metronomo.md`, las del 0004 (saltos y atajos) en `0004-saltos-y-ayuda-de-atajos.md` las del 0005 (indicador de velocidad) en `0005-indicador-de-velocidad.md`, las del 0008 (Práctica con stems) en `0008-practica-con-stems.md` las del 0009 (secciones) en `0009-secciones.md` y las del 0010 (cifrado de acordes) en `0010-cifrado-de-acordes.md`.
 
 Estado a 2026-12-13. «Verificado» = hay prueba automática o se comprobó con datos reales.
 HITL = necesita que una persona lo juzgue; se deja implementado pero **sin validar a ojo/oído**.
