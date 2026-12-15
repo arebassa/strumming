@@ -23,6 +23,7 @@ from .adapters.strokes_tempo import StrokesTempo
 from .application.analyze_song import AnalyzeSong
 from .application.export_practice import ExportPractice
 from .application.export_video import ExportVideo
+from .application.diagnostic_report import DiagnosticReport
 from .application.live_player import LivePlayers
 from .application.lyrics_sheet import LyricsSheet
 from .application.separate_stems import SeparateStems
@@ -83,6 +84,7 @@ class Services:
     audio_files: SoundFileAudio
     live: LivePlayers
     lyrics_sheet: LyricsSheet
+    diagnostic_report: DiagnosticReport
 
 
 def build(stretch: Optional[str] = None, tempo: Optional[str] = None) -> Services:
@@ -102,6 +104,7 @@ def build(stretch: Optional[str] = None, tempo: Optional[str] = None) -> Service
         songs=SongService(repository, tempo_est), desktop=MacDesktop(),
         stems=SeparateStems(ff, demucs, demucs), stem_installer=demucs, audio_files=files, live=LivePlayers(rubberband_live.RubberBandStreams()),
         lyrics_sheet=LyricsSheet(PlainTextFiles()),
+        diagnostic_report=DiagnosticReport(PlainTextFiles()),
     )
 
 

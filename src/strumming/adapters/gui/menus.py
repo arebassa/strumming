@@ -137,4 +137,6 @@ def build_menu(win) -> None:
     m = mb.addMenu("Ayuda")
     add(m, "Atajos de teclado…", win._show_shortcuts, "Ctrl+/")
     add(m, "Acerca de Strumming", win._show_about)
+    m.addSeparator()
+    add(m, "Exportar información de depuración…", win.diagnostics.open)
     win._update_history_buttons()

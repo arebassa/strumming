@@ -9,6 +9,12 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+### Añadido
+- **Informe de depuración:** Ayuda → «Exportar información de depuración…» guarda un archivo `.json` con la versión y el sistema, el vídeo y el
+  estado del reproductor, el modo y los paneles, el análisis completo (con el desvío de cada acorde respecto a su pulso), el historial de
+  deshacer, los ajustes y un registro de lo ocurrido (mensajes de estado, avisos de Qt, errores del reproductor y excepciones). Sirve para
+  adjuntarlo al contar un problema. Incluye rutas y la letra: conviene revisarlo antes de compartirlo.
+
 
 ## [0.4.2] - 2026-12-15
 

@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication
                                QHBoxLayout, QLabel, QListView, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QProgressBar, QDialog,
                                QMenu, QPushButton, QScrollBar, QSlider, QSpinBox, QToolButton, QToolTip, QVBoxLayout, QWidget)
 
-from . import icloud, icons
+from . import diagnostics, icloud, icons
 from .theme import stylesheet
 from .menus import build_menu
 from .modes import DEFAULT_MODE, MODE_ICONS, WORK_MODES
@@ -145,6 +145,7 @@ class MainWindow(QMainWindow):
 
         self.exporter = ExportController(self)
         self.lyrics_export = LyricsExportController(self)
+        self.diagnostics = diagnostics.DiagnosticsController(self)
         self.click_player = ClickPlayer(self.settings, self)     # el clic: un efecto de sonido por timbre, con su volumen propio
 
         # --- controles: cada panel construye los suyos (panels.py); aquí solo se conectan a la ventana ---
@@ -165,7 +166,7 @@ class MainWindow(QMainWindow):
             vars(self).update(p.exposed())              # los controles quedan accesibles como atributos de la ventana
         self.repeat_all = False
         self.btn_undo = QPushButton("Deshacer (⌘Z)")
-        self.status = QLabel("Abre un vídeo para empezar.")
+        self.status = diagnostics.LoggedLabel("Abre un vídeo para empezar.")
         self.segs_panel.where_of, self.segs_panel.fmt = self._where, self._fmt
         self._wire_controls()
         self.sections = SectionsController(self)        # secciones de la canción: guardar, navegar, editar
@@ -186,6 +187,7 @@ class MainWindow(QMainWindow):
 
         def sec(title, content, *modes, stretch=0):
             f = section(title, content)
+            f.setProperty("titulo", title)                          # para el informe de depuración
             self._panels[f] = set(modes)
             return f, stretch
 
@@ -1602,6 +1604,7 @@ def run(video: Optional[str] = None) -> int:
     if not QCoreApplication.organizationName():                  # ajustes propios: «Strumming» (en tests ya vienen puestos)
         QCoreApplication.setOrganizationName("Strumming"); QCoreApplication.setApplicationName("Strumming")
         boot.migrate_legacy_settings(QSettings())
+    diagnostics.install_hooks()
     win = MainWindow(video)
     app.installEventFilter(_FileOpenFilter(win))
     win.show()
