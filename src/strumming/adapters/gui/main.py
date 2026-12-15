@@ -22,6 +22,10 @@ from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication
                                QMenu, QPushButton, QScrollBar, QSlider, QSpinBox, QToolButton, QToolTip, QVBoxLayout, QWidget)
 
 from . import icons
+from .theme import stylesheet
+from .panels import (AnalysisPanel, BarsPanel, BlockEditPanel, GridPanel, MarkPanel, NamePanel, NowPanel, PatternLabel, SegmentsPanel,
+                     SpeedPanel, TopBar, TransportStrip)
+from .widgets import section
 from ...domain import chords as chordlib
 from ...domain.chord_reading import chord_info, song_start
 from ... import __version__, bootstrap
@@ -52,144 +56,6 @@ WORK_MODES = [("ver", "Ver"), ("ralentizar", "Ralentizar"), ("rasgueos", "Rasgue
               ("marcar", "Marcar acordes"), ("nombrar", "Nombrar acordes")]
 DEFAULT_MODE = "rasgueos"
 MODE_ICONS = {"ver": "👁", "ralentizar": "🐢", "rasgueos": "🎸", "marcar": "📍", "nombrar": "🏷"}
-_ICON_CSS = ("QToolButton{font-size:17px;padding:3px 7px;border-radius:6px;border:1px solid transparent;}"
-             "QToolButton:hover{background:rgba(128,128,128,40);}"
-             "QToolButton:checked{background:#2d7dff;color:white;}")
-
-
-APP_QSS = """
-* { color: #d7d9de; }
-QMainWindow, QDialog { background: #1b1c1f; }
-QToolTip { background: #2e3036; color: #eceef2; border: 1px solid #44474f; padding: 4px 6px; }
-QMenu { background: #2e3036; color: #eceef2; border: 1px solid #44474f; border-radius: 6px; padding: 4px; }
-QMenu::item { padding: 6px 18px; border-radius: 4px; }
-QMenu::item:selected { background: #2b4a85; color: #ffffff; }
-QMenu::item:disabled { color: #7d818b; }
-QMenu::separator { height: 1px; background: #44474f; margin: 4px 6px; }
-QFrame#topbar { background: #232428; border-bottom: 1px solid #0e0e10; }
-QFrame#section { background: #232428; border: 1px solid #2f3138; border-radius: 8px; }
-QLabel#sectionTitle { color: #8d919b; font-size: 11px; font-weight: 600; letter-spacing: 1px; }
-QLabel#hint { color: #9a9ea8; }
-QLabel#nowchord { font-size: 44px; font-weight: 700; color: #ffffff; }
-QScrollArea { background: transparent; border: none; }
-QWidget#inspector { background: #1b1c1f; }
-QPushButton { background: #2e3036; border: 1px solid #3a3c44; border-radius: 5px; padding: 5px 11px; }
-QWidget#inspector QPushButton { padding: 4px 6px; }
-QToolButton#pico, QToolButton#picomark { color: #eceef2; font-weight: 600; }
-QToolButton#pico::menu-indicator { image: none; width: 0; }
-QToolButton#pico { background: #2a2c31; border: 1px solid #3a3c44; border-radius: 8px; padding: 8px; }
-QToolButton#pico:hover { background: #383b43; }
-QToolButton#pico:checked { background: #2b4a85; border-color: #3b78f0; }
-QToolButton#picomark { background: #7b3fc4; border: none; border-radius: 8px; padding: 8px; }
-QToolButton#picomark:hover { background: #9255de; }
-QToolButton#picomark:pressed { background: #5a2a96; }
-QToolButton#segbtn { background: #2a2c31; border: 1px solid #3a3c44; border-radius: 7px; padding: 6px; }
-QToolButton#segbtn:hover { background: #383b43; }
-QToolButton#segbtn:pressed { background: #25272c; }
-QToolButton#segbtn:disabled { background: #202125; border-color: #2c2e34; }
-QFrame#listfoot { background: #1e2024; border: 1px solid #2f3138; border-top: none; border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; }
-QLabel#listsummary { color: #8d919b; font-size: 12px; }
-QLabel#phelp { color: #9a9ea8; font-size: 12px; }
-QPushButton:hover { background: #383b43; }
-QPushButton:pressed { background: #25272c; }
-QPushButton:disabled { color: #5d6068; border-color: #2f3138; }
-QPushButton#tab { background: transparent; border: none; border-bottom: 2px solid transparent; border-radius: 0;
-                  padding: 14px 13px 12px 13px; color: #9a9ea8; font-weight: 500; }
-QPushButton#tab:hover { color: #ffffff; }
-QPushButton#tab:checked { color: #ffffff; border-bottom: 2px solid #3b78f0; }
-QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox { background: #17181b; border: 1px solid #3a3c44; border-radius: 5px; padding: 4px 8px; }
-QComboBox { combobox-popup: 0; }
-QComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: center right; width: 26px; border: none; background: transparent; }
-QComboBox::down-arrow { image: url(@DOWN@); width: 16px; height: 16px; }
-QSpinBox, QDoubleSpinBox { padding-right: 22px; }
-QSpinBox::up-button, QDoubleSpinBox::up-button { subcontrol-origin: border; subcontrol-position: top right; width: 20px; border: none; background: transparent; }
-QSpinBox::down-button, QDoubleSpinBox::down-button { subcontrol-origin: border; subcontrol-position: bottom right; width: 20px; border: none; background: transparent; }
-QSpinBox::up-arrow, QDoubleSpinBox::up-arrow { image: url(@UP@); width: 14px; height: 14px; }
-QSpinBox::down-arrow, QDoubleSpinBox::down-arrow { image: url(@DOWN@); width: 14px; height: 14px; }
-QSpinBox::up-button:hover, QSpinBox::down-button:hover, QDoubleSpinBox::up-button:hover, QDoubleSpinBox::down-button:hover { background: #33353b; }
-QComboBox QAbstractItemView { background: #232428; border: 1px solid #3a3c44; border-radius: 6px; padding: 4px; outline: none;
-                              selection-background-color: #2b4a85; selection-color: #ffffff; }
-QComboBox QAbstractItemView::item { min-height: 26px; padding: 2px 8px; border-radius: 4px; }
-QTreeWidget, QListWidget { background: #17181b; border: 1px solid #2f3138; border-radius: 6px; alternate-background-color: #1c1d21; outline: none; }
-QListWidget::item, QTreeWidget::item { padding: 2px 4px; }
-QHeaderView::section { background: #1b1c1f; color: #8d919b; border: none; border-bottom: 1px solid #2f3138; padding: 4px 6px; font-weight: 600; font-size: 11px; }
-QListWidget::item:selected, QTreeWidget::item:selected { background: #2b4a85; color: #ffffff; }
-QSlider::groove:horizontal { height: 3px; background: #3a3c44; border-radius: 1px; }
-QSlider::sub-page:horizontal { background: #3b78f0; border-radius: 1px; }
-QSlider::handle:horizontal { width: 12px; height: 12px; margin: -5px 0; border-radius: 6px; background: #d7d9de; }
-QProgressBar { background: #17181b; border: 1px solid #3a3c44; border-radius: 4px; text-align: center; height: 14px; }
-QProgressBar::chunk { background: #3b78f0; border-radius: 3px; }
-QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
-QScrollBar::handle:vertical { background: #3a3c44; border-radius: 5px; min-height: 24px; }
-QScrollBar:horizontal { background: transparent; height: 10px; margin: 0; }
-QScrollBar::handle:horizontal { background: #3a3c44; border-radius: 5px; min-width: 24px; }
-QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
-QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
-QSplitter::handle { background: #0e0e10; }
-QToolButton[proto="ic"] { background: transparent; border: none; border-radius: 6px; padding: 6px; }
-QToolButton[proto="ic"]:hover { background: #33353b; }
-QToolButton[proto="ic"]:checked { background: #2b4a85; }
-QTabWidget::pane { border: none; }
-QTabBar::tab { background: #232428; color: #8d919b; border: 1px solid #2f3138; border-bottom: none; padding: 6px 16px; margin-right: 2px; border-top-left-radius: 6px; border-top-right-radius: 6px; }
-QTabBar::tab:selected { background: #2b4a85; color: #ffffff; }
-QTabBar::tab:hover:!selected { background: #2e3036; }
-QToolButton#speedpill { background: #2a2c31; border: 1px solid #3a3c44; border-radius: 10px; padding: 2px 10px; color: #8d919b; font-size: 12px; font-weight: 700; }
-QToolButton#speedpill[slow="true"] { background: #3a2d10; border-color: #f0a020; color: #f0a020; }
-QToolButton#skip { background: #2a2c31; border: 1px solid #3a3c44; border-radius: 6px; padding: 3px 6px; color: #d7d9de; font-size: 12px; }
-QToolButton#skip:hover { background: #383b43; }
-QToolButton#skip:pressed { background: #25272c; }
-QPushButton#round { background: #3b78f0; border: none; border-radius: 18px; padding: 0; }
-QPushButton#round:hover { background: #5a8ff5; }
-QFrame#strip { background: #202125; border-top: 1px solid #0e0e10; border-bottom: 1px solid #0e0e10; }
-QFrame#vsep { background: #3a3c44; max-width: 1px; min-width: 1px; }
-QLabel#mono { font-family: Menlo; font-size: 12px; color: #8fb4ff; }
-QCheckBox { spacing: 8px; }
-QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid #4a4d57; border-radius: 4px; background: #17181b; }
-QCheckBox::indicator:hover { border-color: #3b78f0; }
-QCheckBox::indicator:checked { background: #3b78f0; border-color: #3b78f0; image: url(@CHECK@); }
-QToolButton[nudge="true"] { background: #2a2c31; border: 1px solid #3a3c44; border-radius: 3px; color: #d7d9de; padding: 0; font-size: 12px; font-weight: 700; }
-QToolButton[nudge="true"]:hover { background: #383b43; border-color: #3b78f0; }
-QToolButton[nudge="true"]:pressed { background: #2b4a85; }
-QRadioButton { spacing: 8px; }
-QRadioButton::indicator { width: 16px; height: 16px; border: 1px solid #5a5e69; border-radius: 9px; background: #17181b; }
-QRadioButton::indicator:hover { border-color: #3b78f0; }
-QRadioButton::indicator:checked { border-color: #3b78f0; background: qradialgradient(cx:.5, cy:.5, radius:.5, fx:.5, fy:.5,
-    stop:0 #ffffff, stop:0.42 #ffffff, stop:0.5 #3b78f0, stop:1 #3b78f0); }
-QRadioButton::indicator:disabled { border-color: #34363d; background: #1b1c1f; }
-QRadioButton:disabled { color: #6b6f7a; }
-QLabel#muted { color: #8d919b; }
-QLabel#sect { color: #8d919b; font-size: 11px; font-weight: 700; }
-"""
-
-
-def _check_icon() -> str:
-    """Marca de verificación blanca para las casillas (se dibuja una vez y se guarda en el directorio temporal)."""
-    from PySide6.QtGui import QPainter, QPen, QPixmap
-    path = Path(tempfile.gettempdir()) / "strumming_check.png"
-    if not path.exists():
-        pm = QPixmap(16, 16); pm.fill(Qt.transparent)
-        p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing)
-        p.setPen(QPen(QColor("white"), 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-        p.drawPolyline([QPoint(4, 8), QPoint(7, 11), QPoint(12, 5)]); p.end()
-        pm.save(str(path))
-    return path.as_posix()
-
-
-def _chevron(up: bool) -> str:
-    """Flecha pequeña (⌃ / ⌄) para desplegables y casillas numéricas; se dibuja una vez en el directorio temporal."""
-    from PySide6.QtGui import QPainter, QPen, QPixmap
-    path = Path(tempfile.gettempdir()) / f"strumming_chevron_{'up' if up else 'down'}.png"
-    if not path.exists():
-        pm = QPixmap(16, 16); pm.fill(Qt.transparent)
-        p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing)
-        p.setPen(QPen(QColor("#9a9ea8"), 1.8, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-        y0, y1 = (10, 6) if up else (6, 10)
-        p.drawPolyline([QPoint(4, y0), QPoint(8, y1), QPoint(12, y0)]); p.end()
-        pm.save(str(path))
-    return path.as_posix()
-
-
-
 def undoable(label: str, key: Optional[str] = None):
     """La acción completa cuenta como UN paso del historial (aunque guarde varias veces por dentro)."""
     def deco(fn):
@@ -214,28 +80,13 @@ def undoable(label: str, key: Optional[str] = None):
 
 
 
-def icon_button(icon: str, tip: str, checkable: bool = False) -> QToolButton:
-    """Botón compacto de solo icono, con la explicación en el tooltip (y como nombre accesible).
-
-    `icon` es el nombre de un icono vectorial (icons.KINDS); si no lo es, se usa como texto (＋, 🗑…)."""
-    b = QToolButton(); b.setCheckable(checkable)
-    b.setToolTip(tip); b.setAccessibleName(tip.split(" (")[0]); b.setAutoRaise(False); b.setCursor(Qt.PointingHandCursor)
-    b.setFocusPolicy(Qt.NoFocus)
-    if icon in icons.KINDS:
-        b.setIcon(icons.icon(icon)); b.setIconSize(QSize(20, 20)); b.setProperty("proto", "ic")
-    else:
-        b.setText(icon); b.setStyleSheet(_ICON_CSS)
-    return b
-
-
-
 class MainWindow(QMainWindow):
     def __init__(self, video: Optional[str] = None):
         super().__init__()
         self.setWindowTitle("Strumming")
         self.resize(1320, 880)
         self.setMinimumSize(1060, 700)
-        self.setStyleSheet(APP_QSS.replace("@CHECK@", _check_icon()).replace("@UP@", _chevron(True)).replace("@DOWN@", _chevron(False)))
+        self.setStyleSheet(stylesheet())
         self.video: Optional[Path] = None
         self.analysis: Optional[Analysis] = None
         self.media_speed = 1.0      # velocidad del archivo cargado (modo calidad)
@@ -284,88 +135,21 @@ class MainWindow(QMainWindow):
         self._click_dir = Path(tempfile.mkdtemp(prefix="strumming_click_"))
         self._click_global = self._load_click_default()
 
-        # --- controles ---
-        self.btn_open = icon_button("open", "Abrir vídeo… (⌘O)"); self.btn_open.clicked.connect(self.open_dialog)
-        self.btn_analyze = QPushButton("Analizar"); self.btn_analyze.clicked.connect(lambda: self.analyze(False))
-        self.btn_reanalyze = QPushButton("Reanalizar")
-        self.btn_reanalyze.setToolTip("Vuelve a analizar el audio conservando las correcciones que ya hiciste a mano")
-        self.btn_reanalyze.clicked.connect(lambda: self.analyze(True))
-        self.btn_roi = QPushButton("Marcar mano…"); self.btn_roi.clicked.connect(self.mark_roi)
-        self.vol = QSlider(Qt.Horizontal); self.vol.setRange(0, 100); self.vol.setFixedWidth(110)
-        self.vol.setToolTip("Volumen de la reproducción")
-        self.vol.setValue(int(self.settings.value("volume", 100)))
-        self.vol.valueChanged.connect(self._volume_changed)
-        self.chk_mute = icon_button("mute", "Silenciar", True)
-        self.chk_mute.setChecked(self.settings.value("muted", False, type=bool))
-        self.chk_mute.toggled.connect(self._volume_changed)
-        self.lbl_vol = QLabel("")
-        self.btn_play = QPushButton(); self.btn_play.setObjectName("round"); self.btn_play.setFixedSize(36, 36)
-        self.btn_play.setIconSize(QSize(18, 18)); self.btn_play.setCursor(Qt.PointingHandCursor); self.btn_play.setFocusPolicy(Qt.NoFocus)
-        self.btn_play.setIcon(icons.icon("play", "#ffffff")); self.btn_play.clicked.connect(self.toggle_play)
-        self.pos_slider = QSlider(Qt.Horizontal)
-        self.pos_slider.sliderPressed.connect(lambda: setattr(self, "_seeking", True))
-        self.pos_slider.sliderReleased.connect(self._slider_released)
-        self.lbl_time = QLabel("0:00.0 / 0:00.0")
-
-        self.mode = QComboBox(); self.mode.setView(QListView())
-        self.mode.addItems(["Calidad (renderizado previo)", "Rápido (tiempo real)"])
-        self.mode.currentIndexChanged.connect(self._mode_changed)
-        self.speed = QSpinBox(); self.speed.setRange(25, 150); self.speed.setSuffix(" %"); self.speed.setValue(100)
-        self.speed.setSingleStep(1); self.speed.setKeyboardTracking(True); self.speed.setFixedWidth(96)
-        self.speed.setToolTip("Velocidad en %. Escribe un valor o usa ↑ ↓ (de 1 en 1)")
-        self.speed.valueChanged.connect(self._speed_label)
-        self.btn_apply = QPushButton("Aplicar velocidad"); self.btn_apply.clicked.connect(self.apply_speed)
-        self.btn_clear = QPushButton("Vaciar caché"); self.btn_clear.clicked.connect(self.clear_cache_clicked)
-        self.progress = QProgressBar(); self.progress.setVisible(False)
-        self.status = QLabel("Abre un vídeo para empezar.")
-
-        self.bpm = QDoubleSpinBox(); self.bpm.setRange(30, 300); self.bpm.setDecimals(1)
-        self.bar = QSpinBox(); self.bar.setRange(1, 12); self.bar.setValue(4)
-        self.subs = QSpinBox(); self.subs.setRange(1, 4); self.subs.setValue(2)
-        self.first = QDoubleSpinBox(); self.first.setRange(-10, 3600); self.first.setDecimals(2); self.first.setSingleStep(0.01)
-        for w in (self.bpm, self.bar, self.subs, self.first):
-            w.valueChanged.connect(self._grid_edited)
-        def start_buttons():
-            main = QPushButton("🏁 La canción empieza aquí"); main.clicked.connect(self._set_first)
-            main.setToolTip("Fija la posición actual como el inicio de la canción (tecla I): pulso 1 del compás 1, "
-                            "arranque del metrónomo —sonoro y visual— y comienzo del primer acorde. "
-                            "Se puede arrastrar la bandera «Inicio» de la línea de tiempo.")
-            z = QPushButton("0 s"); z.clicked.connect(self._start_at_zero)
-            z.setToolTip("Al principio del vídeo: la canción empieza en el segundo 0 (sin pausa previa)")
-            f = QPushButton("1.er rasgueo"); f.clicked.connect(self._start_at_first_strum)
-            f.setToolTip("En el primer rasgueo: la canción empieza en el primer rasgueo detectado")
-            return main, z, f
-        self.btn_first, self.btn_start0, self.btn_start_strum = start_buttons()
-        self.btn_unanchor = QPushButton("Auto"); self.btn_unanchor.clicked.connect(self._unanchor)
-        self.btn_unanchor.setToolTip("Inicio automático. Quita el inicio fijado: la canción empieza en lo primero que ocurre (rasgueo o acorde)")
-        self.chk_quant = QCheckBox("Cuantizada"); self.chk_quant.setChecked(True)
-        self.chk_quant.setToolTip("Vista cuantizada: dibuja cada rasgueo en su posición de la cuadrícula")
-        self.chk_quant.toggled.connect(self._quant_toggled)
-        self.chk_metro = icon_button("pulse", "Clic: metrónomo sonoro al reproducir (clic derecho o el botón de al lado: ajustes)", True)
-        self.btn_click_cfg = icon_button("gear", "Ajustes del clic: sonido y volumen de cada hueco del compás")
-        self.btn_click_cfg.setIconSize(QSize(16, 16)); self.btn_click_cfg.clicked.connect(self.open_click_settings)
-        self.chk_metro.setContextMenuPolicy(Qt.CustomContextMenu)
-        self.chk_metro.customContextMenuRequested.connect(lambda *_: self.open_click_settings())
-        # modo de repetición: sin repetir · repetir todo el vídeo · bucle de tramo (este último lo fija el tramo elegido)
+        # --- controles: cada panel construye los suyos (panels.py); aquí solo se conectan a la ventana ---
+        self.top = TopBar(WORK_MODES, self.overlay_cfg)
+        self.transport = TransportStrip(int(self.settings.value("volume", 100)), self.settings.value("muted", False, type=bool))
+        self.speed_panel, self.analysis_panel, self.grid_panel = SpeedPanel(), AnalysisPanel(), GridPanel()
+        self.block_panel, self.bars_panel, self.pattern = BlockEditPanel(), BarsPanel(), PatternLabel()
+        self.mark_panel = MarkPanel(self.settings.value("snap_chords", True, type=bool))
+        self.name_panel = NamePanel(float(self.settings.value("peek_s", 0.30)))
+        self.segs_panel, self.now_panel = SegmentsPanel(), NowPanel()
+        for p in (self.top, self.transport, self.speed_panel, self.analysis_panel, self.grid_panel, self.block_panel, self.bars_panel,
+                  self.mark_panel, self.name_panel, self.segs_panel, self.now_panel):
+            vars(self).update(p.exposed())              # los controles quedan accesibles como atributos de la ventana
         self.repeat_all = False
-        self.btn_repeat = icon_button("repeat_off", "Sin repetir"); self.btn_repeat.clicked.connect(self._click_repeat)
-        self.repeat_dots = QLabel(); self.repeat_dots.setTextFormat(Qt.RichText)
-        self.btn_flip = QPushButton("↑↓")
-        self.btn_flip.setToolTip("Invertir ↑↓: cambia ↑ por ↓ (y al revés) en todos los rasgueos, o solo en el bucle si hay uno")
-        self.btn_flip.clicked.connect(self._flip_directions)
-        self.btn_bar_l = QPushButton("◀ compás"); self.btn_bar_r = QPushButton("compás ▶")
-        for b, d in ((self.btn_bar_l, -1), (self.btn_bar_r, 1)):
-            b.setToolTip("Mueve el inicio de los compases una posición de la cuadrícula")
-            b.clicked.connect(lambda _=False, d=d: self._shift_bar_start(d))
-        self.btn_sh_l = QPushButton("◀ 10 ms"); self.btn_sh_r = QPushButton("10 ms ▶")
-        for b, d in ((self.btn_sh_l, -1), (self.btn_sh_r, 1)):
-            b.setToolTip("Desplaza en bloque los rasgueos (todos, o solo los del bucle si hay uno)")
-            b.clicked.connect(lambda _=False, d=d: self._shift_strums(d * 0.010))
-
-        self.bars = RowTable(["Compás", "Inicio"], stretch=1)       # dos columnas a la izquierda, como se leen
-        self.bars.setFont(QFont("Menlo", 11))
-        self.bars.setMinimumHeight(84)
-        self.bars.itemClicked.connect(self._bar_clicked)
+        self.btn_undo = QPushButton("Deshacer (⌘Z)")
+        self.status = QLabel("Abre un vídeo para empezar.")
+        self._wire_controls()
 
         self.timeline = Timeline()
         self.timeline.seekRequested.connect(self.seek_orig)
@@ -375,216 +159,27 @@ class MainWindow(QMainWindow):
         self.timeline.viewChanged.connect(self._sync_scrollbar)
         self.tl_scroll = QScrollBar(Qt.Horizontal)
         self.tl_scroll.valueChanged.connect(lambda v: self.timeline.set_view_start(v / 100.0))
-        self.pattern = QLabel("")
-        f = QFont("Menlo"); f.setPointSize(13); self.pattern.setFont(f)
-        self.pattern.setTextInteractionFlags(Qt.TextSelectableByMouse)
-
-        # --- acordes ---
-        self.chk_chords_hud = icon_button("note", "Acordes sobre el vídeo", True); self.chk_chords_hud.setChecked(self.overlay_cfg.chord_enabled)
-        self.chk_chords_hud.toggled.connect(self._chord_hud_toggled)
-        self.chk_next = icon_button("next", "Avisar del acorde siguiente y los pulsos que faltan (solo si el siguiente tramo tiene nombre)", True)
-        self.chk_next.setChecked(self.overlay_cfg.chord_next)
-        self.chk_next.toggled.connect(self._chord_next_toggled)
-        def tool(kind, tip, obj="pico", checkable=False, color=None):
-            t = QToolButton(); t.setObjectName(obj); t.setIcon(icons.icon(kind, color or icons.FG)); t.setIconSize(QSize(20, 20))
-            t.setToolTip(tip); t.setAccessibleName(tip.split(" (")[0]); t.setCheckable(checkable)
-            t.setCursor(Qt.PointingHandCursor); t.setFocusPolicy(Qt.NoFocus)
-            return t
-        self.btn_mark = tool("dot", "Marcar un cambio de acorde en este instante (C)", "picomark", color="#ffffff")
-        self.btn_mark.clicked.connect(self._mark_chord)
-        self.chk_snap = tool("grid", "Imán: los cambios se pegan al pulso más cercano", checkable=True)
-        self.chk_snap.setChecked(self.settings.value("snap_chords", True, type=bool))
-        self.chk_snap.toggled.connect(self._snap_toggled)
-        self.btn_start = tool("flag", "Fija el inicio de la canción (I)")
-        self.btn_start.setPopupMode(QToolButton.InstantPopup)
-        for _b, _txt in ((self.btn_mark, "Marcar"), (self.chk_snap, "Imán"), (self.btn_start, "Inicio  ▾")):
-            _b.setText(_txt); _b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-        _sm = QMenu(self.btn_start)
-        for _txt, _slot in (("Aquí, en la posición actual del vídeo  (I)", self._set_first),
-                            ("Al principio del vídeo (0 s)", self._start_at_zero),
-                            ("En el primer rasgueo detectado", self._start_at_first_strum)):
-            _sm.addAction(_txt).triggered.connect(lambda _c=False, f=_slot: f())
-        self.btn_start.setMenu(_sm)
-        self._start_trio_mark = (self.btn_start,)
-        self.btn_undo = QPushButton("Deshacer (⌘Z)"); self.btn_undo.clicked.connect(self.undo)
-        self.btn_undo_icon = icon_button("undo", "Deshacer (⌘Z)"); self.btn_undo_icon.clicked.connect(self.undo)
-        self.btn_redo_icon = icon_button("redo", "Rehacer (⇧⌘Z)"); self.btn_redo_icon.clicked.connect(self.redo)
-        self.segs_label = QLabel("Tramos de acorde (clic para ir)"); self.segs_label.setWordWrap(True)
-        self.segs_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        self.seg_now = QLabel("")
-        self.seg_now.setStyleSheet("font-weight:bold;"); self.seg_now.setWordWrap(True)
-        self.seg_now.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        self.segs_list = SegTable(["", "Nº", "Acorde", "C/P", "Tiempo", "Mover"], stretch=2, tooltips={
-            3: "C/P: compás y pulso de la cuadrícula donde empieza el tramo (6.2 = compás 6, pulso 2)",
-            4: "Instante del vídeo en el que empieza el tramo",
-            5: "Mueve el cambio de acorde al pulso anterior (‹) o siguiente (›)"}, right=(1, 3, 4), resizable=True)
-        self.chk_cascade = QCheckBox("Arrastrar los siguientes")
-        self.chk_cascade.setToolTip("Al mover un cambio con ‹ ›, mueve igual todos los posteriores: conservan su posición relativa. "
-                                    "No se recuerda al cerrar la aplicación.")
-        self.segs_list.setFont(QFont("Menlo", 11)); self.segs_list.setMinimumHeight(180)
-        self.segs_list.itemClicked.connect(lambda it: self._select_segment(self.segs_list.row(it) + self._k0, True))
-        self.segs_list.setContextMenuPolicy(Qt.CustomContextMenu)
-        self.segs_list.customContextMenuRequested.connect(self._segs_menu)
-        self.segs_list.deleteRequested.connect(self._delete_selected_chord)
-        self.btn_insert = tool("plus", "Insertar un cambio de acorde en la posición actual del vídeo (ajustado a la cuadrícula "
-                                       "si esa opción está activa). Divide el tramo en el que estás", "segbtn")
-        self.btn_insert.clicked.connect(self._insert_chord_here)
-        self.btn_delete = tool("trash", "Borrar el cambio de acorde elegido (⌫): su tramo se une al anterior. "
-                                       "Se puede deshacer con ⌘Z", "segbtn")
-        self.btn_delete.clicked.connect(self._delete_selected_chord)
-        self.btn_del_prior = QPushButton("Borrar los cambios anteriores al inicio")
-        self.btn_del_prior.clicked.connect(self._delete_prior_chords)
-        self.btn_del_prior.setVisible(False)
-        self.btn_del_prior.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
-        self.name_edit = QLineEdit(); self.name_edit.setPlaceholderText("Acorde (Am, G7, Fmaj7, N.C.…) y Enter")
-        self.name_model = QStringListModel(chordlib.COMMON)
-        self.completer = QCompleter(self.name_model, self)
-        self.completer.setCaseSensitivity(Qt.CaseInsensitive); self.completer.setFilterMode(Qt.MatchStartsWith)
-        self.completer.setCompletionMode(QCompleter.PopupCompletion)
-        self.name_edit.setCompleter(self.completer)
-        self.name_edit.returnPressed.connect(self._commit_name)
-        self.completer.activated.connect(lambda _t: self._commit_name())
-        self.btn_nc = QPushButton("N.C."); self.btn_nc.setToolTip("Sin acorde")
-        self.btn_nc.clicked.connect(lambda: (self.name_edit.setText(chordlib.NC), self._commit_name()))
-        self.spin_peek = QDoubleSpinBox(); self.spin_peek.setRange(0.0, 1.5); self.spin_peek.setSingleStep(0.05)
-        self.spin_peek.setDecimals(2); self.spin_peek.setSuffix(" s")
-        self.spin_peek.setValue(float(self.settings.value("peek_s", 0.30)))
-        self.spin_peek.valueChanged.connect(lambda v: self.settings.setValue("peek_s", v))
-        self.spin_peek.setToolTip("Al elegir un tramo para nombrarlo, el vídeo se detiene esta fracción de segundo DESPUÉS de "
-                                  "su inicio, cuando la mano ya ha llegado al acorde (en el instante exacto del cambio "
-                                  "suele verse todavía el acorde anterior). El bucle sigue abarcando todo el tramo.")
-        self.btn_unnamed = QPushButton("Siguiente sin asignar (⌘U)"); self.btn_unnamed.clicked.connect(self._goto_unnamed)
 
         # --- disposición: barra superior, vídeo + panel de opciones del modo, línea de tiempo, pie ---
         self._panels: dict = {}
 
-        def section(title, content, *modes):
-            f = QFrame(); f.setObjectName("section")
-            v = QVBoxLayout(f); v.setContentsMargins(12, 8, 12, 10); v.setSpacing(6)
-            if title:
-                h = QLabel(title.upper()); h.setObjectName("sectionTitle"); v.addWidget(h)
-            if isinstance(content, QLayout):
-                v.addLayout(content)
-            else:
-                v.addWidget(content)
+        def sec(title, content, *modes, stretch=0):
+            f = section(title, content)
             self._panels[f] = set(modes)
-            return f
+            return f, stretch
 
-        def hbox(*widgets, stretch=None):
-            l = QHBoxLayout(); l.setSpacing(6)
-            for i, w in enumerate(widgets):
-                l.addWidget(w, 1 if stretch == i else 0)
-            return l
-
-        bar_f = QFrame(); bar_f.setObjectName("topbar"); bar_f.setFixedHeight(50)
-        top = QHBoxLayout(bar_f); top.setContentsMargins(10, 0, 12, 0); top.setSpacing(4)
-        top.addWidget(self.btn_open); top.addWidget(self.btn_undo_icon); top.addWidget(self.btn_redo_icon)
-        top.addStretch(1)
-        self.mode_group = QButtonGroup(self); self.mode_group.setExclusive(True)
-        self.mode_buttons = {}
-        for i, (key, label) in enumerate(WORK_MODES):
-            b = QPushButton(label); b.setObjectName("tab"); b.setCheckable(True); b.setProperty("workmode", key)
-            b.setToolTip(f"Modo «{label}» (⌘{i + 1})"); b.setCursor(Qt.PointingHandCursor); b.setFocusPolicy(Qt.NoFocus)
-            self.mode_group.addButton(b); top.addWidget(b); self.mode_buttons[key] = b
-        self.mode_group.buttonClicked.connect(lambda b: self.set_workmode(b.property("workmode")))
-        top.addStretch(1)
-        self.chk_overlay = icon_button("metro", "Metrónomo visual sobre el vídeo", True); self.chk_overlay.setChecked(self.overlay_cfg.enabled)
-        self.chk_overlay.toggled.connect(self._overlay_toggled)
-        self.btn_overlay = icon_button("gear", "Ajustes de la superposición: posición, aspecto, colores…"); self.btn_overlay.clicked.connect(self.open_overlay_settings)
-        top.addWidget(self.chk_overlay); top.addWidget(self.chk_chords_hud); top.addWidget(self.chk_next); top.addWidget(self.btn_overlay)
-        self.btn_export = icon_button("export", "Exporta un vídeo con el metrónomo y los acordes dibujados, para practicar en el móvil o el iPad (⌘E)")
-        self.btn_export.clicked.connect(self.export_dialog)
-        self.btn_cancel_export = icon_button("cancel", "Cancelar la exportación en curso"); self.btn_cancel_export.setVisible(False)
-        self.btn_cancel_export.clicked.connect(self._cancel_export)
-        _sep = QFrame(); _sep.setObjectName("vsep"); _sep.setFixedHeight(22)
-        top.addSpacing(6); top.addWidget(_sep); top.addSpacing(6)
-        top.addWidget(self.btn_export); top.addWidget(self.btn_cancel_export)
-        self.btn_panel = icon_button("panel", "Mostrar u ocultar el panel de opciones (⌥⌘P)", True)
-        self.btn_panel.toggled.connect(self._set_inspector)
-        self.btn_timeline = icon_button("panel_bottom", "Mostrar u ocultar la línea de tiempo (⌥⌘T)", True)
-        self.btn_timeline.toggled.connect(self._set_timeline)
-        top.addWidget(self.btn_panel)
-
-        # panel de opciones: cada modo muestra sus secciones (el de los tramos solo al marcar o nombrar acordes)
-        def lab(t):
-            l = QLabel(t); l.setObjectName("hint"); return l
-        sp = QVBoxLayout(); sp.setSpacing(8)
-        sp.addWidget(self.mode)
-        step = QHBoxLayout(); step.setSpacing(4); step.addStretch(1)
-        self.speed_steps = []
-        for d in (-10, -5, None, 5, 10):                      # ajustes gruesos a cada lado de la casilla
-            if d is None:
-                step.addWidget(self.speed); continue
-            b = QPushButton(f"{d:+d}".replace("-", "−")); b.setFixedWidth(40)
-            b.setToolTip(f"{'Bajar' if d < 0 else 'Subir'} la velocidad {abs(d)} puntos")
-            b.clicked.connect(lambda _=False, d=d: self.speed.setValue(self.speed.value() + d))
-            step.addWidget(b); self.speed_steps.append(b)
-        step.addStretch(1)
-        sp.addLayout(step)
-        sp.addLayout(hbox(self.btn_apply, self.btn_clear)); sp.addWidget(self.progress)
-        def shrinkable(*ws, minw=40):
-            """Los controles de una fila comparten el ancho del panel en vez de imponer el de su texto."""
-            for w_ in ws:
-                w_.setMinimumWidth(minw); w_.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
-        shrinkable(self.btn_analyze, self.btn_roi, self.btn_reanalyze, self.btn_first, self.btn_start0, self.btn_start_strum,
-                   self.btn_unanchor, self.btn_flip, self.btn_bar_l, self.btn_bar_r, self.btn_sh_l, self.btn_sh_r)
-        shrinkable(self.bpm, self.bar, self.subs, self.first, minw=62)
-        self.btn_flip.setMaximumWidth(46)
-        self.btn_roi.setText("Mano…")
-        self.btn_roi.setToolTip("Marcar mano…: dibuja la zona del vídeo donde está la mano que rasguea, para analizar solo esa parte")
-        an = hbox(self.btn_analyze, self.btn_roi, self.btn_reanalyze)
-        gr = QGridLayout(); gr.setSpacing(6)
-        for col, (t, tip, w) in enumerate((("BPM", "Pulsos por minuto", self.bpm), ("Pulsos", "Pulsos por compás", self.bar),
-                                           ("Subdiv.", "Subdivisiones por pulso", self.subs), ("1.er pulso", "Instante del primer pulso (s)", self.first))):
-            lb = QLabel(t); lb.setToolTip(tip); w.setToolTip(tip)
-            gr.addWidget(lb, 0, col); gr.addWidget(w, 1, col)
-        gv = QVBoxLayout(); gv.setSpacing(8); gv.addLayout(gr)
-        gv.addWidget(self.btn_first)
-        gv.addLayout(hbox(self.btn_start0, self.btn_start_strum, self.btn_unanchor, self.chk_quant))
-        ed = hbox(self.btn_flip, self.btn_bar_l, self.btn_bar_r, self.btn_sh_l, self.btn_sh_r)
-        sb = QVBoxLayout(); sb.setSpacing(6)
-        sb.addWidget(self.bars, 1)
-        # marcar: una fila de botones con texto (Marcar · Imán · Inicio ▾); la ayuda va en los tooltips
-        mk = QVBoxLayout(); mk.setSpacing(8)
-        mrow = QHBoxLayout(); mrow.setSpacing(6)
-        for _b in (self.btn_mark, self.chk_snap):
-            mrow.addWidget(_b)
-        for _b in self._start_trio_mark:
-            mrow.addWidget(_b)
-        mrow.addStretch(1)
-        mk.addLayout(mrow)
-        nb = QVBoxLayout(); nb.setSpacing(8)
-        nb.addLayout(hbox(self.name_edit, self.btn_nc, stretch=0))
-        nb.addLayout(hbox(QLabel("Ver el tramo desde +"), self.spin_peek)); nb.addWidget(self.btn_unnamed)
-        sc = QVBoxLayout(); sc.setSpacing(6)
-        head = QHBoxLayout(); head.setSpacing(6)
-        _t = QLabel("TRAMOS DE ACORDE"); _t.setObjectName("sectionTitle")
-        head.addWidget(_t, 1); head.addWidget(self.btn_insert); head.addWidget(self.btn_delete)
-        foot = QFrame(); foot.setObjectName("listfoot")                     # resumen pegado bajo la lista
-        fl = QHBoxLayout(foot); fl.setContentsMargins(10, 4, 10, 4); fl.addWidget(self.segs_label, 1)
-        self.segs_label.setObjectName("listsummary")
-        self.segs_list.setStyleSheet("QTreeWidget{border-bottom-left-radius:0;border-bottom-right-radius:0;}")
-        sc.addLayout(head)
-        sc.addWidget(self.seg_now); sc.addWidget(self.btn_del_prior); sc.addWidget(self.chk_cascade); sc.addWidget(self.segs_list, 1)
-        sc.addSpacing(-6); sc.addWidget(foot)
-        self.name_edit.setMinimumWidth(120)
         insp = QVBoxLayout(); insp.setContentsMargins(10, 8, 10, 8); insp.setSpacing(8)
-        self.now_chord = QLabel("—"); self.now_chord.setObjectName("nowchord")
-        self.now_next = QLabel(""); self.now_next.setObjectName("hint")
-        self.now_bar = QLabel(""); self.now_bar.setObjectName("hint")
-        now = QVBoxLayout(); now.setSpacing(2)
-        now.addWidget(self.now_chord); now.addWidget(self.now_next); now.addWidget(self.now_bar)
-        for sec, stretch in ((section("Ahora", now, "ver"), 0),
-                             (section("Velocidad", sp, "ralentizar"), 0),
-                             (section("Análisis", an, "rasgueos"), 0),
-                             (section("Cuadrícula e inicio", gv, "rasgueos"), 0),
-                             (section("Ajustar en bloque", ed, "rasgueos"), 0),
-                             (section("Patrón dominante · ( ) = fantasma", self.pattern, "rasgueos"), 0),
-                             (section("Compases (clic para ir)", sb, "ver", "ralentizar", "rasgueos"), 1),
-                             (section("Marcar cambios", mk, "marcar"), 0),
-                             (section("Nombrar", nb, "nombrar"), 0),
-                             (section("", sc, "marcar", "nombrar"), 1)):
-            insp.addWidget(sec, stretch)
+        for f, stretch in (sec("Ahora", self.now_panel, "ver"),
+                           sec("Velocidad", self.speed_panel, "ralentizar"),
+                           sec("Análisis", self.analysis_panel, "rasgueos"),
+                           sec("Cuadrícula e inicio", self.grid_panel, "rasgueos"),
+                           sec("Ajustar en bloque", self.block_panel, "rasgueos"),
+                           sec("Patrón dominante · ( ) = fantasma", self.pattern, "rasgueos"),
+                           sec("Compases (clic para ir)", self.bars_panel, "ver", "ralentizar", "rasgueos", stretch=1),
+                           sec("Marcar cambios", self.mark_panel, "marcar"),
+                           sec("Nombrar", self.name_panel, "nombrar"),
+                           sec("", self.segs_panel, "marcar", "nombrar", stretch=1)):
+            insp.addWidget(f, stretch)
         insp.addStretch(0)
         insp_w = QWidget(); insp_w.setObjectName("inspector"); insp_w.setLayout(insp)
         self.inspector = QScrollArea(); self.inspector.setWidgetResizable(True); self.inspector.setWidget(insp_w)
@@ -602,31 +197,10 @@ class MainWindow(QMainWindow):
         set_pal = self.timeline.palette(); set_pal.setColor(QPalette.Window, QColor("#17181b")); set_pal.setColor(QPalette.WindowText, QColor("#d7d9de"))
         self.timeline.setPalette(set_pal)
         self.lbl_vol.setParent(self); self.lbl_vol.hide(); self.btn_undo.setParent(self); self.btn_undo.hide()
-        # franja de transporte bajo el vídeo: reproducir, tiempo, posición | bucle y clic | volumen
-        strip = QFrame(); strip.setObjectName("strip"); lr = QHBoxLayout(strip); lr.setContentsMargins(12, 6, 12, 6); lr.setSpacing(10)
-        self.lbl_time.setObjectName("mono")
-        self.skip_buttons = {}
-        for secs in (-5.0, -1.0, -0.5, None, 0.5, 1.0, 5.0):
-            if secs is None:
-                lr.addWidget(self.btn_play); continue
-            lab = f"{abs(secs):g}".replace(".", ",")
-            b = QToolButton(); b.setObjectName("skip"); b.setText(("−" if secs < 0 else "+") + lab)
-            b.setCursor(Qt.PointingHandCursor); b.setFocusPolicy(Qt.NoFocus)
-            b.setToolTip(f"{'Retroceder' if secs < 0 else 'Avanzar'} {lab} s")
-            b.clicked.connect(lambda _=False, d=secs: self.skip(d))
-            lr.addWidget(b); self.skip_buttons[secs] = b
-        self.speed_pill = QToolButton(); self.speed_pill.setObjectName("speedpill"); self.speed_pill.setCursor(Qt.PointingHandCursor)
-        self.speed_pill.setFocusPolicy(Qt.NoFocus); self.speed_pill.clicked.connect(lambda: self.set_workmode("ralentizar"))
-        lr.addWidget(self.lbl_time); lr.addWidget(self.speed_pill); lr.addWidget(self.pos_slider, 1)
-        _sep2 = QFrame(); _sep2.setObjectName("vsep"); _sep2.setFixedHeight(22)
-        lr.addWidget(self.btn_repeat); lr.addWidget(self.repeat_dots); lr.addWidget(self.chk_metro); lr.addWidget(self.btn_click_cfg); lr.addWidget(_sep2)
-        _vi = QLabel(); _vi.setPixmap(icons.icon("volume").pixmap(18, 18))
-        lr.addWidget(_vi); lr.addWidget(self.vol); lr.addWidget(self.chk_mute); lr.addWidget(self.btn_timeline)
-        w_loop = strip
         self.status.setContentsMargins(10, 0, 10, 4)
         root = QVBoxLayout(); root.setContentsMargins(0, 0, 0, 0); root.setSpacing(0)
-        root.addWidget(bar_f); root.addWidget(self.split, 1); root.addWidget(w_loop); root.addWidget(self.grip); root.addWidget(self.timeline)
-        root.addWidget(self.zoom_row); root.addWidget(self.status)
+        root.addWidget(self.top); root.addWidget(self.split, 1); root.addWidget(self.transport); root.addWidget(self.grip)
+        root.addWidget(self.timeline); root.addWidget(self.zoom_row); root.addWidget(self.status)
         c = QWidget(); c.setLayout(root); self.setCentralWidget(c)
         _vis = self.settings.value("inspector_visible", True)
         self.btn_panel.setChecked(_vis not in (False, "false", "0", 0))
@@ -650,6 +224,72 @@ class MainWindow(QMainWindow):
         self.set_workmode(m if m in dict(WORK_MODES) else DEFAULT_MODE)
         if video:
             self.open_video(video)
+
+    def _wire_controls(self):
+        """Conecta los controles de los paneles con las acciones de la ventana."""
+        self.btn_open.clicked.connect(self.open_dialog)
+        self.btn_undo.clicked.connect(self.undo)
+        self.btn_undo_icon.clicked.connect(self.undo)
+        self.btn_redo_icon.clicked.connect(self.redo)
+        self.top.modeSelected.connect(self.set_workmode)
+        self.chk_overlay.toggled.connect(self._overlay_toggled)
+        self.chk_chords_hud.toggled.connect(self._chord_hud_toggled)
+        self.chk_next.toggled.connect(self._chord_next_toggled)
+        self.btn_overlay.clicked.connect(self.open_overlay_settings)
+        self.btn_export.clicked.connect(self.export_dialog)
+        self.btn_cancel_export.clicked.connect(self._cancel_export)
+        self.btn_panel.toggled.connect(self._set_inspector)
+        self.btn_timeline.toggled.connect(self._set_timeline)
+        # transporte
+        self.btn_play.clicked.connect(self.toggle_play)
+        self.transport.skipRequested.connect(self.skip)
+        self.transport.speedPillClicked.connect(lambda: self.set_workmode("ralentizar"))
+        self.pos_slider.sliderPressed.connect(lambda: setattr(self, "_seeking", True))
+        self.pos_slider.sliderReleased.connect(self._slider_released)
+        self.vol.valueChanged.connect(self._volume_changed)
+        self.chk_mute.toggled.connect(self._volume_changed)
+        self.btn_repeat.clicked.connect(self._click_repeat)
+        self.btn_click_cfg.clicked.connect(self.open_click_settings)
+        self.chk_metro.customContextMenuRequested.connect(lambda *_: self.open_click_settings())
+        # velocidad y análisis
+        self.mode.currentIndexChanged.connect(self._mode_changed)
+        self.speed.valueChanged.connect(self._speed_label)
+        self.btn_apply.clicked.connect(self.apply_speed)
+        self.btn_clear.clicked.connect(self.clear_cache_clicked)
+        self.btn_analyze.clicked.connect(lambda: self.analyze(False))
+        self.btn_reanalyze.clicked.connect(lambda: self.analyze(True))
+        self.btn_roi.clicked.connect(self.mark_roi)
+        # cuadrícula y ajuste en bloque
+        for w in (self.bpm, self.bar, self.subs, self.first):
+            w.valueChanged.connect(self._grid_edited)
+        self.btn_first.clicked.connect(self._set_first)
+        self.btn_start0.clicked.connect(self._start_at_zero)
+        self.btn_start_strum.clicked.connect(self._start_at_first_strum)
+        self.btn_unanchor.clicked.connect(self._unanchor)
+        self.chk_quant.toggled.connect(self._quant_toggled)
+        self.btn_flip.clicked.connect(self._flip_directions)
+        for b, d in ((self.btn_bar_l, -1), (self.btn_bar_r, 1)):
+            b.clicked.connect(lambda _=False, d=d: self._shift_bar_start(d))
+        for b, d in ((self.btn_sh_l, -1), (self.btn_sh_r, 1)):
+            b.clicked.connect(lambda _=False, d=d: self._shift_strums(d * 0.010))
+        self.bars.itemClicked.connect(self._bar_clicked)
+        # acordes
+        self.btn_mark.clicked.connect(self._mark_chord)
+        self.chk_snap.toggled.connect(self._snap_toggled)
+        self.mark_panel.startHere.connect(self._set_first)
+        self.mark_panel.startAtZero.connect(self._start_at_zero)
+        self.mark_panel.startAtFirstStrum.connect(self._start_at_first_strum)
+        self._start_trio_mark = (self.btn_start,)
+        self.name_panel.commitRequested.connect(self._commit_name)
+        self.spin_peek.valueChanged.connect(lambda v: self.settings.setValue("peek_s", v))
+        self.btn_unnamed.clicked.connect(self._goto_unnamed)
+        self.segs_list.itemClicked.connect(lambda it: self._select_segment(self.segs_list.row(it) + self._k0, True))
+        self.segs_list.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.segs_list.customContextMenuRequested.connect(self._segs_menu)
+        self.segs_list.deleteRequested.connect(self._delete_selected_chord)
+        self.btn_insert.clicked.connect(self._insert_chord_here)
+        self.btn_delete.clicked.connect(self._delete_selected_chord)
+        self.btn_del_prior.clicked.connect(self._delete_prior_chords)
 
     # ---------- utilidades de tiempo ----------
     def _factor(self) -> float:

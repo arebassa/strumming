@@ -178,6 +178,18 @@ la deja en `dist/`. Se abre desde Launchpad o Spotlight, y también con «Abrir 
 - Para actualizar tras cambiar el código: volver a ejecutar `packaging/build_app.sh --install`.
 
 
+## Arquitectura
+Arquitectura hexagonal (puertos y adaptadores), decidida en `docs/adr/0003-arquitectura-hexagonal.md`. Todo apunta hacia el dominio:
+
+- `domain/` — reglas puras (cuadrícula, acordes, línea de tiempo, calidad…); solo numpy.
+- `application/` — casos de uso (`AnalyzeSong`, `SlowVideo`, `ExportVideo`, `SongService`) y los puertos que necesitan.
+- `adapters/` — ffmpeg, rubberband, librosa, OpenCV, JSON, macOS (salida) y `gui`, `cli` (entrada).
+- `bootstrap.py` — único sitio que conecta puertos con adaptadores; elige por nombre el estirador de audio y el método de tempo
+  (menú Archivo o `--stretch` / `--tempo`).
+
+Para sustituir una librería (p. ej. rubberband): un fichero nuevo en `adapters/` que cumpla el puerto y una línea en `bootstrap.py`.
+`tests/test_architecture.py` falla si alguien rompe la regla de dependencia.
+
 ## Versiones y registro de cambios
 
 La versión actual está en `src/strumming/__init__.py` (`__version__`); de ahí la leen la app («Acerca de Strumming»),
