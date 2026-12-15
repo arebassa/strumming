@@ -240,7 +240,6 @@ class PracticeController(QObject):
         w.audio.setMuted(True)
         w.player.setPlaybackRate(self.speed)
         w.vv.video_item.setVisible(self.show_video)
-        self.panel.latency.setText(f"Retraso del audio: {engine.latency_s * 1000:.0f} ms (compensado en el vídeo).")
         w.status.setText("Práctica lista: solo suena lo que elijas en el mezclador.")
         w._update_play_icon()
         w._update_speed_ui()

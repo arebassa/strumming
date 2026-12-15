@@ -165,9 +165,8 @@ class PracticePanel(Panel):
         self.chk_count_in = QCheckBox("Cuenta atrás de 1 compás"); self.chk_count_in.setChecked(count_in)
         self.chk_count_in.setToolTip("Antes de empezar suena un compás de clics (necesita cuadrícula)")
         self.chk_practice_video.toggled.connect(self.videoToggled); self.chk_count_in.toggled.connect(self.countInToggled)
-        opts = QVBoxLayout(); opts.setSpacing(4); opts.addWidget(self.chk_practice_video); opts.addWidget(self.chk_count_in)
+        opts = QVBoxLayout(); opts.setSpacing(10); opts.addWidget(self.chk_practice_video); opts.addWidget(self.chk_count_in)
         bv.addLayout(self._titled("Opciones", opts))
-        self.latency = QLabel(""); self.latency.setObjectName("hint"); bv.addWidget(self.latency)
         root.addWidget(self.body)
         self.set_ready(False)
 
