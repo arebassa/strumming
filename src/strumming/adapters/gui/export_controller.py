@@ -71,7 +71,7 @@ class ExportController:
         self.win._busy("Exportando…")
         self.win.btn_cancel_export.setVisible(True)
         w = ExportWorker(self.win.video, out, speed, start, end, max_height, cfg, states,
-                         g.beats_per_bar if g else 4, g.subdivisions if g else 1,
+                         g.beats_per_bar if g else 4, g.subdivisions if g else 1, bootstrap.services(),
                          click=self.win._click_events(start, end) if click else None,
                          speed_info=SpeedInfo(speed) if cfg.speed_enabled else None, quality=self.win.quality, stem_mix=stem_mix)
         self._launch(w)

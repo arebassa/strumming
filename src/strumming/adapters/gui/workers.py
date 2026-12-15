@@ -17,9 +17,9 @@ class AnalyzeWorker(QThread):
     done = Signal(object)
     failed = Signal(str)
 
-    def __init__(self, video, roi=None, parent=None, quality=None):
+    def __init__(self, video, services, roi=None, parent=None, quality=None):
         super().__init__(parent)
-        self.video, self.roi = video, roi
+        self.video, self.services, self.roi = video, services, roi
         self.quality = quality or DEFAULT
         self._cancelled = False
 
@@ -33,8 +33,7 @@ class AnalyzeWorker(QThread):
                 raise _Cancelled()
             self.progress.emit(m, f)
         try:
-            from ... import bootstrap
-            out = bootstrap.services().analyze.run(self.video, roi=self.roi, progress=say, quality=self.quality)
+            out = self.services.analyze.run(self.video, roi=self.roi, progress=say, quality=self.quality)
             if not self._cancelled:
                 self.done.emit(out)
         except _Cancelled:
@@ -49,15 +48,14 @@ class SlowWorker(QThread):
     done = Signal(str, float)
     failed = Signal(str)
 
-    def __init__(self, video, speed, parent=None, quality=None):
+    def __init__(self, video, speed, services, parent=None, quality=None):
         super().__init__(parent)
-        self.video, self.speed = video, speed
+        self.video, self.speed, self.services = video, speed, services
         self.quality = quality or DEFAULT
 
     def run(self):
         try:
-            from ... import bootstrap
-            out = bootstrap.services().slow_video.run(self.video, self.speed, progress=self.progress.emit, quality=self.quality)
+            out = self.services.slow_video.run(self.video, self.speed, progress=self.progress.emit, quality=self.quality)
             self.done.emit(str(out), self.speed)
         except Exception as e:
             self.failed.emit(str(e))

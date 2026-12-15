@@ -49,13 +49,14 @@ class ExportWorker(QThread):
     cancelled = Signal()
 
     def __init__(self, video, out, speed, start, end, max_height, cfg: OverlayConfig,
-                 states: list, beats: int, subs: int, click: Optional[list] = None, speed_info=None, parent=None, quality: str = Q.DEFAULT,
+                 states: list, beats: int, subs: int, services, click: Optional[list] = None, speed_info=None, parent=None, quality: str = Q.DEFAULT,
                  stem_mix: Optional[dict] = None):
         """`states[i]` = (BeatPosition | None, ChordInfo | None) del fotograma de salida i, ya calculado en el hilo
         principal: así el hilo no toca los datos que el usuario podría seguir editando."""
         super().__init__(parent)
         self.video, self.out, self.speed, self.start_s, self.end_s, self.max_height = video, out, speed, start, end, max_height
         self.cfg, self.states, self.beats, self.subs = cfg, states, beats, subs
+        self.services = services
         self.speed_info = speed_info          # velocidad que dibuja la etiqueta (la del vídeo exportado), o None
         self.click = click                    # disparos del clic ya calculados (hilo principal), o None
         self.quality = quality
@@ -67,13 +68,14 @@ class ExportWorker(QThread):
 
     def run(self):
         try:
-            info = bootstrap.services().probe.info(self.video)
+            sv = self.services
+            info = sv.probe.info(self.video)
             size = target_size(info, self.max_height)
 
             def render(i, t):
                 pos, chord = self.states[min(i, len(self.states) - 1)]
                 return render_overlay_frame(size, self.cfg, pos, self.beats, self.subs, chord, self.speed_info)
-            out = bootstrap.services().export_video.run(self.video, self.out, speed=self.speed, start=self.start_s, end=self.end_s,
+            out = sv.export_video.run(self.video, self.out, speed=self.speed, start=self.start_s, end=self.end_s,
                                max_height=self.max_height, render=render, click=self.click,
                                progress=lambda f, m: self.progress.emit(f, m), cancel=self._cancel, quality=self.quality,
                                stem_mix=self.stem_mix)

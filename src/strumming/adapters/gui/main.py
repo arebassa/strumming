@@ -1021,7 +1021,7 @@ class MainWindow(QMainWindow):
         if not self.video or self._worker:
             return
         self._busy("Analizando…")
-        w = AnalyzeWorker(self.video, roi or (self.analysis.roi if (roi is None and False) else roi), quality=self.quality)
+        w = AnalyzeWorker(self.video, bootstrap.services(), roi or (self.analysis.roi if (roi is None and False) else roi), quality=self.quality)
         w.progress.connect(lambda m, f: (self.status.setText(m), self.progress.setValue(int(f * 100))))
         w.done.connect(lambda a: self._analysis_done(a, keep_manual))
         w.failed.connect(self._failed)
@@ -1449,7 +1449,7 @@ class MainWindow(QMainWindow):
             return
         self._busy("Renderizando a %d %%…" % self.speed.value())
         self.progress.setRange(0, 0)  # indeterminado
-        w = SlowWorker(self.video, speed, quality=self.quality)
+        w = SlowWorker(self.video, speed, bootstrap.services(), quality=self.quality)
         w.progress.connect(self.status.setText)
         w.done.connect(self._slow_done)
         w.failed.connect(self._failed)

@@ -3,6 +3,8 @@ import os
 
 import pytest
 
+from strumming import bootstrap
+
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 
@@ -690,7 +692,7 @@ def test_closing_the_window_stops_running_analysis_instead_of_aborting(tmp_path,
         for _ in range(1000):
             progress("x", 0.1); time.sleep(0.01)                  # 10 s si nadie lo detiene
     monkeypatch.setattr(AnalyzeSong, "run", slow_analyze)
-    wk = AnalyzeWorker(w.video); w._worker = wk; wk.start()
+    wk = AnalyzeWorker(w.video, bootstrap.services()); w._worker = wk; wk.start()
     t0 = time.monotonic()
     while not started and time.monotonic() - t0 < 3:
         QApplication.processEvents()
