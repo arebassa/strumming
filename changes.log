@@ -9,7 +9,14 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+### Cambiado
+- **Diálogo de exportar rediseñado** en cuatro bloques (Qué parte · Velocidad · Sonido · Se dibuja sobre el vídeo): el tramo es un
+  desplegable con sus campos, «Fija / Subida progresiva» y «Audio original / Stems de la Práctica» son selectores, y los sí/no son
+  etiquetas que se encienden (se acabaron las casillas mezcladas con botones). Resumen de duración y tamaño/calidad abajo.
+
 ### Añadido
+- **Exportar varias secciones en un solo vídeo:** en «Qué parte» → «Varias secciones» marcas las que quieras y salen seguidas, en el orden
+  de la canción; con la subida progresiva, cada sección hace su propia subida completa.
 - **Secciones de la canción (PRD 0009):** intervalos de compases con nombre (Intro, Verso, Estribillo…).
   - **Crear:** marca un bucle (Mayús+arrastrar) y pulsa «Guardar el bucle como sección…» en el panel «Secciones». Los extremos se
     redondean al compás más cercano y el panel avisa antes de qué compases serían. Hace falta cuadrícula. El nombre se puede repetir

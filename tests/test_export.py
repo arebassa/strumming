@@ -344,3 +344,16 @@ def test_dialog_summary_is_one_line_and_follows_speed_and_range(tone_video):
     d.r_time.setChecked(True); d.t_to.setText("0:00,5"); d.t_to.textEdited.emit("0:00,5")
     assert "Revisa" in d.lbl_summary.text() and not d.btn_ok.isEnabled()
     assert not any("Rubber Band" in l.text() for l in d.findChildren(QLabel))   # sin el párrafo de relleno
+
+
+def test_export_several_pieces_and_a_ramp_from_the_window(tone_video, tmp_path, monkeypatch):
+    from strumming.domain.practice import StairPlan
+    app, w = window_with_overlays(tone_video, tmp_path, monkeypatch)
+    out = tmp_path / "varias.mp4"
+    w.exporter.start_pieces(out, [(0.0, 1.0, "A"), (2.0, 3.0, "B")], None, 1.0, None, True, True)
+    assert wait_idle(app, w) and out.exists()
+    assert abs(probe_info(out).duration - 2.0) < 0.25 and probe_info(out).has_audio          # 1 s + 1 s seguidos
+    ramp = tmp_path / "subida.mp4"
+    w.exporter.start_pieces(ramp, [(0.0, 1.0, "A"), (2.0, 3.0, "B")], StairPlan(50, 100, 50, 1), 1.0, None, True, True)
+    assert wait_idle(app, w) and ramp.exists()
+    assert abs(probe_info(ramp).duration - 2 * (2.0 + 1.0)) < 0.35                          # cada tramo a 50 % y a 100 %

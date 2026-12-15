@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QDialog, QFileDialog, QMessageBox
 from ... import bootstrap
 from ...domain.timecodes import frame_times
 from ...domain.sections import describe
-from .exporter import ExportDialog, ExportWorker, RampExportWorker
+from .exporter import ExportDialog, ExportWorker, PiecesExportWorker
 from .overlay import SpeedInfo
 
 
@@ -33,7 +33,8 @@ class ExportController:
                            bool(a and a.grid), bool(a and a.chords), self.win.settings, self.win,
                            spans=self.win._spans, current=self.win.orig_pos(), has_click=bool(a and a.grid),
                            stems_summary=sel[1] if sel else None, ramp_plan=self.win.practice_panel.plan(),
-                           sections=self._section_choices())
+                           sections=self._section_choices(), edit_plan=lambda: self.win.set_workmode("practica"),
+                           overlay_settings=self.win.open_overlay_settings)
         if dlg.exec() != QDialog.Accepted:
             return
         self.win.settings.setValue("export_height", dlg.max_height if dlg.max_height else "")
@@ -52,12 +53,12 @@ class ExportController:
             return
         self.win._set_quality(dlg.quality)
         out = Path(path if path.lower().endswith(".mp4") else path + ".mp4")
-        if dlg.ramp:
-            self.start_ramp(out, dlg.ramp_plan, dlg.start, dlg.end, dlg.max_height, dlg.metro, dlg.chords, dlg.next_chord, dlg.click,
-                            stem_mix)
+        if dlg.ramp or dlg.is_multi:
+            self.start_pieces(out, dlg.pieces, dlg.ramp_plan if dlg.ramp else None, dlg.speed, dlg.max_height, dlg.metro, dlg.chords,
+                              dlg.next_chord, dlg.click, dlg.speed_label, stem_mix, dlg.show_section)
             return
         self.start(out, dlg.speed, dlg.start, dlg.end, dlg.max_height, dlg.metro, dlg.chords, dlg.next_chord, dlg.click, dlg.speed_label,
-                   stem_mix)
+                   stem_mix, dlg.show_section)
 
     def _section_choices(self) -> list:
         """Las secciones para el diálogo: (texto del desplegable, inicio, fin, nombre para el archivo; con los compases si el nombre se repite)."""
@@ -72,12 +73,14 @@ class ExportController:
         return out
 
     def start(self, out: Path, speed: float, start: float, end, max_height, metro: bool, chords: bool, nxt=None,
-                     click: bool = False, speed_label: Optional[bool] = None, stem_mix: Optional[dict] = None):
+                     click: bool = False, speed_label: Optional[bool] = None, stem_mix: Optional[dict] = None,
+              show_section: Optional[bool] = None):
         """Calcula la capa de cada fotograma en el hilo principal y lanza la exportación en segundo plano."""
         info = bootstrap.services().probe.info(self.win.video)
         times = frame_times(info, speed, start, end)
         cfg = dataclasses.replace(self.win.overlay_cfg, enabled=metro, chord_enabled=chords, chord_next=nxt if nxt is not None else self.win.overlay_cfg.chord_next,
-                                  speed_enabled=self.win.overlay_cfg.speed_enabled if speed_label is None else speed_label)
+                                  speed_enabled=self.win.overlay_cfg.speed_enabled if speed_label is None else speed_label,
+                                  show_section=self.win.overlay_cfg.show_section if show_section is None else show_section)
         states = [self.win._overlay_state(t) for t in times]
         if not chords:
             states = [(p, None) for p, _c in states]
@@ -90,26 +93,35 @@ class ExportController:
                          speed_info=SpeedInfo(speed) if cfg.speed_enabled else None, quality=self.win.quality, stem_mix=stem_mix)
         self._launch(w)
 
-    def start_ramp(self, out: Path, plan, start: float, end, max_height, metro: bool, chords: bool, nxt=None, click: bool = False,
-                   stem_mix: Optional[dict] = None):
-        """Exporta la subida completa: la capa de cada escalón se calcula aquí (hilo principal) y el resto, en segundo plano."""
-        info = bootstrap.services().probe.info(self.win.video)
-        cfg = dataclasses.replace(self.win.overlay_cfg, enabled=metro, chord_enabled=chords,
-                                  chord_next=nxt if nxt is not None else self.win.overlay_cfg.chord_next, speed_enabled=True)
-        speeds = plan.steps()
-        plan_steps = []
-        for i, pct in enumerate(speeds):
-            states = [self.win._overlay_state(t) for t in frame_times(info, pct / 100, start, end)]
-            if not chords:
-                states = [(p, None) for p, _c in states]
-            plan_steps.append((pct, plan.laps, states, SpeedInfo(pct / 100, None, f"escalón {i + 1}/{len(speeds)}")))
-        g = self.win.analysis.grid if self.win.analysis else None
-        self.win._busy("Exportando la subida…")
-        self.win.btn_cancel_export.setVisible(True)
-        w = RampExportWorker(self.win.video, out, plan_steps, start, end, max_height, cfg, g.beats_per_bar if g else 4,
-                             g.subdivisions if g else 1, bootstrap.services(),
-                             click=self.win._click_events(start, end) if click else None, stem_mix=stem_mix, quality=self.win.quality)
-        self._launch(w)
+    def start_pieces(self, out: Path, pieces: list, plan, speed: float, max_height, metro: bool, chords: bool, nxt=None,
+                     click: bool = False, speed_label: Optional[bool] = None, stem_mix: Optional[dict] = None,
+                     show_section: Optional[bool] = None):
+        """Un solo vídeo con varias partes seguidas: cada tramo de `pieces` [(inicio, fin, nombre)] y, si hay `plan`, cada escalón de la
+        subida (con sus vueltas). La capa de cada parte se calcula aquí (hilo principal) y el resto, en segundo plano."""
+        w = self.win
+        info = bootstrap.services().probe.info(w.video)
+        cfg = dataclasses.replace(w.overlay_cfg, enabled=metro, chord_enabled=chords,
+                                  chord_next=nxt if nxt is not None else w.overlay_cfg.chord_next,
+                                  speed_enabled=True if plan else (w.overlay_cfg.speed_enabled if speed_label is None else speed_label),
+                                  show_section=w.overlay_cfg.show_section if show_section is None else show_section)
+        speeds = plan.steps() if plan else [int(round(speed * 100))]
+        laps = plan.laps if plan else 1
+        parts = []
+        for a, b, name in pieces:
+            for i, pct in enumerate(speeds):
+                states = [w._overlay_state(t) for t in frame_times(info, pct / 100, a, b)]
+                if not chords:
+                    states = [(p, None) for p, _c in states]
+                note = f"escalón {i + 1}/{len(speeds)}" if plan else None
+                label = " · ".join(x for x in (name if len(pieces) > 1 else "", f"Escalón {i + 1} de {len(speeds)} ({pct} %)" if plan else "") if x)
+                parts.append((a, b, pct, laps, states, SpeedInfo(pct / 100, None, note), label))
+        g = w.analysis.grid if w.analysis else None
+        w._busy("Exportando…")
+        w.btn_cancel_export.setVisible(True)
+        events = w._click_events(min(p[0] for p in pieces), max(p[1] for p in pieces)) if click else None
+        worker = PiecesExportWorker(w.video, out, parts, max_height, cfg, g.beats_per_bar if g else 4, g.subdivisions if g else 1,
+                                    bootstrap.services(), click=events, stem_mix=stem_mix, quality=w.quality)
+        self._launch(worker)
 
     def _launch(self, w):
         w.progress.connect(lambda f, m: (self.win.status.setText("Exportando: " + m), self.win.progress.setValue(int(f * 100))))
@@ -120,7 +132,7 @@ class ExportController:
         w.start()
 
     def cancel(self):
-        if isinstance(self.win._worker, (ExportWorker, RampExportWorker)):
+        if isinstance(self.win._worker, (ExportWorker, PiecesExportWorker)):
             self.win._worker.cancel()
             self.win.status.setText("Cancelando la exportación…")
 

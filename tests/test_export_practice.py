@@ -119,3 +119,27 @@ def test_ramp_export_can_be_cancelled(song, tmp_path):
     with pytest.raises(Cancelled):
         bootstrap.services().export_practice.run(song, tmp_path / "x.mp4", [RampStep(100, 1)], start=0.0, end=1.0, cancel=ev, quality=Q.FAST)
     assert not (tmp_path / "x.mp4").exists()
+
+
+def test_several_pieces_play_in_order_each_with_its_own_span_and_speed(song, tmp_path):
+    from strumming.application.export_practice import Piece
+    guitar = sine_wav(tmp_path / "guitar.wav", 440, 6)
+    seen = []
+    pieces = [Piece(0.0, 1.0, 100, 1, None, "Verso"), Piece(2.0, 4.0, 50, 1, None, "Estribillo"), Piece(0.0, 1.0, 100, 2, None, "Verso")]
+    expected = ExportPractice.pieces_duration(pieces)                        # 1 + 4 + 2 s
+    assert expected == pytest.approx(7.0)
+    out = bootstrap.services().export_practice.run_pieces(song, tmp_path / "multi.mp4", pieces, stem_mix={guitar: 1.0}, quality=Q.FAST,
+                                                          progress=lambda f, m: seen.append(m))
+    s = streams(out)
+    assert abs(s["video"] - expected) < 0.2 and abs(s["audio"] - expected) < 0.2 and abs(s["video"] - s["audio"]) < 0.1
+    assert any(m.startswith("Estribillo") for m in seen) and any(m.startswith("Verso") for m in seen)
+    assert abs(freq_of(decode(out, tmp_path)[SR * 2: SR * 4]) - 440) < 10      # el tono se mantiene también en la parte ralentizada
+
+
+def test_pieces_need_something_to_export(song, tmp_path):
+    from strumming.application.export_practice import Piece
+    sv = bootstrap.services()
+    with pytest.raises(ValueError):
+        sv.export_practice.run_pieces(song, tmp_path / "x.mp4", [])
+    with pytest.raises(ValueError):
+        sv.export_practice.run_pieces(song, tmp_path / "x.mp4", [Piece(2.0, 2.0)])

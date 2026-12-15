@@ -271,3 +271,21 @@ def test_exporting_a_section_gives_the_right_duration(tone_video, tmp_path):
     d = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(out)],
                              capture_output=True, text=True, check=True).stdout)
     assert abs(d - 2.0) < 0.2
+
+
+def test_export_dialog_exports_several_sections_in_one_video_in_song_order(tmp_path, monkeypatch):
+    from strumming.adapters.gui.exporter import ExportDialog
+    from strumming.domain.timecodes import VideoInfo
+    import strumming.adapters.gui.exporter as ex
+    v = tmp_path / "v.mp4"; v.write_bytes(b"x")
+    monkeypatch.setattr(ex.bootstrap.services().probe, "info", lambda _v: VideoInfo(320, 240, 30.0, 60.0, True, "", "", ""))
+    from PySide6.QtCore import QSettings
+    secs = [("Intro · 1-2", 0.0, 4.0, "Intro"), ("Verso · 3-4", 4.0, 8.0, "Verso"), ("Estribillo · 5-6", 8.0, 12.0, "Estribillo")]
+    d = ExportDialog(v, 100, None, ex.OverlayConfig(), True, False, QSettings(str(tmp_path / "s.ini"), QSettings.IniFormat), sections=secs)
+    d.r_sections.setChecked(True)
+    assert d.is_multi is False and d.pieces == [(0.0, 4.0, "Intro")]            # solo la de dónde estás
+    d.section_chips[0].setChecked(False); assert not d.btn_ok.isEnabled()         # ninguna: no se puede exportar
+    d.section_chips[2].setChecked(True); d.section_chips[1].setChecked(True)
+    assert d.is_multi and d.pieces == [(4.0, 8.0, "Verso"), (8.0, 12.0, "Estribillo")] and d.label == "Verso+Estribillo"
+    assert "8,0" in d.lbl_summary.text() or "0:08" in d.lbl_summary.text()
+    d.spin_speed.setValue(50); assert "0:16" in d.lbl_summary.text()
