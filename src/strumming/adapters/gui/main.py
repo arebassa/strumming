@@ -44,7 +44,7 @@ from ...domain.timecodes import frame_times
 from .click_dialog import ClickDialog
 from .click_player import ClickPlayer
 from .recent_files import MAX_RECENT, RecentFiles
-from .exporter import ExportDialog, ExportWorker
+from .export_controller import ExportController
 from .overlay import ANCHORS, OverlayConfig, OverlayDialog, SpeedInfo, VideoView, speed_pct
 from .shortcuts import ShortcutsDialog, tip_with_key
 from .tables import RowItem, RowTable, SegTable
@@ -130,6 +130,7 @@ class MainWindow(QMainWindow):
         self.player.durationChanged.connect(self._on_duration)
         self.player.playbackStateChanged.connect(self._on_state)
 
+        self.exporter = ExportController(self)
         self.click_player = ClickPlayer(self.settings, self)     # el clic: un efecto de sonido por timbre, con su volumen propio
 
         # --- controles: cada panel construye los suyos (panels.py); aquí solo se conectan a la ventana ---
@@ -1458,80 +1459,14 @@ class MainWindow(QMainWindow):
 
     # ---------- exportar ----------
     def export_dialog(self):
-        if not self.video:
-            self.status.setText("Abre un vídeo primero.")
-            return
-        if self._worker:
-            self.status.setText("Hay una tarea en curso: espera a que termine.")
-            return
-        a = self.analysis
-        dlg = ExportDialog(self.video, self.speed.value(), self.timeline.loop, self.overlay_cfg,
-                           bool(a and a.grid), bool(a and a.chords), self.settings, self,
-                           spans=self._spans, current=self.orig_pos(), has_click=bool(a and a.grid))
-        if dlg.exec() != QDialog.Accepted:
-            return
-        self.settings.setValue("export_height", dlg.max_height if dlg.max_height else "")
-        pct = int(round(dlg.speed * 100))
-        tramo = f" - {dlg.label}" if dlg.label else ""
-        default = self.video.with_name(f"{self.video.stem}{tramo} - práctica {pct}%.mp4")
-        path, _ = QFileDialog.getSaveFileName(self, "Exportar vídeo con la superposición", str(default), "Vídeo MP4 (*.mp4)")
-        if not path:
-            return
-        self._set_quality(dlg.quality)
-        self.start_export(Path(path if path.lower().endswith(".mp4") else path + ".mp4"), dlg.speed, dlg.start, dlg.end,
-                          dlg.max_height, dlg.metro, dlg.chords, dlg.next_chord, dlg.click, dlg.speed_label)
+        self.exporter.ask_and_start()
 
     def start_export(self, out: Path, speed: float, start: float, end, max_height, metro: bool, chords: bool, nxt=None,
                      click: bool = False, speed_label: Optional[bool] = None):
-        """Calcula la capa de cada fotograma en el hilo principal y lanza la exportación en segundo plano."""
-        info = bootstrap.services().probe.info(self.video)
-        times = frame_times(info, speed, start, end)
-        cfg = dataclasses.replace(self.overlay_cfg, enabled=metro, chord_enabled=chords, chord_next=nxt if nxt is not None else self.overlay_cfg.chord_next,
-                                  speed_enabled=self.overlay_cfg.speed_enabled if speed_label is None else speed_label)
-        states = [self._overlay_state(t) for t in times]
-        if not chords:
-            states = [(p, None) for p, _c in states]
-        g = self.analysis.grid if self.analysis else None
-        self._busy("Exportando…")
-        self.btn_cancel_export.setVisible(True)
-        w = ExportWorker(self.video, out, speed, start, end, max_height, cfg, states,
-                         g.beats_per_bar if g else 4, g.subdivisions if g else 1,
-                         click=self._click_events(start, end) if click else None,
-                         speed_info=SpeedInfo(speed) if cfg.speed_enabled else None, quality=self.quality)
-        w.progress.connect(lambda f, m: (self.status.setText("Exportando: " + m), self.progress.setValue(int(f * 100))))
-        w.done.connect(self._export_done)
-        w.failed.connect(self._export_failed)
-        w.cancelled.connect(self._export_cancelled)
-        self._worker = w
-        w.start()
+        self.exporter.start(out, speed, start, end, max_height, metro, chords, nxt, click, speed_label)
 
     def _cancel_export(self):
-        if isinstance(self._worker, ExportWorker):
-            self._worker.cancel()
-            self.status.setText("Cancelando la exportación…")
-
-    def _export_finished_ui(self):
-        self.btn_cancel_export.setVisible(False)
-        self._idle()
-
-    def _export_done(self, path: str):
-        self._export_finished_ui()
-        self.status.setText(f"Exportado: {path}")
-        box = QMessageBox(self)
-        box.setWindowTitle("Strumming"); box.setText(f"Vídeo exportado:\n{path}")
-        show = box.addButton("Mostrar en el Finder", QMessageBox.ActionRole); box.addButton(QMessageBox.Ok)
-        box.exec()
-        if box.clickedButton() is show:
-            bootstrap.services().desktop.reveal(Path(path))
-
-    def _export_failed(self, msg: str):
-        self._export_finished_ui()
-        self.status.setText("Error al exportar")
-        QMessageBox.warning(self, "Strumming", msg)
-
-    def _export_cancelled(self):
-        self._export_finished_ui()
-        self.status.setText("Exportación cancelada.")
+        self.exporter.cancel()
 
     def clear_cache_clicked(self):
         n = SlowVideo.clear_cache()
