@@ -43,8 +43,9 @@ src/strumming/
    casos de uso.
 4. **Adelgazar la ventana**: las reglas que hoy viven en `MainWindow` (mover un cambio por pulsos, imán, acordes del compás,
    estados de la superposición, historial) pasan a servicios de `application/`; la ventana solo pinta y reenvía eventos.
-5. **Cierre**: test de arquitectura, README y CONTEXT, `changes.log`, versión 0.2.0 y app construida en `dist/`.
-   **No se toca `/Applications`**: instalar la app es decisión del usuario (`packaging/build_app.sh --install`, solo a petición).
+5. **Cierre**: test de arquitectura, README y CONTEXT, `changes.log`, versión 0.2.0.
+   **La app (`packaging/build_app.sh`) solo se construye cuando el usuario lo pida**, al hacer una release; y **no se toca
+   `/Applications`** salvo petición expresa (`--install`).
 
 ## Consecuencias
 - Más ficheros y algo de código de unión; a cambio, cualquier librería se sustituye en un solo sitio y el núcleo se prueba sin
