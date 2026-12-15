@@ -40,6 +40,16 @@ def beat_chords(beats: list[float], end: float, segs: list[chordlib.Segment]) ->
     return out
 
 
+def bar_runs(bars: dict[int, tuple[list[float], float]], chords: list[Chord], duration: float, start: Optional[float]) -> dict[int, list[str]]:
+    """Los acordes de cada compás en orden, sin repetir el que sigue igual ({n.º de compás: ['Am', 'G']})."""
+    segs = chordlib.segments(chords, duration, start)
+    out = {}
+    for n, (beats, end) in bars.items():
+        per = beat_chords(beats, end, segs)
+        out[n] = [c for i, c in enumerate(per) if i == 0 or c != per[i - 1]]
+    return out
+
+
 def bar_cell(per_beat: list[str], show_beats: bool) -> str:
     runs = [c for i, c in enumerate(per_beat) if i == 0 or c != per_beat[i - 1]]
     if len(runs) == 1:

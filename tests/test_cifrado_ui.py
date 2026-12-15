@@ -40,7 +40,7 @@ def test_dialog_shows_the_sheet_and_follows_the_options(tmp_path):
     w = make(tmp_path)
     sheet = __import__("strumming.bootstrap", fromlist=["x"]).services().chord_sheet
     a = w.analysis
-    d = ChordSheetDialog("t", sheet.sections(a), lambda o: sheet.render(a, o), lambda t: None, w.settings)
+    d = ChordSheetDialog("t", sheet.sections(a), lambda o: sheet.render(a, o), lambda t, e: None, w.settings)
     assert d.cifrado.startswith("Intro\n| ") and "Verso\n| " in d.cifrado
     assert d.cmb_per.currentData() == 4 and not d.chk_beats.isChecked()
     d.chips[0].setChecked(False)
@@ -56,7 +56,7 @@ def test_beats_option_changes_bars_with_two_chords(tmp_path):
     w = make(tmp_path, sections=False)
     sheet = __import__("strumming.bootstrap", fromlist=["x"]).services().chord_sheet
     a = w.analysis
-    d = ChordSheetDialog("t", [], lambda o: sheet.render(a, o), lambda t: None, w.settings)
+    d = ChordSheetDialog("t", [], lambda o: sheet.render(a, o), lambda t, e: None, w.settings)
     assert " G C " in d.cifrado or "| G C |" in d.cifrado
     d.chk_beats.setChecked(True)
     assert "G . C ." in d.cifrado and " G C " not in d.cifrado
@@ -66,17 +66,17 @@ def test_copy_puts_the_text_on_the_clipboard_and_save_goes_through_the_callback(
     from PySide6.QtGui import QGuiApplication
     w = make(tmp_path)
     saved = []
-    d = ChordSheetDialog("t", [], lambda o: "| G |\n", lambda t: saved.append(t) or "x.txt", w.settings)
+    d = ChordSheetDialog("t", [], lambda o: "| G |\n", lambda t, e: saved.append((t, e)) or "x.txt", w.settings)
     d.copy()
     assert QGuiApplication.clipboard().text() == "| G |\n"
-    d.save(); assert saved == ["| G |\n"] and "x.txt" in d.lbl_note.text()
+    d.save(); assert saved == [("| G |\n", "txt")] and "x.txt" in d.lbl_note.text()
 
 
 def test_options_are_remembered(tmp_path):
     w = make(tmp_path)
-    d = ChordSheetDialog("t", [], lambda o: "| G |\n", lambda t: None, w.settings)
+    d = ChordSheetDialog("t", [], lambda o: "| G |\n", lambda t, e: None, w.settings)
     d.cmb_per.setCurrentIndex(d.cmb_per.findData(6)); d.chk_beats.setChecked(True)
-    d2 = ChordSheetDialog("t", [], lambda o: "| G |\n", lambda t: None, w.settings)
+    d2 = ChordSheetDialog("t", [], lambda o: "| G |\n", lambda t, e: None, w.settings)
     assert d2.cmb_per.currentData() == 6 and d2.chk_beats.isChecked()
     d2.cmb_per.setCurrentIndex(d2.cmb_per.findData(4)); d2.chk_beats.setChecked(False)
 

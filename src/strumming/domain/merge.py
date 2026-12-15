@@ -20,4 +20,5 @@ def merge_keep_manual(new: Analysis, old: Optional[Analysis], tol: float = 0.05)
     new.start = old.start             # ni el inicio de la canción que fijó el usuario
     new.click = old.click             # ni los ajustes del clic
     new.sections = list(old.sections)  # ni sus secciones (van ligadas a compases, no a rasgueos)
+    new.lyrics = old.lyrics            # ni su letra
     return new

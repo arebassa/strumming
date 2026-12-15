@@ -19,6 +19,10 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   etiquetas que se encienden (se acabaron las casillas mezcladas con botones). Resumen de duración y tamaño/calidad abajo.
 
 ### Añadido
+- **Letra y ChordPro (PRD 0011):** panel «Letra» con un único área de texto libre que se guarda con la canción, con la cabecera
+  (`{title}`, `{time}`, `{tempo}`) como texto normal. «Pegar acordes» inserta, debajo del cursor y sin borrar nada, los acordes de la sección
+  elegida (en línea, `[C]  [G]`, o como rejilla, `| C | G |`) con su directiva (`start_of_verse`, `chorus`, `bridge`, `grid`) y los compases
+  por línea que elijas. «Exportar acordes…» ofrece ahora «Cifrado» o «ChordPro» (la letra tal cual, guardada como `.cho`).
 - **Exportar los acordes como cifrado (PRD 0010):** Archivo → «Exportar acordes…» abre una ventana con la vista previa del texto, compás
   a compás (`| G | C | F | G C |`), con «Copiar» y «Guardar como .txt…». Repite el nombre cuando el acorde no cambia, usa `N.C.` y `?`,
   pone cada sección como título y deja elegir qué secciones incluir y cuántos compases por línea (2, 4, 6 u 8). Con «Indicar el pulso
