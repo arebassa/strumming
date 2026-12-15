@@ -9,7 +9,7 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
 FG = "#d7d9de"
 KINDS = {"play", "pause", "undo", "redo", "open", "export", "gear", "metro", "note", "next", "volume", "mute", "eye", "slow",
          "strum", "pin", "tag", "pulse", "loop", "cancel", "panel", "flag", "grid", "back", "hit", "dot", "resnap", "plus", "trash",
-         "repeat", "repeat_off", "repeat_loop", "panel_bottom"}
+         "repeat", "repeat_off", "repeat_loop", "panel_bottom", "zoom_fit", "zoom_loop"}
 
 
 # ───────────────────────────── iconos dibujados (un único estilo de trazo) ─────────────────────────────
@@ -130,6 +130,18 @@ def icon(kind: str, color: str = FG, size: int = 22) -> QIcon:
         elif kind == "tag":
             path.moveTo(L, T + 2); path.lineTo(cx + 2, T + 2); path.lineTo(R, cy + 1); path.lineTo(cx + 3, B); path.lineTo(L, cy + 1); path.closeSubpath(); p.drawPath(path)
             p.drawEllipse(QPointF(L + 3.5, T + 5.5), 1.3, 1.3)
+        elif kind in ("zoom_fit", "zoom_loop"):     # lupa; dentro, un punto (ver todo) o unos corchetes (bucle)
+            zx, zy = cx - 1.5, cy - 1.5
+            p.drawEllipse(QPointF(zx, zy), 6, 6); p.drawLine(QPointF(zx + 4.4, zy + 4.4), QPointF(R + 1, B + 1))
+            if kind == "zoom_fit":
+                p.drawLine(QPointF(zx - 3, zy), QPointF(zx + 3, zy))
+                for sx in (-1, 1):
+                    p.drawLine(QPointF(zx + sx * 3, zy), QPointF(zx + sx * 0.8, zy - 2.2)); p.drawLine(QPointF(zx + sx * 3, zy), QPointF(zx + sx * 0.8, zy + 2.2))
+            else:
+                for sx in (-1, 1):
+                    x = zx + sx * 2.5
+                    p.drawLine(QPointF(x, zy - 2.5), QPointF(x, zy + 2.5))
+                    p.drawLine(QPointF(x, zy - 2.5), QPointF(x - sx * 1.5, zy - 2.5)); p.drawLine(QPointF(x, zy + 2.5), QPointF(x - sx * 1.5, zy + 2.5))
         p.end()
         ic.addPixmap(pm, mode)
     return ic

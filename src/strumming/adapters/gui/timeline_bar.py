@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtCore import QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSlider, QToolButton, QWidget
+
+from . import icons
 
 DEFAULT_HEIGHT = 196
 MIN_HEIGHT = 120
@@ -51,7 +53,7 @@ class ResizeGrip(QWidget):
 
 
 class ZoomRow(QFrame):
-    """Deslizador de zoom + «Ajustar» + «Al bucle», a la izquierda de la barra de desplazamiento (que se le pasa ya creada)."""
+    """Deslizador de zoom + botones (con icono) para ver todo el vídeo y para acercar al bucle, a la izquierda de la barra de desplazamiento (que se le pasa ya creada)."""
 
     def __init__(self, timeline, scrollbar):
         super().__init__()
@@ -59,8 +61,8 @@ class ZoomRow(QFrame):
         lay = QHBoxLayout(self); lay.setContentsMargins(8, 0, 8, 2); lay.setSpacing(4)
         self.slider = QSlider(Qt.Horizontal); self.slider.setFixedWidth(120); self.slider.setRange(0, 100)
         self.slider.valueChanged.connect(self._slide)
-        self.btn_fit = self._button("Ajustar", timeline.zoom_fit)
-        self.btn_loop = self._button("Al bucle", timeline.zoom_to_loop)
+        self.btn_fit = self._button("zoom_fit", "Ver todo el vídeo", timeline.zoom_fit)
+        self.btn_loop = self._button("zoom_loop", "Ajustar la vista al bucle", timeline.zoom_to_loop)
         lay.addWidget(QLabel("Zoom")); lay.addWidget(self.slider); lay.addWidget(self.btn_fit); lay.addWidget(self.btn_loop)
         lay.addWidget(scrollbar, 1)
         self.slider.setToolTip("Zoom de la línea de tiempo (derecha: más cerca)")
@@ -68,8 +70,9 @@ class ZoomRow(QFrame):
         self.sync()
 
     @staticmethod
-    def _button(text, slot):
-        b = QToolButton(); b.setObjectName("skip"); b.setText(text)
+    def _button(kind, tip, slot):
+        b = QToolButton(); b.setObjectName("skip"); b.setIcon(icons.icon(kind)); b.setIconSize(QSize(20, 20))
+        b.setToolTip(tip); b.setAccessibleName(tip)
         b.setCursor(Qt.PointingHandCursor); b.setFocusPolicy(Qt.NoFocus); b.clicked.connect(lambda _=False: slot())
         return b
 
