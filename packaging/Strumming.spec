@@ -1,0 +1,48 @@
+# -*- mode: python ; coding: utf-8 -*-
+# PyInstaller: genera dist/Strumming.app (ver packaging/build_app.sh).
+import os
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+
+ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
+import re
+VERSION = re.search(r'__version__ = "([^"]+)"', open(os.path.join(ROOT, "src", "strumming", "__init__.py")).read()).group(1)
+
+hidden = collect_submodules("librosa") + collect_submodules("scipy.signal") + collect_submodules("scipy.ndimage") + ["soundfile"]
+datas = collect_data_files("librosa") + collect_data_files("soundfile")
+
+a = Analysis(
+    [os.path.join(SPECPATH, "strumming_app.py")],
+    pathex=[os.path.join(ROOT, "src")],
+    datas=datas,
+    hiddenimports=hidden,
+    excludes=["tkinter", "matplotlib", "IPython", "pytest", "PyQt5", "PyQt6", "PySide2", "sklearn", "torch", "dask", "pandas",
+              "jax", "tensorflow", "cupy", "sphinx", "numpydoc", "docutils", "PIL",
+              "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.Qt3DCore", "PySide6.QtQuick", "PySide6.QtQml"],
+    noarchive=False,
+)
+pyz = PYZ(a.pure)
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="Strumming", console=False, target_arch=None)
+coll = COLLECT(exe, a.binaries, a.datas, name="Strumming")
+app = BUNDLE(
+    coll,
+    name="Strumming.app",
+    icon=os.path.join(SPECPATH, "build", "Strumming.icns"),
+    bundle_identifier="es.strumming.app",
+    version=VERSION,
+    info_plist={
+        "CFBundleName": "Strumming",
+        "CFBundleDisplayName": "Strumming",
+        "CFBundleShortVersionString": VERSION,
+        "NSHighResolutionCapable": True,
+        "LSMinimumSystemVersion": "12.0",
+        "LSApplicationCategoryType": "public.app-category.music",
+        "NSHumanReadableCopyright": "Strumming",
+        # «Abrir con» desde el Finder y arrastrar un vídeo sobre el icono
+        "CFBundleDocumentTypes": [{
+            "CFBundleTypeName": "Vídeo",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": ["public.movie", "public.mpeg-4", "com.apple.quicktime-movie"],
+        }],
+    },
+)

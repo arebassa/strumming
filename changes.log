@@ -1,0 +1,36 @@
+# Registro de cambios de Strumming
+
+Formato: una sección por versión, la más reciente arriba. Versionado semántico (MAYOR.MENOR.PARCHE; mientras sea 0.x, los cambios
+grandes suben el MENOR). Los cambios que aún no tienen versión van en «Sin publicar»; al publicar, `packaging/bump_version.py X.Y.Z`
+los pasa a su sección y actualiza el número de versión (src/strumming/__init__.py), que es el que ven la app y el paquete.
+
+Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
+
+
+## [Sin publicar]
+
+
+## [0.1.0] - 2026-12-15
+
+Primera versión etiquetada (app de macOS instalable).
+
+### Añadido
+- Reproductor de vídeo con **ralentización sin cambiar el tono** (Rubber Band), indicador de la velocidad real y caché de los vídeos
+  ya ralentizados.
+- **Análisis de rasgueos** cruzando audio y vídeo: ataques del audio + seguimiento de la mano rasgueando; dirección ↓/↑, rasgueos
+  sonoros y fantasma, región de la mano automática o elegida a mano.
+- **Cuadrícula** (bpm, compás, subdivisiones, deriva del tempo), marca de **inicio de la canción**, metrónomo visual y **clic** configurable.
+- **Modos de trabajo**: Ver, Ralentizar, Rasgueos, Marcar acordes y Nombrar acordes.
+- **Cambios de acorde** guardados por instante del vídeo, con tabla de tramos, selección, borrado y nombres.
+- **Mover un cambio de acorde por pulsos** con los botones ‹ › de cada fila y la casilla «Arrastrar los siguientes».
+- **Imán ▦**: los cambios se pegan al pulso más cercano al marcarlos y se mantienen en él si la cuadrícula se mueve unos milisegundos.
+- **Superposición** sobre el vídeo: metrónomo, acordes (destello, acorde siguiente o todos los acordes del compás) y etiqueta de
+  velocidad; se arrastran con el ratón y tienen ajustes propios.
+- **Exportar el vídeo con la superposición** (tramo, velocidad, tamaño, calidad, clic en el audio).
+- **Niveles de calidad de procesado** (máxima, equilibrada, rápida) para analizar, ralentizar y exportar.
+- Repetición de un tramo (bucle) y repetición de pasadas, línea de tiempo con zoom, altura ajustable y ocultable.
+- **Deshacer/rehacer**, copias de seguridad del `.strum.json` (`backups` y `restore` por línea de órdenes) y ayuda de atajos.
+- Línea de órdenes: `slow`, `analyze`, `backups`, `restore`, `clear-cache` y `gui`.
+- **Aplicación de macOS** (`Strumming.app`) con icono, instalable en `/Applications` con `packaging/build_app.sh --install`;
+  abre vídeos con «Abrir con…» y avisa si faltan `ffmpeg` o `rubberband`.
+- Versión visible en «Acerca de Strumming» y con `strumming --version`.

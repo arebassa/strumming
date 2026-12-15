@@ -1,0 +1,784 @@
+"""Superposición sobre el vídeo (metrónomo y acordes): configuración, dibujo y ventana de ajustes."""
+from __future__ import annotations
+
+from dataclasses import dataclass, fields, replace
+from typing import Optional
+
+from PySide6.QtCore import QPointF, QRectF, QSettings, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
+from PySide6.QtMultimediaWidgets import QGraphicsVideoItem
+from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QColorDialog, QDialog, QFormLayout, QGraphicsScene,
+                               QComboBox, QGraphicsView, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSlider,
+                               QTabWidget, QVBoxLayout, QWidget, QFrame)
+
+ANCHORS = ["top-left", "top-center", "top-right",
+           "middle-left", "middle-center", "middle-right",
+           "bottom-left", "bottom-center", "bottom-right"]
+ANCHOR_ARROWS = ["↖", "↑", "↗", "←", "•", "→", "↙", "↓", "↘"]
+SUB_NAMES = {1: [""], 2: ["", "y"], 3: ["", "y", "a"], 4: ["", "e", "y", "a"]}
+TOOLBAR_MODES = {"always": "Siempre visible", "hover": "Al mover el ratón", "never": "Oculta"}
+FLASH_S = 0.18
+CHORD_FLASH_S = 0.40      # duración del destello tras cada pulso
+
+
+@dataclass
+class OverlayConfig:
+    enabled: bool = True
+    anchor: str = "top-left"
+    size: int = 100            # % (100 = texto de ~5 % del alto del vídeo)
+    opacity: int = 90          # %
+    margin: int = 3            # % del alto del vídeo
+    metro_x: float = -1.0      # posición libre del metrónomo (0–1 del espacio disponible); -1 = la que dice `anchor`
+    metro_y: float = -1.0
+    chord_x: float = -1.0      # ídem para los acordes
+    chord_y: float = -1.0
+    show_bar: bool = True
+    show_beat: bool = True
+    show_sub: bool = False
+    show_dots: bool = False
+    flash: bool = True
+    background: bool = True
+    text_color: str = "#ffffff"
+    flash_color: str = "#2d7dff"
+    accent_color: str = "#ffb000"   # primer pulso del compás
+    toolbar: str = "hover"          # barra de botones: always | hover | never
+    chord_enabled: bool = True      # acordes sobre el vídeo
+    chord_anchor: str = "top-right"
+    chord_flash: bool = True        # destello en cada cambio de acorde
+    chord_next: bool = False        # mostrar el acorde siguiente y los pulsos que faltan
+    chord_bar: bool = False         # mostrar todos los acordes del compás (el actual destacado) en vez de solo el actual
+    chord_color: str = "#b05cff"
+    # aspecto propio de los acordes (el del metrónomo son size, opacity, margin, background y text_color)
+    chord_size: int = 100
+    chord_opacity: int = 90
+    chord_margin: int = 3
+    chord_background: bool = True
+    chord_text_color: str = "#ffffff"
+    # etiqueta de velocidad (tercer elemento): se ve si la velocidad no es 100 %, o siempre con `speed_always`
+    speed_enabled: bool = True
+    speed_anchor: str = "bottom-right"
+    speed_x: float = -1.0
+    speed_y: float = -1.0
+    speed_always: bool = False      # mostrarla también a velocidad normal (100 %)
+    speed_pending: bool = True      # avisar de la velocidad pedida que aún no se ha aplicado («100 % → 60 %»; solo en pantalla)
+    speed_color: str = "#f0a020"    # color cuando la velocidad no es 100 %
+    speed_size: int = 100
+    speed_opacity: int = 90
+    speed_margin: int = 3
+    speed_background: bool = True
+    speed_text_color: str = "#ffffff"
+
+    LOOK = ("size", "opacity", "margin", "background", "text_color")
+
+    def look(self, which: str, name: str):
+        """Ajuste de aspecto de «metro», «chord» o «speed» (tamaño, opacidad, margen, fondo o color del texto)."""
+        return getattr(self, PREFIX[which] + name)
+
+    def save(self, st: Optional[QSettings] = None):
+        st = st or QSettings()
+        for f in fields(self):
+            st.setValue("overlay/" + f.name, getattr(self, f.name))
+
+    @classmethod
+    def load(cls, st: Optional[QSettings] = None) -> "OverlayConfig":
+        st = st or QSettings()
+        c = cls()
+        for f in fields(cls):
+            d = getattr(c, f.name)
+            key = "overlay/" + f.name
+            if f.name.startswith("chord_") and f.name[6:] in cls.LOOK and not st.contains(key):
+                d = getattr(c, f.name[6:])                    # ajustes antiguos: los acordes heredan el aspecto que tenían
+            v = st.value(key, d, type=type(d))
+            if f.name in ("anchor", "chord_anchor", "speed_anchor") and v not in ANCHORS:
+                v = d
+            setattr(c, f.name, v)
+        if c.toolbar not in TOOLBAR_MODES:
+            c.toolbar = "hover"
+        c.size = min(max(c.size, 30), 400); c.opacity = min(max(c.opacity, 10), 100)
+        c.margin = min(max(c.margin, 0), 15)
+        c.chord_size = min(max(c.chord_size, 30), 400); c.chord_opacity = min(max(c.chord_opacity, 10), 100)
+        c.chord_margin = min(max(c.chord_margin, 0), 15)
+        c.speed_size = min(max(c.speed_size, 30), 400); c.speed_opacity = min(max(c.speed_opacity, 10), 100)
+        c.speed_margin = min(max(c.speed_margin, 0), 15)
+        for n in ("metro_x", "metro_y", "chord_x", "chord_y", "speed_x", "speed_y"):
+            v = getattr(c, n)
+            setattr(c, n, v if 0.0 <= v <= 1.0 else -1.0)
+        for a, b in (("metro_x", "metro_y"), ("chord_x", "chord_y"), ("speed_x", "speed_y")):      # o las dos coordenadas, o ninguna
+            if getattr(c, a) < 0 or getattr(c, b) < 0:
+                setattr(c, a, -1.0); setattr(c, b, -1.0)
+        return c
+
+
+PREFIX = {"metro": "", "chord": "chord_", "speed": "speed_"}           # prefijo de los campos de aspecto de cada elemento
+POS_FIELDS = {"metro": ("metro_x", "metro_y", "anchor"), "chord": ("chord_x", "chord_y", "chord_anchor"),
+              "speed": ("speed_x", "speed_y", "speed_anchor")}
+
+
+def anchor_xy(anchor: str) -> tuple[float, float]:
+    return ({"left": 0.0, "center": 0.5, "right": 1.0}[anchor.split("-")[1]],
+            {"top": 0.0, "middle": 0.5, "bottom": 1.0}[anchor.split("-")[0]])
+
+
+def element_xy(cfg: OverlayConfig, which: str) -> tuple[float, float]:
+    """Posición (0–1, 0–1) de «metro», «chord» o «speed»: la libre si se ha arrastrado, o la de su ancla."""
+    fx, fy, fa = POS_FIELDS[which]
+    x, y = getattr(cfg, fx), getattr(cfg, fy)
+    if x >= 0 and y >= 0:
+        return x, y
+    return anchor_xy(getattr(cfg, fa))
+
+
+def place_box(video: QRectF, cfg: OverlayConfig, which: str, w: float, h: float) -> QRectF:
+    m = video.height() * cfg.look(which, "margin") / 100
+    ax, ay = element_xy(cfg, which)
+    return QRectF(video.x() + m + ax * max(0.0, video.width() - 2 * m - w),
+                  video.y() + m + ay * max(0.0, video.height() - 2 * m - h), w, h)
+
+
+def xy_from_topleft(video: QRectF, cfg: OverlayConfig, which: str, w: float, h: float, x: float,
+                    y: float) -> tuple[float, float]:
+    """Inversa de `place_box`: de la esquina superior izquierda del recuadro a (0–1, 0–1), limitado al vídeo."""
+    m = video.height() * cfg.look(which, "margin") / 100
+    fw, fh = video.width() - 2 * m - w, video.height() - 2 * m - h
+    ax = (x - video.x() - m) / fw if fw > 1 else 0.0
+    ay = (y - video.y() - m) / fh if fh > 1 else 0.0
+    return min(max(ax, 0.0), 1.0), min(max(ay, 0.0), 1.0)
+
+
+def overlay_text(cfg: OverlayConfig, pos, subs: int) -> str:
+    parts = []
+    if cfg.show_bar:
+        parts.append(f"Compás {pos.bar}" if pos.bar >= 1 else "Compás –")
+    if cfg.show_beat:
+        sub = SUB_NAMES.get(subs, [""] * subs)[pos.sub] if cfg.show_sub else ""
+        parts.append(f"Pulso {pos.beat}" + (f" {sub}" if sub else ""))
+    elif cfg.show_sub and pos.sub:
+        parts.append(SUB_NAMES.get(subs, [""] * subs)[pos.sub])
+    return "  ·  ".join(parts)
+
+
+def _col(hexstr: str, alpha: float) -> QColor:
+    c = QColor(hexstr)
+    c.setAlphaF(max(0.0, min(1.0, alpha)))
+    return c
+
+
+def paint_overlay(p: QPainter, video: QRectF, cfg: OverlayConfig, pos, beats: int, subs: int) -> Optional[QRectF]:
+    """Dibuja el HUD dentro del rectángulo `video`; devuelve el rectángulo ocupado."""
+    if not cfg.enabled or pos is None:
+        return None
+    text = overlay_text(cfg, pos, subs)
+    if not text and not cfg.show_dots:
+        return None
+    fs = max(8.0, video.height() * 0.05 * cfg.size / 100)
+    font = QFont("Helvetica Neue"); font.setBold(True); font.setPixelSize(int(fs))
+    fm = QFontMetricsF(font)
+    pad = fs * 0.45
+    dot = fs * 0.55
+    gap = dot * 0.5
+    tw = fm.horizontalAdvance(text) if text else 0.0
+    dots_w = beats * dot + (beats - 1) * gap if cfg.show_dots else 0.0
+    w = max(tw, dots_w) + 2 * pad
+    h = 2 * pad + (fm.height() if text else 0.0) + (dot + (pad * 0.6 if text else 0.0) if cfg.show_dots else 0.0)
+    box = place_box(video, cfg, "metro", w, h)
+    op = cfg.opacity / 100
+    accent = pos.beat == 1
+    on_beat = pos.sub == 0 and cfg.flash
+    k = max(0.0, 1.0 - pos.since / FLASH_S) if on_beat else 0.0
+    flash = cfg.accent_color if accent else cfg.flash_color
+    p.save()
+    p.setRenderHint(QPainter.Antialiasing, True)
+    if cfg.background:
+        p.setPen(Qt.NoPen)
+        p.setBrush(_col("#000000", 0.55 * op))
+        p.drawRoundedRect(box, fs * 0.4, fs * 0.4)
+    if k > 0:
+        p.setPen(Qt.NoPen)
+        p.setBrush(_col(flash, 0.85 * k * op))
+        p.drawRoundedRect(box, fs * 0.4, fs * 0.4)
+    y = box.y() + pad
+    if text:
+        p.setFont(font)
+        p.setPen(QPen(_col(cfg.accent_color if (accent and pos.sub == 0) else cfg.text_color, op)))
+        p.drawText(QRectF(box.x(), y, box.width(), fm.height()), Qt.AlignCenter, text)
+        y += fm.height() + pad * 0.6
+    if cfg.show_dots:
+        x = box.x() + (box.width() - dots_w) / 2
+        for b in range(1, beats + 1):
+            cur = b == pos.beat
+            col = cfg.accent_color if b == 1 else cfg.text_color
+            p.setPen(QPen(_col(col, op), max(1.0, dot * 0.12)))
+            p.setBrush(_col(col, op) if cur else Qt.NoBrush)
+            p.drawEllipse(QRectF(x, y, dot, dot))
+            x += dot + gap
+    p.restore()
+    return box
+
+
+@dataclass
+class ChordInfo:
+    label: str                      # acorde actual ("Am", "Acorde 3" o "N.C.")
+    since: float                    # s desde el último cambio (para el destello); grande si no hay
+    next_label: Optional[str] = None
+    next_in: Optional[str] = None   # "2 pulsos", "1,3 s"…
+    changed: bool = False           # hubo un cambio reciente (el destello solo se dibuja entonces)
+    bar: Optional[list] = None      # acordes del compás: [(etiqueta, inicio 0..1, fin 0..1, "past"|"now"|"next")]
+    bar_progress: float = 0.0       # 0..1: por dónde va el compás
+    bar_beats: int = 4
+
+
+def paint_chord_overlay(p: QPainter, video: QRectF, cfg: OverlayConfig, info: Optional[ChordInfo]) -> Optional[QRectF]:
+    """Destello de cambio y cuadro con el acorde actual (y el siguiente, si se pide)."""
+    if not cfg.chord_enabled or info is None:
+        return None
+    op = cfg.chord_opacity / 100
+    fs = max(8.0, video.height() * 0.05 * cfg.chord_size / 100)
+    p.save()
+    p.setRenderHint(QPainter.Antialiasing, True)
+    k = max(0.0, 1.0 - info.since / CHORD_FLASH_S) if (cfg.chord_flash and info.changed) else 0.0
+    if k > 0:                                   # marco que se apaga
+        w = max(3.0, video.height() * 0.015)
+        p.setPen(QPen(_col(cfg.chord_color, 0.9 * k * op), w))
+        p.setBrush(Qt.NoBrush)
+        p.drawRect(video.adjusted(w / 2, w / 2, -w / 2, -w / 2))
+    big = QFont("Helvetica Neue"); big.setBold(True); big.setPixelSize(int(fs * 1.3))
+    small = QFont("Helvetica Neue"); small.setBold(True); small.setPixelSize(max(8, int(fs * 0.62)))
+    fb, fsm = QFontMetricsF(big), QFontMetricsF(small)
+    nxt = f"→ {info.next_label}" + (f"  ·  en {info.next_in}" if info.next_in else "") if (cfg.chord_next and info.next_label) else ""
+    row = info.bar if (cfg.chord_bar and info.bar and len(info.bar) > 1) else None     # con un solo acorde en el compás, se dibuja como siempre
+    if row and any(st == "next" for _l, _a, _b, st in row):
+        nxt = ""                                  # el siguiente ya está en la fila: no se repite debajo
+    pad = fs * 0.45
+    if row:
+        mid = QFont("Helvetica Neue"); mid.setBold(True); mid.setPixelSize(max(8, int(fs * 0.95)))
+        fm = QFontMetricsF(mid)
+        inner, gap = fs * 0.28, fs * 0.5
+        widths = [(fb if st == "now" else fm).horizontalAdvance(lab) + (2 * inner if st == "now" else 0) for lab, _a, _b, st in row]
+        w_ = sum(widths) + gap * (len(row) - 1)
+        w_ = max(w_, fsm.horizontalAdvance(nxt) if nxt else 0) + 2 * pad
+        h_ = 2 * pad + fb.height() + 2 * inner + (fsm.height() + pad * 0.3 if nxt else 0)
+    else:
+        w_ = max(fb.horizontalAdvance(info.label), fsm.horizontalAdvance(nxt) if nxt else 0) + 2 * pad
+        h_ = 2 * pad + fb.height() + (fsm.height() + pad * 0.3 if nxt else 0)
+    box = place_box(video, cfg, "chord", w_, h_)
+    if cfg.chord_background:
+        p.setPen(Qt.NoPen); p.setBrush(_col("#000000", 0.55 * op))
+        p.drawRoundedRect(box, fs * 0.4, fs * 0.4)
+    if k > 0:
+        p.setPen(Qt.NoPen); p.setBrush(_col(cfg.chord_color, 0.85 * k * op))
+        p.drawRoundedRect(box, fs * 0.4, fs * 0.4)
+    if row:                                       # todos los acordes del compás: el actual grande y en pastilla, los demás pequeños y atenuados
+        total = sum(widths) + gap * (len(row) - 1)
+        x, rh = box.x() + (box.width() - total) / 2, fb.height() + 2 * inner
+        for (lab, _a, _b, st), wd in zip(row, widths):
+            r = QRectF(x, box.y() + pad, wd, rh)
+            if st == "now":
+                p.setPen(Qt.NoPen); p.setBrush(_col(cfg.chord_color, 0.9 * op)); p.drawRoundedRect(r, fs * 0.3, fs * 0.3)
+            p.setFont(big if st == "now" else mid)
+            p.setPen(QPen(_col(cfg.chord_text_color, op * (1.0 if st == "now" else 0.5))))
+            p.drawText(r, Qt.AlignCenter, lab)
+            x += wd + gap
+        y_next = box.y() + pad + rh + pad * 0.3
+    else:
+        p.setFont(big); p.setPen(QPen(_col(cfg.chord_text_color, op)))
+        p.drawText(QRectF(box.x(), box.y() + pad, box.width(), fb.height()), Qt.AlignCenter, info.label)
+        y_next = box.y() + pad + fb.height() + pad * 0.3
+    if nxt:
+        p.setFont(small); p.setPen(QPen(_col(cfg.chord_text_color, op * 0.85)))
+        p.drawText(QRectF(box.x(), y_next, box.width(), fsm.height()), Qt.AlignCenter, nxt)
+    p.restore()
+    return box
+
+
+@dataclass
+class SpeedInfo:
+    value: float                         # velocidad con la que suena ahora (1,0 = normal)
+    pending: Optional[float] = None      # velocidad pedida y aún sin aplicar (solo en pantalla), o None
+
+
+def speed_pct(v: float) -> str:
+    return f"{round(v * 100)} %"
+
+
+def speed_text(cfg: OverlayConfig, info: Optional[SpeedInfo]) -> Optional[str]:
+    """Texto de la etiqueta de velocidad, o None si no hay que dibujarla (velocidad normal sin «mostrar siempre» ni aviso)."""
+    if info is None:
+        return None
+    pend = info.pending if (cfg.speed_pending and info.pending is not None) else None
+    if abs(info.value - 1.0) < 1e-6 and not cfg.speed_always and pend is None:
+        return None
+    return speed_pct(info.value) + (f"  →  {speed_pct(pend)}" if pend is not None else "")
+
+
+def paint_speed_overlay(p: QPainter, video: QRectF, cfg: OverlayConfig, info: Optional[SpeedInfo]) -> Optional[QRectF]:
+    """Etiqueta con la velocidad (p. ej. «60 %»), en color si no es la normal."""
+    if not cfg.speed_enabled:
+        return None
+    text = speed_text(cfg, info)
+    if text is None:
+        return None
+    op = cfg.speed_opacity / 100
+    fs = max(8.0, video.height() * 0.05 * cfg.speed_size / 100)
+    font = QFont("Helvetica Neue"); font.setBold(True); font.setPixelSize(int(fs))
+    fm = QFontMetricsF(font)
+    pad = fs * 0.45
+    w, h = fm.horizontalAdvance(text) + 2 * pad, fm.height() + 2 * pad
+    box = place_box(video, cfg, "speed", w, h)
+    p.save()
+    p.setRenderHint(QPainter.Antialiasing, True)
+    slow = abs(info.value - 1.0) > 1e-6
+    col = cfg.speed_color if slow else cfg.speed_text_color
+    if cfg.speed_background:
+        p.setPen(QPen(_col(col, 0.9 * op), max(1.0, fs * 0.05)) if slow else Qt.NoPen)
+        p.setBrush(_col("#000000", 0.55 * op))
+        p.drawRoundedRect(box, fs * 0.4, fs * 0.4)
+    p.setFont(font); p.setPen(QPen(_col(col, op)))
+    p.drawText(box, Qt.AlignCenter, text)
+    p.restore()
+    return box
+
+
+from ..grid import BeatPosition  # noqa: E402
+
+_SAMPLE_POS = BeatPosition(bar=1, beat=1, sub=0, k=0, since=99.0, phase=0.0)
+
+
+class OverlayBar(QWidget):
+    """Botonera sobre el vídeo para ajustar el metrónomo visual sin salir de la imagen."""
+    markStart = Signal()
+    shiftStart = Signal(int)
+    sizeStep = Signal(int)
+    nextAnchor = Signal()
+    toggleHud = Signal()
+    openSettings = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setStyleSheet("OverlayBar{background:rgba(0,0,0,150);border-radius:8px;}"
+                           "QPushButton{color:white;background:rgba(255,255,255,30);border:1px solid rgba(255,255,255,70);"
+                           "border-radius:5px;padding:3px 8px;min-width:18px;}"
+                           "QPushButton:hover{background:rgba(255,255,255,80);}")
+        lay = QHBoxLayout(self); lay.setContentsMargins(6, 4, 6, 4); lay.setSpacing(4)
+        for text, tip, sig in (
+                ("🏁", "La canción empieza en este instante (tecla I; también doble clic sobre el vídeo en el modo Rasgueos)", self.markStart),
+                ("◀", "Mover el inicio de los compases una posición atrás", None),
+                ("▶", "Mover el inicio de los compases una posición adelante", None),
+                ("A−", "Reducir el metrónomo visual", None),
+                ("A+", "Ampliar el metrónomo visual", None),
+                ("⌖", "Cambiar de esquina el metrónomo visual", self.nextAnchor),
+                ("👁", "Mostrar / ocultar el metrónomo visual", self.toggleHud),
+                ("⚙", "Ajustes del metrónomo visual…", self.openSettings)):
+            b = QPushButton(text); b.setToolTip(tip); b.setFocusPolicy(Qt.NoFocus)
+            lay.addWidget(b)
+            if sig is not None:
+                b.clicked.connect(lambda _=False, sig=sig: sig.emit())
+            elif text == "◀":
+                b.clicked.connect(lambda: self.shiftStart.emit(-1))
+            elif text == "▶":
+                b.clicked.connect(lambda: self.shiftStart.emit(1))
+            elif text == "A−":
+                b.clicked.connect(lambda: self.sizeStep.emit(-1))
+            else:
+                b.clicked.connect(lambda: self.sizeStep.emit(1))
+        self.adjustSize()
+
+
+class VideoView(QGraphicsView):
+    """Vídeo con el metrónomo visual encima (un widget de vídeo nativo no admite dibujar sobre él)."""
+    doubleClicked = Signal()
+    clicked = Signal()
+    overlayMoved = Signal()          # se acaba de arrastrar el metrónomo o los acordes (ya está en `cfg`)
+    GRAB = 10                        # px de margen alrededor del recuadro para cogerlo
+
+    def __init__(self, cfg: OverlayConfig, parent=None):
+        super().__init__(parent)
+        self.cfg = cfg
+        self.pos_info = None          # BeatPosition | None
+        self.chord_info: Optional[ChordInfo] = None
+        self.speed_info: Optional[SpeedInfo] = None
+        self.beats, self.subs = 4, 2
+        self._boxes: dict = {}        # «metro» / «chord» / «speed» → recuadro dibujado (coordenadas del viewport)
+        self._drag = None             # (qué, desplazamiento del ratón dentro del recuadro, punto inicial)
+        self._moved = False
+        self._hover = False
+        self.setScene(QGraphicsScene(self))
+        self.video_item = QGraphicsVideoItem()
+        self.scene().addItem(self.video_item)
+        self.setBackgroundBrush(Qt.black)
+        self.setFrameShape(QGraphicsView.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setAcceptDrops(False); self.viewport().setAcceptDrops(False)   # el arrastre lo gestiona la ventana
+        self.setMinimumHeight(300)
+        self.video_item.nativeSizeChanged.connect(self._native_size)
+        self.bar = OverlayBar(self.viewport())
+        self.setMouseTracking(True); self.viewport().setMouseTracking(True)
+        self._hide_timer = QTimer(self); self._hide_timer.setSingleShot(True); self._hide_timer.setInterval(2500)
+        self._hide_timer.timeout.connect(self._maybe_hide_bar)
+        self.refresh_bar()
+
+    def _native_size(self, size):
+        if size.isValid() and not size.isEmpty():
+            self.video_item.setSize(size)
+            self.scene().setSceneRect(self.video_item.boundingRect())
+            self._fit()
+            self._place_bar()
+
+    def _fit(self):
+        if not self.video_item.size().isEmpty():
+            self.fitInView(self.video_item, Qt.KeepAspectRatio)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._fit()
+        self._place_bar()
+
+    def _place_bar(self):
+        self.bar.adjustSize()
+        r = self.video_rect() if not self.video_item.size().isEmpty() else QRectF(self.viewport().rect())
+        self.bar.move(int(r.center().x() - self.bar.width() / 2), int(r.bottom() - self.bar.height() - 10))
+
+    def refresh_bar(self):
+        """Muestra u oculta la botonera según el ajuste."""
+        mode = self.cfg.toolbar
+        self._place_bar()
+        if mode == "always":
+            self.bar.show(); self.bar.raise_()
+        elif mode == "never":
+            self.bar.hide()
+        elif not self._hide_timer.isActive():
+            self.bar.hide()
+
+    def _grab_at(self, pt: QPointF) -> Optional[str]:
+        for which in ("speed", "chord", "metro"):          # el último en dibujarse queda encima
+            b = self._boxes.get(which)
+            if b is not None and b.adjusted(-self.GRAB, -self.GRAB, self.GRAB, self.GRAB).contains(pt):
+                return which
+        return None
+
+    def _drag_to(self, pt: QPointF):
+        which, off, origin = self._drag
+        if not self._moved:
+            if (pt - origin).manhattanLength() < 4:        # un clic sin arrastrar no cambia nada
+                return
+            self._moved = True
+        b = self._boxes[which]
+        x, y = xy_from_topleft(self.video_rect(), self.cfg, which, b.width(), b.height(), pt.x() - off.x(), pt.y() - off.y())
+        fx, fy, _fa = POS_FIELDS[which]
+        setattr(self.cfg, fx, x); setattr(self.cfg, fy, y)
+        self.viewport().update()
+
+    def enterEvent(self, e):
+        super().enterEvent(e)
+        self._hover = True; self.viewport().update()
+
+    def mouseMoveEvent(self, e):
+        pt = e.position()
+        if self._drag is not None:
+            self._drag_to(pt); e.accept()
+            return
+        self.viewport().setCursor(Qt.OpenHandCursor if self._grab_at(pt) else Qt.ArrowCursor)
+        super().mouseMoveEvent(e)
+        if self.cfg.toolbar == "hover":
+            self._place_bar(); self.bar.show(); self.bar.raise_()
+            self._hide_timer.start()
+
+    def leaveEvent(self, e):
+        super().leaveEvent(e)
+        self._hover = False; self.viewport().update()
+        if self.cfg.toolbar == "hover" and not self.bar.underMouse():
+            self._hide_timer.start(600)
+
+    def _maybe_hide_bar(self):
+        if self.cfg.toolbar == "hover":
+            if self.bar.underMouse():
+                self._hide_timer.start()
+            else:
+                self.bar.hide()
+
+    def mouseDoubleClickEvent(self, e):
+        if e.button() == Qt.LeftButton and self._grab_at(e.position()) is None:
+            self.doubleClicked.emit()
+        e.accept()
+
+    def set_position(self, pos, beats: int, subs: int):
+        self.pos_info, self.beats, self.subs = pos, beats, subs
+        self.viewport().update()
+
+    def set_chord(self, info: Optional[ChordInfo]):
+        self.chord_info = info
+        self.viewport().update()
+
+    def set_speed(self, info: Optional[SpeedInfo]):
+        self.speed_info = info
+        self.viewport().update()
+
+    def mousePressEvent(self, e):
+        which = self._grab_at(e.position()) if e.button() == Qt.LeftButton else None
+        if which is not None:                              # coger el recuadro: no cuenta como clic sobre el vídeo
+            b = self._boxes[which]
+            self._drag = (which, e.position() - b.topLeft(), QPointF(e.position()))
+            self._moved = False
+            self.viewport().setCursor(Qt.ClosedHandCursor)
+            e.accept()
+            return
+        super().mousePressEvent(e)
+        if e.button() == Qt.LeftButton:
+            self.clicked.emit()
+
+    def mouseReleaseEvent(self, e):
+        if self._drag is not None and e.button() == Qt.LeftButton:
+            self._drag_to(e.position())
+            self._drag = None
+            self.viewport().setCursor(Qt.OpenHandCursor)
+            if self._moved:
+                self.overlayMoved.emit()
+            e.accept()
+            return
+        super().mouseReleaseEvent(e)
+
+    def video_rect(self) -> QRectF:
+        r = self.mapFromScene(self.video_item.sceneBoundingRect()).boundingRect()
+        return QRectF(r)
+
+    def drawForeground(self, painter, rect):
+        painter.resetTransform()
+        vr = self.video_rect()
+        boxes = {"metro": paint_overlay(painter, vr, self.cfg, self.pos_info, self.beats, self.subs),
+                 "chord": paint_chord_overlay(painter, vr, self.cfg, self.chord_info),
+                 "speed": paint_speed_overlay(painter, vr, self.cfg, self.speed_info)}
+        if (self._hover or self._drag) and any(b is None for b in boxes.values()):
+            # con el ratón encima, lo que ahora no se dibuja (p. ej. antes del inicio) se enseña tenue para poder colocarlo
+            ghost = replace(self.cfg, opacity=40, flash=False, chord_flash=False, speed_opacity=40, speed_pending=False,
+                            speed_always=True)
+            if boxes["metro"] is None:
+                boxes["metro"] = paint_overlay(painter, vr, ghost, _SAMPLE_POS, self.beats, self.subs)
+            if boxes["chord"] is None:
+                boxes["chord"] = paint_chord_overlay(painter, vr, ghost, ChordInfo(label="Am", since=99.0))
+            if boxes["speed"] is None:
+                boxes["speed"] = paint_speed_overlay(painter, vr, ghost, SpeedInfo(0.6))
+        self._boxes = {k: v for k, v in boxes.items() if v is not None}
+
+
+ANCHOR_NAMES = ["Arriba a la izquierda", "Arriba al centro", "Arriba a la derecha", "Centro a la izquierda", "Centro",
+                "Centro a la derecha", "Abajo a la izquierda", "Abajo al centro", "Abajo a la derecha"]
+
+
+@dataclass(frozen=True)
+class Element:
+    """Lo que se dibuja sobre el vídeo y se ajusta igual: visible, posición, destello y qué detalles muestra."""
+    key: str
+    title: str
+    enabled: str                 # campo de OverlayConfig: ¿se muestra?
+    anchor: str                  # campo: esquina o centro
+    x: str                       # campo: posición libre (arrastrada); -1 = usar la esquina
+    y: str
+    flash: str                   # campo: ¿destello? ("" = este elemento no tiene destello)
+    flash_text: str
+    flash_color: str             # campo: color del destello
+    details: tuple               # ((campo, texto), …) qué se ve
+    prefix: str = ""             # prefijo de sus campos de aspecto: tamaño, opacidad, margen, fondo y color del texto
+    extra_colors: tuple = ()     # ((campo, texto), …)
+
+
+ELEMENTS = (
+    Element("metro", "Metrónomo", "enabled", "anchor", "metro_x", "metro_y", "flash", "Destello en cada pulso", "flash_color",
+            (("show_bar", "Número de compás"), ("show_beat", "Pulso"), ("show_sub", "Subdivisión (y, e, a)"),
+             ("show_dots", "Puntos de pulso")), extra_colors=(("accent_color", "Primer pulso"),)),
+    Element("chords", "Acordes", "chord_enabled", "chord_anchor", "chord_x", "chord_y", "chord_flash",
+            "Destello en cada cambio", "chord_color",
+            (("chord_next", "Acorde siguiente y pulsos que faltan"),
+             ("chord_bar", "Todos los acordes del compás (el actual destacado)")), prefix="chord_"),
+    Element("speed", "Velocidad", "speed_enabled", "speed_anchor", "speed_x", "speed_y", "", "", "",
+            (("speed_always", "Mostrar también a velocidad normal (100 %)"),
+             ("speed_pending", "Avisar de la velocidad pendiente de aplicar")),
+            prefix="speed_", extra_colors=(("speed_color", "Color si no es 100 %"),)),
+)
+
+
+class OverlayDialog(QDialog):
+    """Ajustes de la superposición (metrónomo y acordes dibujados sobre el vídeo); los cambios se ven al instante.
+
+    El metrónomo y los acordes tienen los mismos ajustes (mostrar, posición, aspecto, destello y detalles) y se muestran
+    de la misma manera, uno al lado del otro; cada uno con su propio aspecto. Solo la botonera es común."""
+
+    def __init__(self, view: VideoView, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Superposición")
+        self.view, self.cfg = view, view.cfg
+        self.groups: dict[str, QButtonGroup] = {}       # esquina elegida de cada elemento
+        self.free_hint: dict[str, QLabel] = {}
+        self.chk: dict[str, QCheckBox] = {}             # todas las casillas de la configuración, por campo
+        self.colors: dict[str, QPushButton] = {}
+        self.sliders: dict[str, QSlider] = {}           # tamaño, opacidad y margen de cada elemento, por campo
+        self.lbl: dict[str, QLabel] = {}
+        self.chk_enabled = None                         # «mostrar el metrónomo» (campo enabled)
+
+        def checkbox(field, text):
+            c = QCheckBox(text); c.toggled.connect(self._changed)
+            return c
+
+        def color_button(field):
+            b = QPushButton(); b.setFixedSize(44, 24); b.setToolTip("Cambiar el color")
+            b.clicked.connect(lambda _=False, n=field: self._pick(n))
+            self.colors[field] = b
+            return b
+
+        def caption(text):
+            l = QLabel(text.upper()); l.setStyleSheet("color:#8d919b;font-size:11px;font-weight:600;letter-spacing:1px;")
+            return l
+
+        def card(el: Element) -> QFrame:
+            f = QFrame(); f.setObjectName("section")
+            v = QVBoxLayout(f); v.setContentsMargins(14, 12, 14, 14); v.setSpacing(8)
+            t = QLabel(el.title.upper()); t.setObjectName("sectionTitle"); v.addWidget(t)
+            show = checkbox(el.enabled, f"Mostrar {el.title.lower()}")
+            if el.enabled == "enabled":
+                self.chk_enabled = show
+            else:
+                self.chk[el.enabled] = show
+            v.addWidget(show)
+            v.addWidget(caption("Posición"))
+            grid = QGridLayout(); grid.setSpacing(2)
+            group = QButtonGroup(self); group.setExclusive(True)
+            for i, (name, arrow, text) in enumerate(zip(ANCHORS, ANCHOR_ARROWS, ANCHOR_NAMES)):
+                b = QPushButton(arrow); b.setCheckable(True); b.setFixedSize(36, 28); b.setToolTip(text)
+                b.setProperty("anchor", name); group.addButton(b); grid.addWidget(b, i // 3, i % 3)
+            group.buttonClicked.connect(lambda *_a, k=el.key: self._anchor_clicked(k))
+            self.groups[el.key] = group
+            gw = QWidget(); gw.setLayout(grid)
+            hint = QLabel(); hint.setWordWrap(True); hint.setStyleSheet("color:#9a9ea8;font-size:12px;")
+            self.free_hint[el.key] = hint
+            row = QHBoxLayout(); row.setSpacing(12); row.addWidget(gw); row.addWidget(hint, 1)
+            v.addLayout(row)
+            v.addWidget(caption("Aspecto"))
+            for name, text, lo, hi in (("size", "Tamaño", 30, 400), ("opacity", "Opacidad", 10, 100), ("margin", "Margen", 0, 15)):
+                field = el.prefix + name
+                sl = self._slider(lo, hi); sl.valueChanged.connect(self._changed)
+                lb = QLabel(); lb.setMinimumWidth(48); lb.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                self.sliders[field], self.lbl[field] = sl, lb
+                r = QHBoxLayout(); r.setSpacing(8)
+                nm = QLabel(text); nm.setMinimumWidth(62)
+                r.addWidget(nm); r.addWidget(sl, 1); r.addWidget(lb); v.addLayout(r)
+            bgc = checkbox(el.prefix + "background", "Fondo oscuro"); self.chk[el.prefix + "background"] = bgc
+            tr = QHBoxLayout(); tr.addWidget(bgc, 1); tr.addWidget(QLabel("Texto:")); tr.addWidget(color_button(el.prefix + "text_color"))
+            v.addLayout(tr)
+            if el.flash:
+                v.addWidget(caption("Destello"))
+                fl = QHBoxLayout(); c = checkbox(el.flash, el.flash_text); self.chk[el.flash] = c
+                fl.addWidget(c, 1); fl.addWidget(color_button(el.flash_color))
+                v.addLayout(fl)
+            v.addWidget(caption("Qué se ve"))
+            for field, text in el.details:
+                c = checkbox(field, text); self.chk[field] = c; v.addWidget(c)
+            for field, text in el.extra_colors:
+                r = QHBoxLayout(); r.addWidget(QLabel(text + ":"), 1); r.addWidget(color_button(field)); v.addLayout(r)
+            v.addStretch(1)
+            return f
+
+        cards = QTabWidget(); self.tabs = cards                 # una pestaña por elemento, todas con los mismos ajustes
+        for el in ELEMENTS:
+            cards.addTab(card(el), el.title)
+
+        self.size, self.opacity, self.margin = self.sliders["size"], self.sliders["opacity"], self.sliders["margin"]
+        self.cmb_bar = QComboBox()
+        for k, v_ in TOOLBAR_MODES.items():
+            self.cmb_bar.addItem(v_, k)
+        self.cmb_bar.currentIndexChanged.connect(self._changed)
+        br = QHBoxLayout(); br.addWidget(QLabel("Botonera sobre el vídeo:")); br.addWidget(self.cmb_bar); br.addStretch(1)
+
+        lay = QVBoxLayout(self); lay.setContentsMargins(16, 14, 16, 12); lay.setSpacing(12)
+        lay.addWidget(cards); lay.addLayout(br)
+        row = QHBoxLayout()
+        reset = QPushButton("Restablecer"); reset.clicked.connect(self._reset)
+        close = QPushButton("Cerrar"); close.clicked.connect(self.accept)
+        row.addWidget(reset); row.addStretch(); row.addWidget(close)
+        lay.addLayout(row)
+
+        self._clicked_anchor = None
+        self._load_into_widgets()
+
+    @staticmethod
+    def _slider(lo, hi):
+        s = QSlider(Qt.Horizontal); s.setRange(lo, hi); s.setMinimumWidth(160)
+        return s
+
+    def _paint_color_buttons(self):
+        for n, b in self.colors.items():
+            b.setStyleSheet(f"background:{getattr(self.cfg, n)}; border:1px solid #555; border-radius:5px;")
+
+    def _bool_widgets(self):
+        """Casillas por campo de la configuración (incluye «mostrar el metrónomo», que es el campo `enabled`)."""
+        return {"enabled": self.chk_enabled, **self.chk}
+
+    def _load_into_widgets(self):
+        c = self.cfg
+        widgets = [*self.sliders.values(), *self._bool_widgets().values(), self.cmb_bar,
+                   *[b for g in self.groups.values() for b in g.buttons()]]
+        for w in widgets:
+            w.blockSignals(True)
+        for n, w in self._bool_widgets().items():
+            w.setChecked(getattr(c, n))
+        self.cmb_bar.setCurrentIndex(self.cmb_bar.findData(c.toolbar))
+        for el in ELEMENTS:
+            free = getattr(c, el.x) >= 0
+            self._show_anchor(el, free)
+        for field, sl in self.sliders.items():
+            sl.setValue(getattr(c, field))
+        for w in widgets:
+            w.blockSignals(False)
+        self._labels(); self._paint_color_buttons()
+
+    def _show_anchor(self, el: Element, free: bool):
+        """Marca la esquina del elemento (o ninguna si está en posición libre) y dice cuál es el caso."""
+        g = self.groups[el.key]
+        g.setExclusive(False)                       # un grupo exclusivo no deja desmarcar el botón activo por código
+        for b in g.buttons():
+            b.setChecked(not free and b.property("anchor") == getattr(self.cfg, el.anchor))
+        g.setExclusive(True)
+        self.free_hint[el.key].setText("Posición libre: la has arrastrado sobre el vídeo." if free
+                                       else "También puedes arrastrarlo sobre el vídeo.")
+
+    def _labels(self):
+        for field, sl in self.sliders.items():
+            self.lbl[field].setText(f"{sl.value()} %")
+
+    def _anchor_clicked(self, key):
+        self._clicked_anchor = key
+        try:
+            self._changed()
+        finally:
+            self._clicked_anchor = None
+
+    def _changed(self, *_):
+        c = self.cfg
+        for n, w in self._bool_widgets().items():
+            setattr(c, n, w.isChecked())
+        for el in ELEMENTS:                                   # elegir una esquina descarta la posición arrastrada
+            b = self.groups[el.key].checkedButton()
+            if b is not None and self._clicked_anchor == el.key:
+                setattr(c, el.anchor, b.property("anchor")); setattr(c, el.x, -1.0); setattr(c, el.y, -1.0)
+            self._show_anchor(el, getattr(c, el.x) >= 0)
+        c.toolbar = self.cmb_bar.currentData() or c.toolbar
+        for field, sl in self.sliders.items():
+            setattr(c, field, sl.value())
+        self._labels()
+        c.save()
+        self.view.viewport().update(); self.view.refresh_bar()
+
+    def _pick(self, name):
+        col = QColorDialog.getColor(QColor(getattr(self.cfg, name)), self, "Color")
+        if col.isValid():
+            setattr(self.cfg, name, col.name())
+            self._paint_color_buttons()
+            self.cfg.save()
+            self.view.viewport().update()
+
+    def _reset(self):
+        new = OverlayConfig()
+        for f in fields(new):
+            setattr(self.cfg, f.name, getattr(new, f.name))
+        self.cfg.save()
+        self._load_into_widgets()
+        self.view.viewport().update(); self.view.refresh_bar()

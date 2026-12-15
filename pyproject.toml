@@ -1,0 +1,25 @@
+[project]
+name = "strumming"
+dynamic = ["version"]
+requires-python = ">=3.10"
+dependencies = ["PySide6", "opencv-python", "numpy", "scipy", "librosa", "soundfile"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+strumming = "strumming.cli:main"
+
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.dynamic]
+version = {attr = "strumming.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

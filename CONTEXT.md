@@ -1,0 +1,66 @@
+# Strumming
+
+Herramienta para aprender canciones de guitarra: reproduce un vídeo de una guitarra en primer plano a menor velocidad sin alterar el tono, y deduce el patrón de rasgueo cruzando audio y vídeo.
+
+## Language
+
+**Rasgueo**:
+Un movimiento completo de la mano de rasgueo sobre las cuerdas, hacia abajo o hacia arriba, suene o no.
+_Avoid_: Strum, golpe, stroke
+
+**Dirección**:
+Sentido de un rasgueo: abajo (↓) o arriba (↑).
+_Avoid_: Sentido, orientación
+
+**Rasgueo sonoro**:
+Rasgueo en el que la mano toca las cuerdas y se produce sonido, detectable como ataque en el audio.
+_Avoid_: Rasgueo tocado, rasgueo activo
+
+**Rasgueo fantasma**:
+Rasgueo en el que la mano se mueve pero no toca las cuerdas; hay movimiento en el vídeo y ningún ataque en el audio.
+_Avoid_: Rasgueo mudo, rasgueo en falso, fallo
+
+**Cuadrícula**:
+División del tiempo del vídeo en pulsos y subdivisiones según el tempo, sobre la que se colocan los rasgueos.
+_Avoid_: Grid, rejilla, métrica
+
+**Subdivisión**:
+Posición de un rasgueo dentro de un pulso de la cuadrícula (por ejemplo "1", "y", "2", "y").
+_Avoid_: Tiempo, posición
+
+**Patrón de rasgueo**:
+Secuencia ordenada de rasgueos (con su dirección y si son sonoros o fantasma), colocados en subdivisiones de la cuadrícula, que se repite a lo largo de un compás o una sección.
+_Avoid_: Ritmo, rasgueado
+
+**Cambio de acorde**:
+Instante del vídeo en el que la mano del acorde pasa de un acorde a otro. Se marca sin saber todavía qué acorde es.
+_Avoid_: Marca, corte, transición
+
+**Tramo de acorde**:
+Espacio entre un cambio de acorde y el siguiente, durante el que suena un mismo acorde. Se le puede asignar un nombre (Am, G, C…) en una pasada posterior a la de marcar los cambios. El nombre `N.C.` significa «sin acorde» (silencio o pausa); lo que hay entre el inicio de la canción y el primer cambio de acorde también cuenta como sin acorde, y el último tramo llega hasta el final del vídeo.
+Un tramo que aún no tiene nombre está **sin asignar**; no es lo mismo que `N.C.`, que es un nombre válido y significa «sin acorde».
+_Avoid_: Sección, segmento
+
+**Repetición**:
+Qué pasa al llegar al final: *sin repetir* (se para), *repetir todo* (el vídeo vuelve a empezar) o **bucle** (se repite un tramo, que se crea con Mayús+arrastrar en la línea de tiempo; elegir un compás o un tramo de acorde solo salta a él, y el bucle manda sobre los otros dos). Quitar el bucle devuelve al modo de antes.
+_Avoid_: Loop (salvo «bucle» para el tramo)
+
+**Clic**:
+El metrónomo sonoro: un sonido que suena en cada hueco del compás mientras se reproduce el vídeo (y que puede incluirse en el vídeo exportado, a la velocidad de la imagen). No es el metrónomo visual, que se dibuja en la superposición. Cada hueco del compás tiene su propio sonido (Clic, Madera, Cencerro, Pitido o Silencio) y su propio volumen; un «acento» es solo un hueco con otro sonido. Sus ajustes son de cada canción; si no los tiene, se usa la preferencia global. Su volumen no depende del volumen general del vídeo.
+_Avoid_: Audio del metrónomo, beep, tick
+
+**Hueco del compás**:
+Cada posición de la cuadrícula dentro de un compás: pulsos por compás × subdivisiones por pulso (en 4/4 con semicorcheas, 16). Es la unidad a la que se asigna un sonido del clic.
+_Avoid_: Slot
+
+**Superposición**:
+Lo que se dibuja encima del vídeo: el metrónomo visual (compás y pulso), el cuadro de acordes (con su destello y el acorde siguiente, o todos los acordes del compás con el actual destacado) y la etiqueta de velocidad (p. ej. «60 %», solo cuando no es la normal). Se ve en pantalla y en el vídeo exportado, con el mismo dibujo. Los tres elementos tienen los mismos ajustes (mostrar, posición, aspecto y detalles; el destello, salvo la velocidad), cada uno los suyos; se arrastran con el ratón sobre el vídeo.
+_Avoid_: Capa, overlay, HUD
+
+**Pasada**:
+Una vuelta completa sobre el vídeo con un solo objetivo (verlo, verlo despacio, marcar cambios de acorde, nombrar acordes). Cada pasada produce datos que la siguiente aprovecha; no hay orden ni número fijos.
+_Avoid_: Capa, iteración, fase
+
+**Inicio de la canción**:
+Instante que el usuario fija como el comienzo real de la canción: pulso 1 del compás 1, arranque del metrónomo y comienzo del primer acorde. Puede ser el segundo 0 del vídeo. Antes de él no se muestra nada; los cambios de acorde anteriores quedan atenuados y no cuentan como tramos. Si no se fija, el inicio es automático (lo primero que ocurre: un rasgueo o un cambio de acorde).
+_Avoid_: Compás 1, primer pulso, punto de partida

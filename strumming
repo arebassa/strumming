@@ -1,0 +1,4 @@
+#!/bin/bash
+# Lanzador: no depende de la instalación editable (macOS oculta el .pth).
+DIR="$(cd "$(dirname "$0")" && pwd)"
+exec env PYTHONPATH="$DIR/src" "$DIR/venv/bin/python" -m strumming.cli "$@"

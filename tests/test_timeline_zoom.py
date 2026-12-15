@@ -1,0 +1,103 @@
+"""Línea de tiempo: zoom (botones, atajos, deslizador), detalle según el ancho, altura ajustable y ocultarla."""
+import pytest
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QMouseEvent
+from PySide6.QtWidgets import QApplication
+
+from test_speed_indicator import make_window
+from strumming.ui.timeline_bar import DEFAULT_HEIGHT, MIN_HEIGHT
+
+
+def test_zoom_methods_keep_the_anchor_and_respect_the_limits(tmp_path):
+    w = make_window(tmp_path); tl = w.timeline
+    tl._set_window(8.0, 4.0); tl.set_playhead(6.0)
+    before = (6.0 - tl.start) / tl.window
+    tl.zoom_by(0.5)                                                  # acercar: el cursor sigue en el mismo sitio de la pantalla
+    assert tl.window == pytest.approx(4.0) and (6.0 - tl.start) / tl.window == pytest.approx(before)
+    for _ in range(10):
+        tl.zoom_by(0.5)
+    assert tl.window == tl.MIN_WINDOW                                # no pasa del mínimo
+    tl.zoom_fit(); assert tl.window == max(tl.duration, 3.0) and tl.start == 0.0
+    tl.zoom_by(2.0); assert tl.window == max(tl.duration, 3.0)       # ni del vídeo entero
+    w.close()
+
+
+def test_zoom_to_loop_fits_the_loop_with_a_margin_and_needs_one(tmp_path):
+    w = make_window(tmp_path); tl = w.timeline
+    tl._set_window(8.0, 0.0)
+    tl.zoom_to_loop(); assert tl.window == 8.0                       # sin bucle no hace nada
+    assert not w.zoom_row.btn_loop.isEnabled() and not w.act_zoom_loop.isEnabled()
+    tl.loop = (10.0, 14.0)
+    assert w.zoom_row.btn_loop.isEnabled() and w.act_zoom_loop.isEnabled()
+    w.zoom_row.btn_loop.click()
+    assert tl.window == pytest.approx(4.0 * 1.24) and tl.start < 10.0 and tl.start + tl.window > 14.0
+    assert (tl.start + tl.window / 2) == pytest.approx(12.0)         # centrado en el bucle
+    w.close()
+
+
+def test_zoom_actions_and_shortcuts_are_in_the_menu_and_help(tmp_path):
+    w = make_window(tmp_path); A = w._acts
+    assert A["Acercar la línea de tiempo"].shortcuts()[0].toString() == "Ctrl+="
+    assert A["Alejar la línea de tiempo"].shortcut().toString() == "Ctrl+-"
+    assert A["Ver todo el vídeo en la línea de tiempo"].shortcut().toString() == "Ctrl+0"
+    tl = w.timeline; tl._set_window(8.0, 0.0)
+    A["Acercar la línea de tiempo"].trigger(); assert tl.window < 8.0
+    A["Alejar la línea de tiempo"].trigger(); assert tl.window == pytest.approx(8.0)
+    A["Ver todo el vídeo en la línea de tiempo"].trigger(); assert tl.window == tl.duration
+    assert w.zoom_row.btn_fit.toolTip().endswith("(⌘0)")
+    w.close()
+
+
+def test_slider_follows_and_drives_the_zoom(tmp_path):
+    w = make_window(tmp_path); tl = w.timeline; s = w.zoom_row.slider
+    tl.zoom_fit(); assert s.value() == 0                             # todo el vídeo: alejado del todo
+    tl._set_window(tl.MIN_WINDOW, 0.0); assert s.value() == 100      # lo más cerca posible
+    s.setValue(50); assert tl.MIN_WINDOW < tl.window < tl.duration   # a medio camino
+    w.close()
+
+
+def test_detail_follows_the_bar_width_and_hides_what_does_not_fit(tmp_path):
+    w = make_window(tmp_path); tl = w.timeline; tl.resize(1200, 196)
+    tl._set_window(6.0, 0.0)
+    assert tl.detail_level() == 0 and tl.arrow_mode() == "arrow"
+    tl.resize(800, 196); tl._set_window(tl.duration, 0.0)            # el vídeo entero en 800 px con compás de 2 s: 100 px por compás
+    assert tl.detail_level() == 1 and tl.arrow_mode() == "tick"      # sin números de pulso; los rasgueos, trazos
+    tl.resize(120, 196); tl._set_window(tl.duration, 0.0)
+    assert tl.detail_level() == 3 and tl.arrow_mode() == "none"      # muy estrecho: ni rasgueos
+    tl.grab()                                                        # y se dibuja sin fallar en cada nivel
+    w.close()
+
+
+def test_hide_timeline_button_lives_in_the_transport_strip(tmp_path):
+    w = make_window(tmp_path)
+    assert w.btn_timeline.parent() is w.btn_play.parent() and w.btn_timeline.isChecked()
+    assert w.timeline.isVisible() and w.grip.isVisible() and w.zoom_row.isVisible()
+    w.btn_timeline.click()
+    assert not (w.timeline.isVisible() or w.grip.isVisible() or w.zoom_row.isVisible()) and w.btn_play.isVisible()
+    assert not w._acts["Mostrar la línea de tiempo"].isChecked() and w.settings.value("timeline_visible") in (False, "false")
+    w._acts["Mostrar la línea de tiempo"].trigger()
+    assert w.timeline.isVisible() and w.btn_timeline.isChecked()
+    w.close()
+
+
+def _mouse(w, typ, y, button=Qt.LeftButton):
+    e = QMouseEvent(typ, QPointF(10, 3), QPointF(10, y), button, button, Qt.NoModifier)
+    QApplication.sendEvent(w, e)
+
+
+def test_grip_drags_the_height_within_limits_and_double_click_resets(tmp_path):
+    w = make_window(tmp_path); g = w.grip
+    assert g.cursor().shape() == Qt.SplitVCursor and g.height() == 6
+    h0 = w.timeline.height(); assert h0 == DEFAULT_HEIGHT
+    _mouse(g, QEvent.MouseButtonPress, 500)
+    _mouse(g, QEvent.MouseMove, 440)                                 # arrastrar 60 px hacia arriba: más alta
+    assert w.timeline.height() == h0 + 60
+    _mouse(g, QEvent.MouseMove, 900)                                 # hacia abajo de más: mínimo
+    assert w.timeline.height() == MIN_HEIGHT
+    _mouse(g, QEvent.MouseMove, -5000)                               # hacia arriba de más: como mucho la mitad de la ventana
+    assert w.timeline.height() <= max(MIN_HEIGHT, w.centralWidget().height() // 2)
+    _mouse(g, QEvent.MouseButtonRelease, -5000)
+    assert int(float(w.settings.value("timeline_h"))) == w.timeline.height()
+    _mouse(g, QEvent.MouseButtonDblClick, 3)
+    assert w.timeline.height() == DEFAULT_HEIGHT
+    w.close()
