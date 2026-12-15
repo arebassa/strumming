@@ -5,9 +5,9 @@ import math
 
 from PySide6.QtCore import QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSlider, QToolButton, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSlider, QWidget
 
-from . import icons
+from .widgets import icon_button
 
 DEFAULT_HEIGHT = 196
 MIN_HEIGHT = 120
@@ -71,9 +71,8 @@ class ZoomRow(QFrame):
 
     @staticmethod
     def _button(kind, tip, slot):
-        b = QToolButton(); b.setObjectName("skip"); b.setIcon(icons.icon(kind)); b.setIconSize(QSize(20, 20))
-        b.setToolTip(tip); b.setAccessibleName(tip)
-        b.setCursor(Qt.PointingHandCursor); b.setFocusPolicy(Qt.NoFocus); b.clicked.connect(lambda _=False: slot())
+        b = icon_button(kind, tip); b.setIconSize(QSize(20, 20)); b.setFixedSize(28, 28)
+        b.clicked.connect(lambda _=False: slot())
         return b
 
     def _span(self):
