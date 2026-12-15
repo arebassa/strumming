@@ -23,6 +23,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication
 
 from . import icons
 from .theme import stylesheet
+from .menus import build_menu
+from .modes import DEFAULT_MODE, MODE_ICONS, WORK_MODES
 from .panels import (AnalysisPanel, BarsPanel, BlockEditPanel, GridPanel, MarkPanel, NamePanel, NowPanel, PatternLabel, SegmentsPanel,
                      SpeedPanel, TopBar, TransportStrip)
 from .widgets import section
@@ -40,6 +42,8 @@ from ...application.slow_video import SlowVideo
 from ...domain import quality as Q
 from ...domain.timecodes import frame_times
 from .click_dialog import ClickDialog
+from .click_player import ClickPlayer
+from .recent_files import MAX_RECENT, RecentFiles
 from .exporter import ExportDialog, ExportWorker
 from .overlay import ANCHORS, OverlayConfig, OverlayDialog, SpeedInfo, VideoView, speed_pct
 from .shortcuts import ShortcutsDialog, tip_with_key
@@ -51,11 +55,6 @@ from .workers import AnalyzeWorker, SlowWorker
 MODE_QUALITY, MODE_FAST = 0, 1
 VIDEO_EXTS = (".mov", ".mp4", ".m4v", ".avi", ".mkv")
 MAX_RECENT = 8
-# modos de trabajo (pasadas): clave, texto del botón
-WORK_MODES = [("ver", "Ver"), ("ralentizar", "Ralentizar"), ("rasgueos", "Rasgueos"),
-              ("marcar", "Marcar acordes"), ("nombrar", "Nombrar acordes")]
-DEFAULT_MODE = "rasgueos"
-MODE_ICONS = {"ver": "👁", "ralentizar": "🐢", "rasgueos": "🎸", "marcar": "📍", "nombrar": "🏷"}
 def undoable(label: str, key: Optional[str] = None):
     """La acción completa cuenta como UN paso del historial (aunque guarde varias veces por dentro)."""
     def deco(fn):
@@ -104,6 +103,7 @@ class MainWindow(QMainWindow):
         self._last_commit = (0.0, "")
         self._orphans: list = []    # tareas abandonadas al cambiar de vídeo (siguen hasta terminar)
         self.settings = QSettings()
+        self.recent_files = RecentFiles(self.settings)
         for _k in (bootstrap.STRETCH, bootstrap.TEMPO):              # motores elegidos la última vez
             bootstrap.select(_k, self.settings.value(f"engine/{_k}"))
         self.setAcceptDrops(True)
@@ -130,10 +130,7 @@ class MainWindow(QMainWindow):
         self.player.durationChanged.connect(self._on_duration)
         self.player.playbackStateChanged.connect(self._on_state)
 
-        # el clic: un efecto de sonido por timbre, con su volumen propio (no depende del volumen general del vídeo)
-        self._click_fx: dict[str, QSoundEffect] = {}
-        self._click_dir = Path(tempfile.mkdtemp(prefix="strumming_click_"))
-        self._click_global = self._load_click_default()
+        self.click_player = ClickPlayer(self.settings, self)     # el clic: un efecto de sonido por timbre, con su volumen propio
 
         # --- controles: cada panel construye los suyos (panels.py); aquí solo se conectan a la ventana ---
         self.top = TopBar(WORK_MODES, self.overlay_cfg)
@@ -208,7 +205,7 @@ class MainWindow(QMainWindow):
         self._tl_extras = [self.grip, self.zoom_row]          # lo que se oculta con la línea de tiempo
         _tv = self.settings.value("timeline_visible", True)
         self.btn_timeline.setChecked(_tv not in (False, "false", "0", 0))
-        self._build_menu()
+        build_menu(self)
         self._bind_tips()
         self.btn_repeat.setAccessibleName("Modo de repetición")
         self._acts["Quitar el bucle"].changed.connect(lambda *_: self._update_repeat_ui())
@@ -311,127 +308,6 @@ class MainWindow(QMainWindow):
         return f"{int(t // 60)}:{t % 60:04.1f}"
 
     # ---------- abrir / analizar ----------
-    def _build_menu(self):
-        mb = self.menuBar()
-
-        def add(menu, text, slot, shortcut=None, checkable=False):
-            act = QAction(text, self)
-            self._acts[text] = act
-            if shortcut is not None:
-                act.setShortcut(shortcut if not isinstance(shortcut, str) else QKeySequence(shortcut))
-            act.setCheckable(checkable)
-            act.triggered.connect(slot)
-            menu.addAction(act)
-            return act
-
-        def link(act, btn):
-            """Acción de menú marcable ↔ botón de la barra: siempre muestran lo mismo."""
-            act.setChecked(btn.isChecked())
-            act.toggled.connect(btn.setChecked)
-            btn.toggled.connect(act.setChecked)
-
-        m = mb.addMenu("Archivo")
-        add(m, "Abrir vídeo…", self.open_dialog, QKeySequence.Open)
-        self.menu_recent = m.addMenu("Abrir reciente")
-        self._fill_recent()
-        m.addSeparator()
-        add(m, "Exportar vídeo con la superposición…", self.export_dialog, "Ctrl+E")
-        m.addSeparator()
-        add(m, "Vaciar la caché de ralentización", self.clear_cache_clicked)
-        mq = m.addMenu("Calidad de procesado")
-        mq.setToolTipsVisible(True)
-        qgrp = QActionGroup(self); qgrp.setExclusive(True)
-        self.quality_actions = {}
-        for lv in Q.LEVELS:
-            act = add(mq, Q.LABELS[lv], lambda *_, k=lv: self._set_quality(k), checkable=True)
-            act.setToolTip(Q.TIPS[lv]); qgrp.addAction(act); self.quality_actions[lv] = act
-        self.quality_actions[self.quality].setChecked(True)
-        self.engine_actions = {}
-        for kind, title in ((bootstrap.STRETCH, "Motor de estirado del audio"), (bootstrap.TEMPO, "Método de tempo")):
-            me = m.addMenu(title); me.setToolTipsVisible(True)
-            egrp = QActionGroup(self); egrp.setExclusive(True)
-            for eng in bootstrap.choices(kind):
-                act = add(me, eng.label, lambda *_, k=kind, n=eng.name: self._set_engine(k, n), checkable=True)
-                act.setToolTip(eng.tip); egrp.addAction(act); self.engine_actions[(kind, eng.name)] = act
-            self.engine_actions[(kind, bootstrap.selected(kind))].setChecked(True)
-        m.addSeparator()
-        add(m, "Cerrar ventana", self.close, "Ctrl+W")
-        quit_act = add(m, "Salir de Strumming", QApplication.quit, "Ctrl+Q")
-        quit_act.setMenuRole(QAction.QuitRole)               # en macOS va al menú de la aplicación, con su ⌘Q de siempre
-
-        m = mb.addMenu("Edición")
-        self.act_undo = add(m, "Deshacer", self.undo, QKeySequence.Undo)
-        self.act_redo = add(m, "Rehacer", self.redo, QKeySequence.Redo)
-        m.addSeparator()
-        self.mode_only = {"marcar": [], "marcar+nombrar": [], "nombrar": []}      # elementos que solo valen en ciertos modos
-        self.mode_only["marcar"].append(add(m, "Marcar cambio de acorde", self._key_mark, "C"))
-        self.mode_only["marcar+nombrar"] += [
-            add(m, "Insertar cambio de acorde aquí", self._insert_chord_here),
-            add(m, "Borrar el cambio de acorde elegido", self._delete_selected_chord)]
-        m.addSeparator()
-        self.mode_only["nombrar"] += [
-            add(m, "Nombrar: ir al siguiente sin asignar", self._goto_unnamed, "Ctrl+U")]
-        m.addSeparator()
-        add(m, "La canción empieza aquí", self._set_first, "I")
-        add(m, "Inicio automático de la canción", self._unanchor)
-        add(m, "Invertir direcciones ↑↓", self._flip_directions)
-
-        m = mb.addMenu("Modo")
-        grp = QActionGroup(self); grp.setExclusive(True)
-        self.mode_actions = {}
-        for i, (key, label) in enumerate(WORK_MODES):
-            act = add(m, label, lambda *_, k=key: self.set_workmode(k), f"Ctrl+{i + 1}", checkable=True)
-            grp.addAction(act); self.mode_actions[key] = act
-
-        m = mb.addMenu("Visualización")
-        link(add(m, "Metrónomo visual", lambda *_: None, checkable=True), self.chk_overlay)
-        link(add(m, "Acordes sobre el vídeo", lambda *_: None, checkable=True), self.chk_chords_hud)
-        link(add(m, "Avisar del acorde siguiente", lambda *_: None, checkable=True), self.chk_next)
-        add(m, "Ajustes de la superposición…", self.open_overlay_settings)
-        m.addSeparator()
-        link(add(m, "Vista cuantizada de los rasgueos", lambda *_: None, checkable=True), self.chk_quant)
-        self.act_inspector = add(m, "Mostrar el panel de opciones", self._set_inspector, "Ctrl+Alt+P", checkable=True)
-        self.act_inspector.setChecked(self.inspector.isVisibleTo(self) if False else self.btn_panel.isChecked())
-        self.act_timeline = add(m, "Mostrar la línea de tiempo", self._set_timeline, "Ctrl+Alt+T", checkable=True)
-        self.act_timeline.setChecked(self.btn_timeline.isChecked())
-        tl = self.timeline
-        a_in = add(m, "Acercar la línea de tiempo", lambda *_: tl.zoom_by(1 / 1.5))
-        a_in.setShortcuts([QKeySequence("Ctrl+="), QKeySequence("Ctrl++")])
-        add(m, "Alejar la línea de tiempo", lambda *_: tl.zoom_by(1.5), "Ctrl+-")
-        add(m, "Ver todo el vídeo en la línea de tiempo", lambda *_: tl.zoom_fit(), "Ctrl+0")
-        self.act_zoom_loop = add(m, "Ajustar la línea de tiempo al bucle", lambda *_: tl.zoom_to_loop())
-        self.act_zoom_loop.setEnabled(False)
-        tl.loopSet.connect(lambda on: (self.act_zoom_loop.setEnabled(on), self.zoom_row.btn_loop.setEnabled(on)))
-        self.zoom_row.btn_loop.setEnabled(False)
-        m.addSeparator()
-        add(m, "Pantalla completa", lambda *_: self.showNormal() if self.isFullScreen() else self.showFullScreen(), "Ctrl+Meta+F")
-
-        m = mb.addMenu("Reproducción")
-        add(m, "Reproducir / Pausa", self.toggle_play, "Space")
-        add(m, "Rasgueo anterior", lambda *_: self.step_strum(-1), "Left")
-        add(m, "Rasgueo siguiente", lambda *_: self.step_strum(1), "Right")
-        m.addSeparator()
-        add(m, "Quitar el bucle", self._clear_loop, "L")
-        m.addSeparator()
-        for secs, mods in ((0.5, "Alt+Shift"), (1.0, "Alt"), (5.0, "Shift")):
-            lab = f"{secs:g}".replace(".", ",")
-            add(m, f"Retroceder {lab} s", lambda *_, d=-secs: self._skip_key(d), f"{mods}+Left")
-            add(m, f"Avanzar {lab} s", lambda *_, d=secs: self._skip_key(d), f"{mods}+Right")
-        m.addSeparator()
-        link(add(m, "Silenciar", lambda *_: None, checkable=True), self.chk_mute)
-        m.addSeparator()
-        link(add(m, "Clic (metrónomo sonoro)", lambda *_: None, checkable=True), self.chk_metro)
-        add(m, "Ajustes del clic…", self.open_click_settings)
-
-        m = mb.addMenu("Ventana")
-        add(m, "Minimizar", self.showMinimized, "Ctrl+M")
-        add(m, "Zoom", lambda *_: self.showNormal() if self.isMaximized() else self.showMaximized())
-
-        m = mb.addMenu("Ayuda")
-        add(m, "Atajos de teclado…", self._show_shortcuts, "Ctrl+/")
-        add(m, "Acerca de Strumming", self._show_about)
-        self._update_history_buttons()
-
     @property
     def quality(self) -> str:
         """Nivel de calidad/velocidad de Ralentizar, Exportar y Analizar (guardado en los ajustes)."""
@@ -927,36 +803,20 @@ class MainWindow(QMainWindow):
         self._overlay_dlg.show(); self._overlay_dlg.raise_()
 
     # ---------- clic (metrónomo sonoro) ----------
-    def _load_click_default(self) -> Optional[ClickSettings]:
-        raw = self.settings.value("click_default", "")
-        try:
-            return ClickSettings.from_dict(json.loads(raw)) if raw else None
-        except (TypeError, ValueError):
-            return None
+    @property
+    def _click_fx(self) -> dict:
+        return self.click_player.fx
+
+    @property
+    def _click_global(self):
+        return self.click_player.global_settings
 
     def _click_settings(self) -> Optional[ClickSettings]:
-        """Ajustes que suenan ahora (los de la canción o, si no tiene, la preferencia global), o None sin cuadrícula.
-        No se modifican: para editar se copian."""
-        a = self.analysis
-        g = a.grid if a else None
-        if not g:
-            return None
-        base = a.click or self._click_global
-        if base is not None and (base.beats, base.subs) == (g.beats_per_bar, g.subdivisions) and len(base.cells) == base.per_bar:
-            return base
-        return clickmod.effective(a.click, self._click_global, g.beats_per_bar, g.subdivisions)
+        """Ajustes que suenan ahora (los de la canción o la preferencia global), o None sin cuadrícula."""
+        return self.click_player.settings_for(self.analysis)
 
     def _play_sound(self, sound: str, volume: int):
-        if sound == clickmod.SILENCE or volume <= 0:
-            return
-        fx = self._click_fx.get(sound)
-        if fx is None:
-            wav = clickmod.write_wav(self._click_dir / f"{sound}.wav", clickmod.synth(sound))
-            fx = QSoundEffect(self)
-            fx.setSource(QUrl.fromLocalFile(str(wav)))
-            self._click_fx[sound] = fx
-        fx.setVolume(min(1.0, max(0.0, volume / 100)))
-        fx.play()
+        self.click_player.play(sound, volume)
 
     def _play_click(self, k: int):
         s = self._click_settings()
@@ -996,8 +856,7 @@ class MainWindow(QMainWindow):
             self._save("restablecer el clic")
 
     def _click_make_default(self, s: ClickSettings):
-        self._click_global = s.copy()
-        self.settings.setValue("click_default", json.dumps(s.to_dict()))
+        self.click_player.make_default(s)
         self.status.setText("Ajustes del clic guardados como predeterminados (para las canciones sin ajustes propios).")
 
     def _overlay_state(self, t: float):
@@ -1053,13 +912,10 @@ class MainWindow(QMainWindow):
         self.now_bar.setText(f"Compás {pos.bar} · pulso {pos.beat}" if pos else "")
 
     def _recent(self) -> list:
-        r = self.settings.value("recent", [])
-        return [r] if isinstance(r, str) else list(r or [])
+        return self.recent_files.paths()
 
     def _remember(self, path):
-        r = [str(path)] + [x for x in self._recent() if x != str(path)]
-        self.settings.setValue("recent", r[:MAX_RECENT])
-        self.settings.setValue("last_dir", str(Path(path).parent))
+        self.recent_files.remember(path)
         self._fill_recent()
 
     def _fill_recent(self):
@@ -1071,8 +927,7 @@ class MainWindow(QMainWindow):
             act.triggered.connect(lambda _=False, p=p: self.open_video(p))
         if r:
             self.menu_recent.addSeparator()
-            self.menu_recent.addAction("Borrar lista").triggered.connect(
-                lambda: (self.settings.setValue("recent", []), self._fill_recent()))
+            self.menu_recent.addAction("Borrar lista").triggered.connect(lambda: (self.recent_files.clear(), self._fill_recent()))
         self.menu_recent.setEnabled(bool(r))
 
     def _volume_changed(self, *_):
@@ -1149,7 +1004,7 @@ class MainWindow(QMainWindow):
         path = Path(path)
         if not path.is_file():
             QMessageBox.warning(self, "Strumming", f"No se encuentra el vídeo:\n{path}")
-            self.settings.setValue("recent", [x for x in self._recent() if x != str(path)])
+            self.recent_files.forget(path)
             self._fill_recent()
             return
         if not self._abandon_worker():
