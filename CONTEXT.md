@@ -41,6 +41,10 @@ Espacio entre un cambio de acorde y el siguiente, durante el que suena un mismo 
 Un tramo que aún no tiene nombre está **sin asignar**; no es lo mismo que `N.C.`, que es un nombre válido y significa «sin acorde».
 _Avoid_: Sección, segmento
 
+**Sección**:
+Intervalo de compases consecutivos con un nombre que pone la persona (Intro, Verso, Estribillo…). Se crea a mano a partir de un bucle, cuyos extremos se redondean al compás más cercano, y por eso exige cuadrícula. Cada aparición es una sección distinta: el nombre se puede repetir (varios «Estribillo»), no puede cruzarse con otra y puede haber huecos sin sección. Se puede ir a su inicio, saltar a la anterior o la siguiente y convertirla en bucle. Va anclada a compases, no a segundos: si cambia la cuadrícula, se mueve con ella.
+_Avoid_: Parte, segmento, bloque, tramo de acorde
+
 **Repetición**:
 Qué pasa al llegar al final: *sin repetir* (se para), *repetir todo* (el vídeo vuelve a empezar) o **bucle** (se repite un tramo, que se crea con Mayús+arrastrar en la línea de tiempo; elegir un compás o un tramo de acorde solo salta a él, y el bucle manda sobre los otros dos). Quitar el bucle devuelve al modo de antes.
 _Avoid_: Loop (salvo «bucle» para el tramo)
