@@ -1,6 +1,8 @@
 """Tareas largas en hilos para no bloquear la interfaz."""
 from __future__ import annotations
 
+import threading
+
 from PySide6.QtCore import QThread, Signal
 
 from ...domain.quality import DEFAULT
@@ -57,5 +59,35 @@ class SlowWorker(QThread):
             from ... import bootstrap
             out = bootstrap.services().slow_video.run(self.video, self.speed, progress=self.progress.emit, quality=self.quality)
             self.done.emit(str(out), self.speed)
+        except Exception as e:
+            self.failed.emit(str(e))
+
+
+class StemsWorker(QThread):
+    """Separa la canción en stems (y, si falta, instala antes las dependencias)."""
+    progress = Signal(str, float)
+    done = Signal(object)
+    failed = Signal(str)
+    cancelled = Signal()
+
+    def __init__(self, video, install: bool, parent=None):
+        super().__init__(parent)
+        self.video, self.install = video, install
+        self._cancel = threading.Event()
+
+    def cancel(self):
+        self._cancel.set()
+
+    def run(self):
+        from ... import bootstrap
+        from ...application.errors import Cancelled
+        try:
+            sv = bootstrap.services()
+            if self.install and not sv.stem_installer.installed():
+                sv.stem_installer.install(lambda m, f: self.progress.emit(m, f * 0.3), self._cancel)
+            out = sv.stems.run(self.video, lambda m, f: self.progress.emit(m, (0.3 + 0.7 * f) if self.install else f), self._cancel)
+            self.done.emit(out)
+        except Cancelled:
+            self.cancelled.emit()
         except Exception as e:
             self.failed.emit(str(e))

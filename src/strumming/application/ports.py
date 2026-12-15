@@ -12,6 +12,7 @@ from typing import Callable, Optional, Protocol
 import numpy as np
 
 from ..domain.models import Analysis, Grid, Strum
+from ..domain.practice import StemSet
 from ..domain.strokes import HandTrack
 from ..domain.timecodes import VideoInfo
 
@@ -126,3 +127,61 @@ class SongRepository(Protocol):
         """(rasgueos, cambios de acorde, con nombre) de una copia."""
 
     def restore(self, video: Path, backup) -> Path: ...
+
+
+# ───────────────────────────── Práctica (ADR 0004) ─────────────────────────────
+class StemSeparator(Protocol):
+    """Separa el audio de una canción en stems y los guarda (caché)."""
+
+    def available(self) -> bool:
+        """True si las dependencias de la separación están instaladas."""
+
+    def cached(self, video: Path) -> Optional[StemSet]:
+        """Los stems ya separados de ese vídeo (y modelo), o None."""
+
+    def separate(self, video: Path, wav: Path, progress: Callable[[str, float], None],
+                 cancel: Optional[threading.Event] = None) -> StemSet:
+        """Separa `wav` (audio estéreo del vídeo) y devuelve los stems con su nivel; Cancelled si se cancela."""
+
+
+class StemInstaller(Protocol):
+    def installed(self) -> bool: ...
+
+    def size_hint(self) -> str:
+        """Texto con el tamaño aproximado de la descarga (para preguntar antes)."""
+
+    def install(self, progress: Callable[[str, float], None], cancel: Optional[threading.Event] = None) -> None:
+        """Descarga e instala las dependencias en la carpeta propia de la app."""
+
+
+class AudioFiles(Protocol):
+    """Lectura, mezcla y medida de archivos de audio (stems)."""
+
+    def load(self, path: Path) -> tuple[np.ndarray, int]:
+        """Audio estéreo float32 (muestras×2) y su frecuencia de muestreo."""
+
+    def mix(self, gains: dict[Path, float], out: Path, start: float = 0.0, span: Optional[float] = None) -> Path:
+        """Suma los archivos con sus ganancias (tramo opcional) y escribe `out` (WAV)."""
+
+    def concat(self, parts: list[Path], out: Path) -> Path:
+        """Une WAV consecutivos, sin cortes entre ellos."""
+
+
+class StreamStretcher(Protocol):
+    """Estirador de audio en flujo (tiempo real): se le da audio, se cambia la velocidad en vivo y se recoge el resultado."""
+    latency: int                  # retraso de la salida, en muestras
+
+    def set_time_ratio(self, ratio: float) -> None:
+        """1/velocidad (1,67 = al 60 %). Puede cambiar con el audio sonando."""
+
+    def required(self) -> int:
+        """Muestras que hay que darle antes de poder recoger más salida."""
+
+    def push(self, block: np.ndarray) -> None: ...
+
+    def available(self) -> int: ...
+
+    def pull(self, frames: int) -> np.ndarray: ...
+
+    def reset(self) -> None:
+        """Descarta lo que tiene dentro (tras un salto)."""

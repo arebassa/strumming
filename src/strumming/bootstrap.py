@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
+from .adapters.demucs_stems import DemucsStems
 from .adapters.ffmpeg import FFmpeg
 from .adapters.ffmpeg_atempo import FFmpegAtempo
 from .adapters.json_store import JsonSongRepository
@@ -15,9 +16,14 @@ from .adapters.macos_desktop import MacDesktop
 from .adapters.librosa_audio import LibrosaAudio, LibrosaTempo
 from .adapters.opencv_hand import OpenCVHand, OpenCVVideo
 from .adapters.rubberband import RubberBand
+from .adapters import rubberband_live
+from .adapters.stem_files import SoundFileAudio
 from .adapters.strokes_tempo import StrokesTempo
 from .application.analyze_song import AnalyzeSong
 from .application.export_video import ExportVideo
+from .application.live_player import LivePlayer
+from .application.separate_stems import SeparateStems
+from .domain import click as clickmod
 from .application.slow_video import SlowVideo
 from .application.song_service import SongService
 
@@ -55,6 +61,18 @@ def select(kind: str, name: Optional[str]) -> str:
     return _selected[kind]
 
 
+class LiveFactory:
+    """Crea el motor de la Práctica (estirado en vivo con Rubber Band) para unos stems ya cargados."""
+
+    @staticmethod
+    def available() -> bool:
+        return rubberband_live.available()
+
+    @staticmethod
+    def create(tracks: dict, sample_rate: int = clickmod.SR) -> LivePlayer:
+        return LivePlayer(rubberband_live.RubberBandStream(sample_rate, 2), tracks, sample_rate, click_wave=clickmod.synth)
+
+
 @dataclass
 class Services:
     probe: FFmpeg
@@ -69,6 +87,10 @@ class Services:
     export_video: ExportVideo
     songs: SongService
     desktop: MacDesktop
+    stems: SeparateStems
+    stem_installer: DemucsStems
+    audio_files: SoundFileAudio
+    live: LiveFactory
 
 
 def build(stretch: Optional[str] = None, tempo: Optional[str] = None) -> Services:
@@ -77,12 +99,14 @@ def build(stretch: Optional[str] = None, tempo: Optional[str] = None) -> Service
     tempo_est = REGISTRY[TEMPO][tempo or _selected[TEMPO]]
     ff, audio, hand, video = FFmpeg(), LibrosaAudio(), OpenCVHand(), OpenCVVideo()
     repository = JsonSongRepository()
+    demucs = DemucsStems()
     return Services(
         probe=ff, inspector=video, audio=audio, hand=hand, repository=repository, stretcher=stretcher, tempo=tempo_est,
         analyze=AnalyzeSong(ff, video, audio, hand, tempo_est),
         slow_video=SlowVideo(ff, ff, stretcher, DEFAULTS[STRETCH]),
         export_video=ExportVideo(ff, ff, stretcher, ff),
         songs=SongService(repository, tempo_est), desktop=MacDesktop(),
+        stems=SeparateStems(ff, demucs, demucs), stem_installer=demucs, audio_files=SoundFileAudio(), live=LiveFactory(),
     )
 
 
