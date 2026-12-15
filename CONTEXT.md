@@ -49,6 +49,10 @@ _Avoid_: Parte, segmento, bloque, tramo de acorde
 Texto que escribe, compás a compás, los acordes de la canción: `| G | C | F | G C |`. Cada casilla entre barras es un compás y se repite el nombre cuando el acorde no cambia. Un compás con varios acordes los lista en orden (`G C`) y, si se pide, marca en qué pulso entra cada uno (`G . C .`, un hueco por pulso). Los cambios se redondean al pulso más cercano (uno que cae en el primer medio pulso del compás cuenta como en el pulso 1) y un acorde que dura menos de un pulso no aparece. Va por secciones, con su nombre como título. `N.C.` es un compás sin acorde y `?` uno cuyo acorde aún no tiene nombre. Exige cuadrícula. No es el cuadro de acordes de la superposición, que se dibuja sobre el vídeo.
 _Avoid_: Partitura, tablatura, notación Nashville (esta usa grados, que aquí no se escriben)
 
+**Letra**:
+Texto libre de la canción que se escribe en el panel «Letra» y se guarda con ella. Es una sola área para toda la canción y es ChordPro tal cual: lo que hay escrito es lo que se exporta. Lleva su cabecera (`{title}`, `{time}`, `{tempo}`) como texto normal, creada una vez al abrir el área y que la app nunca reescribe. Los acordes de una sección se añaden con «Pegar acordes» (en línea o como rejilla), que solo inserta y nunca sustituye lo escrito.
+_Avoid_: Cifrado (este es el texto compás a compás, sin letra), karaoke, subtítulos
+
 **Repetición**:
 Qué pasa al llegar al final: *sin repetir* (se para), *repetir todo* (el vídeo vuelve a empezar) o **bucle** (se repite un tramo, que se crea con Mayús+arrastrar en la línea de tiempo; elegir un compás o un tramo de acorde solo salta a él, y el bucle manda sobre los otros dos). Quitar el bucle devuelve al modo de antes.
 _Avoid_: Loop (salvo «bucle» para el tramo)
