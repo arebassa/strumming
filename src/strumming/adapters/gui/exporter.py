@@ -17,7 +17,7 @@ from ...application.errors import Cancelled
 from ...application.export_practice import Piece
 from ...domain.timecodes import (VideoInfo, bar_range_span, format_time, frame_times, parse_time, target_size)
 from .widgets import chip, segmented
-from .overlay import OverlayConfig, paint_chord_overlay, paint_overlay, paint_speed_overlay, speed_text
+from .overlay import OverlayConfig, paint_chord_overlay, paint_overlay, paint_section_overlay, paint_speed_overlay, speed_text
 
 
 def render_overlay_frame(size: tuple[int, int], cfg: OverlayConfig, pos, beats: int, subs: int, chord_info,
@@ -27,7 +27,8 @@ def render_overlay_frame(size: tuple[int, int], cfg: OverlayConfig, pos, beats: 
     metro = cfg.enabled and pos is not None
     chord = cfg.chord_enabled and chord_info is not None
     speed = cfg.speed_enabled and speed_text(cfg, speed_info) is not None
-    if not (metro or chord or speed):
+    section = cfg.show_section and bool(getattr(pos, "section", None))
+    if not (metro or chord or speed or section):
         return None
     w, h = size
     img = QImage(w, h, QImage.Format_ARGB32)
@@ -38,6 +39,7 @@ def render_overlay_frame(size: tuple[int, int], cfg: OverlayConfig, pos, beats: 
         paint_overlay(p, r, cfg, pos, beats, subs)
         paint_chord_overlay(p, r, cfg, chord_info)
         paint_speed_overlay(p, r, cfg, speed_info)
+        paint_section_overlay(p, r, cfg, pos)
     finally:
         p.end()
     return bytes(img.constBits())
@@ -274,7 +276,7 @@ class ExportDialog(QDialog):
         self.chk_chords.toggled.connect(self.chk_next.setEnabled); self.chk_next.setEnabled(self.chk_chords.isChecked())
         self.chk_speed = chip("Velocidad", cfg.speed_enabled, "Dibuja «60 %» (por ejemplo) sobre el vídeo. A velocidad normal solo sale si "
                               "en «Ajustes…» está activado «Mostrar también a velocidad normal».")
-        self.chk_section = chip("Sección", cfg.show_section and bool(self.sections), "Nombre de la sección delante del compás")
+        self.chk_section = chip("Sección", cfg.show_section and bool(self.sections), "Nombre de la sección mientras suena (su posición se ajusta en la superposición)")
         self.chk_section.setEnabled(bool(self.sections))
         self.btn_overlay = QPushButton("Ajustes de la superposición…"); self.btn_overlay.setFlat(True)
         self.btn_overlay.setVisible(overlay_settings is not None)

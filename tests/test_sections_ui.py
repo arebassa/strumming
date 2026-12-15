@@ -231,14 +231,26 @@ def test_the_overlay_label_names_the_section_and_can_be_turned_off(win):
     w.sections.refresh()
     inside, outside = w._overlay_state(e[2] + 0.3)[0], w._overlay_state(e[5] + 0.3)[0]
     cfg = w.overlay_cfg
-    assert overlay_text(cfg, inside, 2).startswith("Estribillo  ·  Compás 2  ·  Pulso ")
-    assert overlay_text(cfg, outside, 2).startswith("Compás ")                        # fuera de toda sección, como siempre
+    assert overlay_text(cfg, inside, 2).startswith("Compás 2")                         # el nombre ya no va dentro del recuadro del metrónomo
+    assert inside.section == "Estribillo" and outside.section is None
     off = dataclasses.replace(cfg, show_section=False)
-    assert overlay_text(off, inside, 2).startswith("Compás 2")
     size = (640, 360)
     a = render_overlay_frame(size, cfg, inside, 4, 2, None, None)                     # el mismo dibujo que usa la exportación
     b = render_overlay_frame(size, off, inside, 4, 2, None, None)
     assert a != b
+    solo = dataclasses.replace(cfg, enabled=False)                                     # sin metrónomo, la sección se dibuja igual
+    assert render_overlay_frame(size, solo, inside, 4, 2, None, None) is not None
+    assert render_overlay_frame(size, solo, outside, 4, 2, None, None) is None
+
+
+def test_overlay_settings_have_a_tab_for_the_section(win):
+    from strumming.adapters.gui.overlay import OverlayDialog
+    w = win
+    w.open_overlay_settings()
+    d = w._overlay_dlg
+    assert [d.tabs.tabText(i) for i in range(d.tabs.count())] == ["Metrónomo", "Acordes", "Velocidad", "Sección"]
+    d.chk["show_section"].setChecked(False); assert not w.overlay_cfg.show_section
+    d.sliders["section_size"].setValue(200); assert w.overlay_cfg.section_size == 200
 
 
 def test_export_dialog_offers_one_section_as_the_range(win, monkeypatch, tmp_path):

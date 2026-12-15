@@ -33,7 +33,6 @@ class OverlayConfig:
     metro_y: float = -1.0
     chord_x: float = -1.0      # ídem para los acordes
     chord_y: float = -1.0
-    show_section: bool = True      # nombre de la sección delante del compás («Estribillo · Compás 15 · Pulso 2»)
     show_bar: bool = True
     show_beat: bool = True
     show_sub: bool = False
@@ -69,11 +68,21 @@ class OverlayConfig:
     speed_margin: int = 3
     speed_background: bool = True
     speed_text_color: str = "#ffffff"
+    # nombre de la sección (cuarto elemento): se ve mientras suena una sección, aunque el metrónomo esté oculto
+    show_section: bool = True
+    section_anchor: str = "top-center"
+    section_x: float = -1.0
+    section_y: float = -1.0
+    section_size: int = 100
+    section_opacity: int = 90
+    section_margin: int = 3
+    section_background: bool = True
+    section_text_color: str = "#ffffff"
 
     LOOK = ("size", "opacity", "margin", "background", "text_color")
 
     def look(self, which: str, name: str):
-        """Ajuste de aspecto de «metro», «chord» o «speed» (tamaño, opacidad, margen, fondo o color del texto)."""
+        """Ajuste de aspecto de «metro», «chord», «speed» o «section» (tamaño, opacidad, margen, fondo o color del texto)."""
         return getattr(self, PREFIX[which] + name)
 
     def save(self, st: Optional[QSettings] = None):
@@ -91,7 +100,7 @@ class OverlayConfig:
             if f.name.startswith("chord_") and f.name[6:] in cls.LOOK and not st.contains(key):
                 d = getattr(c, f.name[6:])                    # ajustes antiguos: los acordes heredan el aspecto que tenían
             v = st.value(key, d, type=type(d))
-            if f.name in ("anchor", "chord_anchor", "speed_anchor") and v not in ANCHORS:
+            if f.name in ("anchor", "chord_anchor", "speed_anchor", "section_anchor") and v not in ANCHORS:
                 v = d
             setattr(c, f.name, v)
         if c.toolbar not in TOOLBAR_MODES:
@@ -102,18 +111,20 @@ class OverlayConfig:
         c.chord_margin = min(max(c.chord_margin, 0), 15)
         c.speed_size = min(max(c.speed_size, 30), 400); c.speed_opacity = min(max(c.speed_opacity, 10), 100)
         c.speed_margin = min(max(c.speed_margin, 0), 15)
-        for n in ("metro_x", "metro_y", "chord_x", "chord_y", "speed_x", "speed_y"):
+        c.section_size = min(max(c.section_size, 30), 400); c.section_opacity = min(max(c.section_opacity, 10), 100)
+        c.section_margin = min(max(c.section_margin, 0), 15)
+        for n in ("metro_x", "metro_y", "chord_x", "chord_y", "speed_x", "speed_y", "section_x", "section_y"):
             v = getattr(c, n)
             setattr(c, n, v if 0.0 <= v <= 1.0 else -1.0)
-        for a, b in (("metro_x", "metro_y"), ("chord_x", "chord_y"), ("speed_x", "speed_y")):      # o las dos coordenadas, o ninguna
+        for a, b in (("metro_x", "metro_y"), ("chord_x", "chord_y"), ("speed_x", "speed_y"), ("section_x", "section_y")):      # o las dos coordenadas, o ninguna
             if getattr(c, a) < 0 or getattr(c, b) < 0:
                 setattr(c, a, -1.0); setattr(c, b, -1.0)
         return c
 
 
-PREFIX = {"metro": "", "chord": "chord_", "speed": "speed_"}           # prefijo de los campos de aspecto de cada elemento
+PREFIX = {"metro": "", "chord": "chord_", "speed": "speed_", "section": "section_"}           # prefijo de los campos de aspecto de cada elemento
 POS_FIELDS = {"metro": ("metro_x", "metro_y", "anchor"), "chord": ("chord_x", "chord_y", "chord_anchor"),
-              "speed": ("speed_x", "speed_y", "speed_anchor")}
+              "speed": ("speed_x", "speed_y", "speed_anchor"), "section": ("section_x", "section_y", "section_anchor")}
 
 
 def anchor_xy(anchor: str) -> tuple[float, float]:
@@ -122,7 +133,7 @@ def anchor_xy(anchor: str) -> tuple[float, float]:
 
 
 def element_xy(cfg: OverlayConfig, which: str) -> tuple[float, float]:
-    """Posición (0–1, 0–1) de «metro», «chord» o «speed»: la libre si se ha arrastrado, o la de su ancla."""
+    """Posición (0–1, 0–1) de «metro», «chord», «speed» o «section»: la libre si se ha arrastrado, o la de su ancla."""
     fx, fy, fa = POS_FIELDS[which]
     x, y = getattr(cfg, fx), getattr(cfg, fy)
     if x >= 0 and y >= 0:
@@ -149,8 +160,6 @@ def xy_from_topleft(video: QRectF, cfg: OverlayConfig, which: str, w: float, h: 
 
 def overlay_text(cfg: OverlayConfig, pos, subs: int) -> str:
     parts = []
-    if cfg.show_section and getattr(pos, "section", None):
-        parts.append(pos.section)
     if cfg.show_bar:
         parts.append(f"Compás {pos.bar}" if pos.bar >= 1 else "Compás –")
     if cfg.show_beat:
@@ -159,6 +168,30 @@ def overlay_text(cfg: OverlayConfig, pos, subs: int) -> str:
     elif cfg.show_sub and pos.sub:
         parts.append(SUB_NAMES.get(subs, [""] * subs)[pos.sub])
     return "  ·  ".join(parts)
+
+
+def paint_section_overlay(p: QPainter, video: QRectF, cfg: OverlayConfig, pos) -> Optional[QRectF]:
+    """Rótulo con el nombre de la sección que suena (si la hay)."""
+    name = getattr(pos, "section", None) if pos is not None else None
+    if not cfg.show_section or not name:
+        return None
+    op = cfg.section_opacity / 100
+    fs = max(8.0, video.height() * 0.05 * cfg.section_size / 100)
+    font = QFont("Helvetica Neue"); font.setBold(True); font.setPixelSize(int(fs))
+    fm = QFontMetricsF(font)
+    pad = fs * 0.45
+    w, h = fm.horizontalAdvance(name) + 2 * pad, fm.height() + 2 * pad
+    box = place_box(video, cfg, "section", w, h)
+    p.save()
+    p.setRenderHint(QPainter.Antialiasing, True)
+    if cfg.section_background:
+        p.setPen(Qt.NoPen)
+        p.setBrush(_col("#000000", 0.55 * op))
+        p.drawRoundedRect(box, fs * 0.4, fs * 0.4)
+    p.setFont(font); p.setPen(QPen(_col(cfg.section_text_color, op)))
+    p.drawText(box, Qt.AlignCenter, name)
+    p.restore()
+    return box
 
 
 def _col(hexstr: str, alpha: float) -> QColor:
@@ -444,7 +477,7 @@ class VideoView(QGraphicsView):
             self.bar.hide()
 
     def _grab_at(self, pt: QPointF) -> Optional[str]:
-        for which in ("speed", "chord", "metro"):          # el último en dibujarse queda encima
+        for which in ("section", "speed", "chord", "metro"):          # el último en dibujarse queda encima
             b = self._boxes.get(which)
             if b is not None and b.adjusted(-self.GRAB, -self.GRAB, self.GRAB, self.GRAB).contains(pt):
                 return which
@@ -540,10 +573,11 @@ class VideoView(QGraphicsView):
         vr = self.video_rect()
         boxes = {"metro": paint_overlay(painter, vr, self.cfg, self.pos_info, self.beats, self.subs),
                  "chord": paint_chord_overlay(painter, vr, self.cfg, self.chord_info),
-                 "speed": paint_speed_overlay(painter, vr, self.cfg, self.speed_info)}
+                 "speed": paint_speed_overlay(painter, vr, self.cfg, self.speed_info),
+                 "section": paint_section_overlay(painter, vr, self.cfg, self.pos_info)}
         if (self._hover or self._drag) and any(b is None for b in boxes.values()):
             # con el ratón encima, lo que ahora no se dibuja (p. ej. antes del inicio) se enseña tenue para poder colocarlo
-            ghost = replace(self.cfg, opacity=40, flash=False, chord_flash=False, speed_opacity=40, speed_pending=False,
+            ghost = replace(self.cfg, opacity=40, flash=False, chord_flash=False, speed_opacity=40, speed_pending=False, section_opacity=40,
                             speed_always=True)
             if boxes["metro"] is None:
                 boxes["metro"] = paint_overlay(painter, vr, ghost, _SAMPLE_POS, self.beats, self.subs)
@@ -551,6 +585,8 @@ class VideoView(QGraphicsView):
                 boxes["chord"] = paint_chord_overlay(painter, vr, ghost, ChordInfo(label="Am", since=99.0))
             if boxes["speed"] is None:
                 boxes["speed"] = paint_speed_overlay(painter, vr, ghost, SpeedInfo(0.6))
+            if boxes["section"] is None:
+                boxes["section"] = paint_section_overlay(painter, vr, ghost, replace(_SAMPLE_POS, section="Estribillo"))
         self._boxes = {k: v for k, v in boxes.items() if v is not None}
 
 
@@ -577,7 +613,7 @@ class Element:
 
 ELEMENTS = (
     Element("metro", "Metrónomo", "enabled", "anchor", "metro_x", "metro_y", "flash", "Destello en cada pulso", "flash_color",
-            (("show_section", "Nombre de la sección"), ("show_bar", "Número de compás"), ("show_beat", "Pulso"), ("show_sub", "Subdivisión (y, e, a)"),
+            (("show_bar", "Número de compás"), ("show_beat", "Pulso"), ("show_sub", "Subdivisión (y, e, a)"),
              ("show_dots", "Puntos de pulso")), extra_colors=(("accent_color", "Primer pulso"),)),
     Element("chords", "Acordes", "chord_enabled", "chord_anchor", "chord_x", "chord_y", "chord_flash",
             "Destello en cada cambio", "chord_color",
@@ -587,6 +623,7 @@ ELEMENTS = (
             (("speed_always", "Mostrar también a velocidad normal (100 %)"),
              ("speed_pending", "Avisar de la velocidad pendiente de aplicar")),
             prefix="speed_", extra_colors=(("speed_color", "Color si no es 100 %"),)),
+    Element("section", "Sección", "show_section", "section_anchor", "section_x", "section_y", "", "", "", (), prefix="section_"),
 )
 
 
@@ -662,7 +699,8 @@ class OverlayDialog(QDialog):
                 fl = QHBoxLayout(); c = checkbox(el.flash, el.flash_text); self.chk[el.flash] = c
                 fl.addWidget(c, 1); fl.addWidget(color_button(el.flash_color))
                 v.addLayout(fl)
-            v.addWidget(caption("Qué se ve"))
+            if el.details:
+                v.addWidget(caption("Qué se ve"))
             for field, text in el.details:
                 c = checkbox(field, text); self.chk[field] = c; v.addWidget(c)
             for field, text in el.extra_colors:

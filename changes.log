@@ -19,6 +19,8 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   etiquetas que se encienden (se acabaron las casillas mezcladas con botones). Resumen de duración y tamaño/calidad abajo.
 
 ### Añadido
+- **La sección tiene su propio rótulo sobre el vídeo** (pestaña «Sección» en Superposición: posición, tamaño, opacidad y fondo propios),
+  ya no va dentro del recuadro del metrónomo y se ve aunque este esté oculto.
 - **Exportar varias secciones en un solo vídeo:** en «Qué parte» → «Varias secciones» marcas las que quieras y salen seguidas, en el orden
   de la canción; con la subida progresiva, cada sección hace su propia subida completa.
 - **Secciones de la canción (PRD 0009):** intervalos de compases con nombre (Intro, Verso, Estribillo…).
