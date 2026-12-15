@@ -61,7 +61,7 @@ def test_demucs_cache_roundtrip_and_invalidation(tmp_path):
     folder = d.folder(video); folder.mkdir(parents=True)
     for n in ("guitar", "vocals"):
         (folder / f"{n}.wav").write_bytes(b"w")
-    (folder / "stems.json").write_text(json.dumps({"model": MODEL, "levels": {"guitar": -19.5, "vocals": -25.0}}))
+    (folder / "stems.json").write_text(json.dumps({"model": MODEL, "keep_db": -80.0, "levels": {"guitar": -19.5, "vocals": -25.0}}))
     hit = d.cached(video)
     assert hit and hit.present == ["guitar", "vocals"] and hit.tracks["guitar"].name == "guitar.wav"
     video.write_bytes(b"abcd")                                   # otro vídeo (cambia el tamaño) = otra caché
@@ -70,7 +70,9 @@ def test_demucs_cache_roundtrip_and_invalidation(tmp_path):
     (folder / "guitar.wav").unlink()                             # falta un archivo = no vale
     assert d.cached(video) is None
     (folder / "guitar.wav").write_bytes(b"w")
-    (folder / "stems.json").write_text(json.dumps({"model": "otro", "levels": {"guitar": -19.5}}))
+    (folder / "stems.json").write_text(json.dumps({"model": MODEL, "levels": {"guitar": -19.5}}))
+    assert d.cached(video) is None                               # guardada con otro umbral de descarte (antes -60) = se vuelve a separar
+    (folder / "stems.json").write_text(json.dumps({"model": "otro", "keep_db": -80.0, "levels": {"guitar": -19.5}}))
     assert d.cached(video) is None                               # otro modelo = no vale
 
 

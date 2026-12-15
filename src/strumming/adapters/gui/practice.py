@@ -15,7 +15,7 @@ from PySide6.QtWidgets import QMessageBox
 from ... import bootstrap
 from ...domain import click as clickmod
 from ...application.practice_session import PracticeSession
-from ...domain.practice import CLICK, MixState, export_mix
+from ...domain.practice import CLICK, SILENCE_DB, MixState, export_mix
 from .workers import StemsWorker
 
 TICK_MS = 33
@@ -44,7 +44,7 @@ class PracticeController(QObject):
         p.speedChanged.connect(self._speed_edited); p.planChanged.connect(self._plan_changed)
         p.startRamp.connect(self.start_ramp); p.skipStep.connect(self._skip); p.restartRamp.connect(self._restart)
         p.prepareRequested.connect(self.prepare); p.cancelRequested.connect(self._cancel)
-        p.videoToggled.connect(self.set_show_video); p.countInToggled.connect(self._count_in_toggled)
+        p.silenceChanged.connect(self._silence_changed); p.videoToggled.connect(self.set_show_video); p.countInToggled.connect(self._count_in_toggled)
 
     # lo que la ventana y las pruebas consultan, delegado en la sesión
     @property
@@ -66,6 +66,25 @@ class PracticeController(QObject):
     @property
     def speed(self) -> float:
         return self.session.speed if self.session else 1.0
+
+    def _floor(self) -> float:
+        return float(self.win.settings.value("practice/silence_db", int(SILENCE_DB), type=int))
+
+    def _with_floor(self, stems):
+        """Los stems con el umbral de silencio elegido en «Avanzado» (que decide cuáles se muestran)."""
+        if stems is not None:
+            stems.floor = self._floor()
+        return stems
+
+    def _silence_changed(self, db: int) -> None:
+        """Otro umbral: se guarda y, si la Práctica está en marcha, se vuelve a montar el mezclador con los stems que toquen."""
+        self.win.settings.setValue("practice/silence_db", int(db))
+        if self.stems is None or self._with_floor(self.stems) is None:
+            return
+        if self.active:
+            self._save_state()
+            self._release()
+            self._ready(self.stems)
 
     def _buffered(self) -> float:
         return self.sink.buffered_s() if self.sink else 0.0
@@ -207,7 +226,7 @@ class PracticeController(QObject):
     # ------------------------------------------------------------------ activar el motor
     def _ready(self, stems) -> None:
         w = self.win
-        self.stems = stems
+        self.stems = self._with_floor(stems)
         names = stems.present
         if not names:
             self.panel.set_message("No se detectó sonido en ningún stem de este vídeo.")
@@ -306,7 +325,7 @@ class PracticeController(QObject):
         canción aún no tiene stems separados. No hace falta estar en el modo Práctica."""
         if not self.win.video:
             return None
-        stems = self.stems or self._services().stems.cached(self.win.video)
+        stems = self._with_floor(self.stems or self._services().stems.cached(self.win.video))
         if stems is None or not stems.present:
             return None
         mix = self.mix or MixState.from_dict(self._load_state().get("mix", {}), stems.present)

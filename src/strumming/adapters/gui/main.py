@@ -52,6 +52,7 @@ from .shortcuts import ShortcutsDialog, tip_with_key
 from .tables import RowItem, RowTable, SegTable
 from .timeline import Timeline
 from .timeline_bar import DEFAULT_HEIGHT, MIN_HEIGHT, ResizeGrip, ZoomRow
+from ...domain.practice import SILENCE_DB
 from .workers import AnalyzeWorker, SlowWorker
 
 MODE_QUALITY, MODE_FAST = 0, 1
@@ -144,7 +145,8 @@ class MainWindow(QMainWindow):
         self.name_panel = NamePanel(float(self.settings.value("peek_s", 0.30)))
         self.segs_panel, self.now_panel = SegmentsPanel(), NowPanel()
         self.practice_panel = PracticePanel(self.settings.value("practice/show_video", True, type=bool),
-                                            self.settings.value("practice/count_in", False, type=bool))
+                                            self.settings.value("practice/count_in", False, type=bool),
+                                            self.settings.value("practice/silence_db", int(SILENCE_DB), type=int))
         for p in (self.top, self.transport, self.speed_panel, self.analysis_panel, self.grid_panel, self.block_panel, self.bars_panel,
                   self.mark_panel, self.name_panel, self.segs_panel, self.now_panel):
             vars(self).update(p.exposed())              # los controles quedan accesibles como atributos de la ventana

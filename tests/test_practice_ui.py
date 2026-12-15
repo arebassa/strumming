@@ -286,3 +286,23 @@ def test_export_dialog_offers_the_practice_mix_and_the_ramp(tmp_path, monkeypatc
     d2 = ExportDialog(w.video, 100, None, w.overlay_cfg, True, False, w.settings, spans={})
     assert not d2.chk_stems.isEnabled() and not d2.chk_ramp.isEnabled()          # sin stems ni plan, ninguna de las dos
     w.close()
+
+
+def test_silence_threshold_in_advanced_decides_which_stems_are_shown(tmp_path):
+    from pathlib import Path
+    w, svc = make(tmp_path)
+    svc.set.tracks = {"guitar": Path("g.wav"), "vocals": Path("v.wav"), "bass": Path("b.wav")}
+    svc.set.levels_db = {"guitar": -20.0, "vocals": -26.0, "bass": -70.0}
+    w.set_workmode("practica")
+    p = w.practice_panel
+    assert list(p.rows) == ["guitar", "vocals", "click"] and not p.advanced.isVisibleTo(p)
+    p.btn_advanced.setChecked(True)
+    assert p.advanced.isVisibleTo(p)
+    p.spin_silence.setValue(-75); p.spin_silence.editingFinished.emit()           # el bajo casi vacío entra
+    assert w.practice.active and list(p.rows) == ["guitar", "vocals", "bass", "click"]
+    assert w.settings.value("practice/silence_db", type=int) == -75
+    p.spin_silence.setValue(-40); p.spin_silence.editingFinished.emit()
+    assert list(p.rows) == ["guitar", "vocals", "click"]
+    sel = w.practice.export_selection()
+    assert sel and Path("b.wav") not in sel[0]
+    w.close()

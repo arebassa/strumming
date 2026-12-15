@@ -21,6 +21,8 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   - **Subida progresiva:** escalones de velocidad (de X a Y, de Z en Z %) con N vueltas cada uno; una vuelta es el bucle marcado o, sin
     bucle, la canción entera. Escalera con el escalón actual, «escalón 2 de 5 · vuelta 3 de 4 · después 80 %», saltar, reiniciar y
     parar. El escalón se ve también en la etiqueta de velocidad sobre el vídeo.
+  - **Avanzado → umbral de silencio de los stems** (−80 a −30 dB, por defecto −60): decide qué stems se muestran. Se guardan los de
+    más de −80 dB, así que se puede bajar o subir el umbral sin volver a separar (las separaciones hechas antes se rehacen una vez).
   - **Cuenta atrás** de un compás con el clic antes de empezar, y **«Ver el vídeo»** apagable (solo la superposición sobre fondo oscuro).
   - **Exportar** con solo los stems elegidos (a sus volúmenes) y, opcionalmente, **la subida completa** en un solo vídeo (cada escalón
     repetido sus vueltas, con el audio unido de forma continua y la etiqueta de escalón).

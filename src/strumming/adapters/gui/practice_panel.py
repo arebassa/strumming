@@ -7,10 +7,10 @@ from typing import Optional
 
 from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import (QCheckBox, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QSlider, QSpinBox, QVBoxLayout,
+from PySide6.QtWidgets import (QCheckBox, QFrame, QToolButton, QHBoxLayout, QLabel, QProgressBar, QPushButton, QSlider, QSpinBox, QVBoxLayout,
                                QWidget)
 
-from ...domain.practice import CLICK, MixState, StairPlan, stem_label
+from ...domain.practice import CLICK, MixState, SILENCE_DB, SILENCE_RANGE, StairPlan, stem_label
 from . import icons
 from .panels import Panel
 from .widgets import hbox, icon_button
@@ -105,9 +105,10 @@ class PracticePanel(Panel):
     cancelRequested = Signal()
     videoToggled = Signal(bool)
     countInToggled = Signal(bool)
-    EXPOSED = ("practice_speed", "chk_practice_video", "chk_count_in", "btn_ramp", "plan_start", "plan_end", "plan_step", "plan_laps")
+    silenceChanged = Signal(int)
+    EXPOSED = ("spin_silence", "practice_speed", "chk_practice_video", "chk_count_in", "btn_ramp", "plan_start", "plan_end", "plan_step", "plan_laps")
 
-    def __init__(self, show_video: bool = True, count_in: bool = False):
+    def __init__(self, show_video: bool = True, count_in: bool = False, silence_db: int = int(SILENCE_DB)):
         super().__init__()
         self.rows: dict[str, StemRow] = {}
         root = QVBoxLayout(self); root.setContentsMargins(0, 0, 0, 0); root.setSpacing(10)
@@ -167,8 +168,28 @@ class PracticePanel(Panel):
         self.chk_practice_video.toggled.connect(self.videoToggled); self.chk_count_in.toggled.connect(self.countInToggled)
         opts = QVBoxLayout(); opts.setSpacing(10); opts.addWidget(self.chk_practice_video); opts.addWidget(self.chk_count_in)
         bv.addLayout(self._titled("Opciones", opts))
+
+        self.spin_silence = QSpinBox(); self.spin_silence.setRange(*SILENCE_RANGE); self.spin_silence.setSuffix(" dB")
+        self.spin_silence.setValue(silence_db); self.spin_silence.setFixedWidth(96)
+        self.spin_silence.setToolTip("Un stem con un nivel medio por debajo de esto no se muestra en el mezclador")
+        self.spin_silence.editingFinished.connect(lambda: self.silenceChanged.emit(self.spin_silence.value()))
+        hint = QLabel("Más bajo = se muestran también los stems casi vacíos (suelen ser restos de otros instrumentos). "
+                      f"Por debajo de {int(SILENCE_RANGE[0])} dB no se guardan.")
+        hint.setObjectName("hint"); hint.setWordWrap(True)
+        adv = QVBoxLayout(); adv.setSpacing(6)
+        adv.addLayout(hbox(QLabel("Umbral de silencio de los stems"), self.spin_silence)); adv.addWidget(hint)
+        self.advanced = QFrame(); self.advanced.setLayout(adv); self.advanced.setVisible(False)
+        self.btn_advanced = QToolButton(); self.btn_advanced.setText("Avanzado"); self.btn_advanced.setCheckable(True)
+        self.btn_advanced.setArrowType(Qt.RightArrow); self.btn_advanced.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.btn_advanced.setAutoRaise(True)
+        self.btn_advanced.toggled.connect(self._toggle_advanced)
+        bv.addWidget(self.btn_advanced); bv.addWidget(self.advanced)
         root.addWidget(self.body)
         self.set_ready(False)
+
+    def _toggle_advanced(self, on: bool) -> None:
+        self.advanced.setVisible(on)
+        self.btn_advanced.setArrowType(Qt.DownArrow if on else Qt.RightArrow)
 
     @staticmethod
     def _titled(title: str, content) -> QVBoxLayout:

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from ..application.errors import Cancelled
-from ..domain.practice import SILENCE_DB, StemSet
+from ..domain.practice import KEEP_DB, StemSet
 
 MODEL = "htdemucs_6s"
 ENV_DIR = Path.home() / "Library" / "Application Support" / "Strumming" / "stems-env"
@@ -121,7 +121,7 @@ class DemucsStems:
         try:
             d = json.loads(meta.read_text())
             tracks = {n: self.folder(video) / f"{n}.wav" for n in d["levels"]}
-            if d.get("model") == MODEL and all(p.exists() for p in tracks.values()):
+            if d.get("model") == MODEL and d.get("keep_db") == KEEP_DB and all(p.exists() for p in tracks.values()):
                 return StemSet(self.folder(video), tracks, {n: float(v) for n, v in d["levels"].items()}, MODEL)
         except (OSError, ValueError, KeyError):
             pass
@@ -161,10 +161,10 @@ class DemucsStems:
             folder.mkdir(parents=True)
             for f in sorted(out.glob("*.wav")):
                 db = self.level_db(f)
-                if db > SILENCE_DB:                       # los stems vacíos no se guardan (ocuparían decenas de MB sin servir)
+                if db > KEEP_DB:                          # los stems vacíos no se guardan (ocuparían decenas de MB sin servir)
                     shutil.move(str(f), str(folder / f.name))
                     levels[f.stem] = db
-            (folder / "stems.json").write_text(json.dumps({"model": MODEL, "levels": levels}, indent=1))
+            (folder / "stems.json").write_text(json.dumps({"model": MODEL, "keep_db": KEEP_DB, "levels": levels}, indent=1))
         finally:
             shutil.rmtree(work, ignore_errors=True)
         progress("Listo", 1.0)

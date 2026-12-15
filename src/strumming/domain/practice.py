@@ -12,7 +12,9 @@ STEM_ORDER = ["guitar", "vocals", "bass", "drums", "piano", "other"]
 STEM_LABELS = {"guitar": "Guitarra", "vocals": "Voz", "bass": "Bajo", "drums": "Batería", "piano": "Piano", "other": "Otros"}
 CLICK = "click"                          # el clic del metrónomo es una fila más del mezclador
 CLICK_LABEL = "Clic"
-SILENCE_DB = -60.0                       # por debajo de este nivel un stem se considera vacío
+SILENCE_DB = -60.0                       # por debajo de este nivel un stem se considera vacío (ajustable)
+KEEP_DB = -80.0                          # por debajo de este nivel ni se guarda: el umbral ajustable no puede bajar de aquí
+SILENCE_RANGE = (-80, -30)               # márgenes del umbral que puede elegir la persona
 
 
 def stem_label(name: str) -> str:
@@ -32,10 +34,11 @@ class StemSet:
     tracks: dict[str, Path]
     levels_db: dict[str, float]
     model: str = ""
+    floor: float = SILENCE_DB             # umbral de silencio con el que se decide qué stems se muestran
 
     @property
     def present(self) -> list[str]:
-        return present_stems(self.levels_db)
+        return present_stems(self.levels_db, self.floor)
 
 
 @dataclass
