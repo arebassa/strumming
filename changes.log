@@ -10,6 +10,7 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 ## [Sin publicar]
 
 ### Corregido
+- Al ejecutar desde el código (`./strumming gui …`), el menú de la aplicación en macOS decía «Python»; ahora dice «Strumming».
 - El lápiz ✎ bajo un rasgueo de la línea de tiempo (rasgueo corregido o añadido a mano) ahora tiene tooltip que lo explica.
 
 

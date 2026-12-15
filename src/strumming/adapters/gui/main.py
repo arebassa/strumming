@@ -1460,6 +1460,7 @@ class _FileOpenFilter(QObject):
 def run(video: Optional[str] = None) -> int:
     from PySide6.QtCore import QCoreApplication, QSettings
     boot.prepare_environment()
+    boot.set_macos_app_name("Strumming")                         # antes de crear la aplicación: el menú dice «Strumming», no «Python»
     app = QApplication.instance() or QApplication(sys.argv)
     if not QCoreApplication.organizationName():                  # ajustes propios: «Strumming» (en tests ya vienen puestos)
         QCoreApplication.setOrganizationName("Strumming"); QCoreApplication.setApplicationName("Strumming")

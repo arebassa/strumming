@@ -54,3 +54,68 @@ def migrate_legacy_settings(settings, legacy: Path = LEGACY_SETTINGS) -> int:
         settings.setValue(k, old.value(k))
     settings.sync()
     return len(keys)
+
+
+def set_macos_app_name(name: str = "Strumming") -> bool:
+    """En macOS, el menú de la aplicación y el Dock muestran el nombre del paquete: al ejecutar con `python` sale «Python».
+    Cambia `CFBundleName` (y `CFBundleDisplayName`) del paquete principal antes de crear la aplicación Qt.
+    No hace nada fuera de macOS ni dentro de la app empaquetada (que ya se llama Strumming). Devuelve si lo cambió."""
+    if sys.platform != "darwin" or getattr(sys, "frozen", False):
+        return False
+    try:
+        import ctypes
+        import ctypes.util
+        objc = ctypes.cdll.LoadLibrary(ctypes.util.find_library("objc"))
+        ctypes.cdll.LoadLibrary("/System/Library/Frameworks/Foundation.framework/Foundation")
+        objc.objc_getClass.restype = ctypes.c_void_p
+        objc.sel_registerName.restype = ctypes.c_void_p
+        objc.objc_getClass.argtypes = [ctypes.c_char_p]
+        objc.sel_registerName.argtypes = [ctypes.c_char_p]
+        send = objc.objc_msgSend
+
+        def msg(obj, sel, *args, ret=ctypes.c_void_p, argtypes=()):
+            send.restype = ret
+            send.argtypes = [ctypes.c_void_p, ctypes.c_void_p, *argtypes]
+            return send(obj, objc.sel_registerName(sel), *args)
+
+        def nsstring(text: str):
+            return msg(objc.objc_getClass(b"NSString"), b"stringWithUTF8String:", text.encode(), argtypes=[ctypes.c_char_p])
+
+        bundle = msg(objc.objc_getClass(b"NSBundle"), b"mainBundle")
+        info = msg(bundle, b"infoDictionary")
+        if not info:
+            return False
+        for key in ("CFBundleName", "CFBundleDisplayName"):
+            msg(info, b"setObject:forKey:", nsstring(name), nsstring(key), argtypes=[ctypes.c_void_p, ctypes.c_void_p])
+        return True
+    except Exception:
+        return False
+
+
+def macos_app_name() -> str | None:
+    """El `CFBundleName` que macOS ve ahora (para comprobar `set_macos_app_name`); None si no se puede leer."""
+    if sys.platform != "darwin":
+        return None
+    try:
+        import ctypes
+        import ctypes.util
+        objc = ctypes.cdll.LoadLibrary(ctypes.util.find_library("objc"))
+        ctypes.cdll.LoadLibrary("/System/Library/Frameworks/Foundation.framework/Foundation")
+        objc.objc_getClass.restype = ctypes.c_void_p
+        objc.objc_getClass.argtypes = [ctypes.c_char_p]
+        objc.sel_registerName.restype = ctypes.c_void_p
+        objc.sel_registerName.argtypes = [ctypes.c_char_p]
+        send = objc.objc_msgSend
+
+        def msg(obj, sel, *args, argtypes=(), ret=ctypes.c_void_p):
+            send.restype = ret
+            send.argtypes = [ctypes.c_void_p, ctypes.c_void_p, *argtypes]
+            return send(obj, objc.sel_registerName(sel), *args)
+
+        info = msg(msg(objc.objc_getClass(b"NSBundle"), b"mainBundle"), b"infoDictionary")
+        key = msg(objc.objc_getClass(b"NSString"), b"stringWithUTF8String:", b"CFBundleName", argtypes=[ctypes.c_char_p])
+        val = msg(info, b"objectForKey:", key, argtypes=[ctypes.c_void_p])
+        raw = msg(val, b"UTF8String", ret=ctypes.c_char_p) if val else None
+        return raw.decode() if raw else None
+    except Exception:
+        return None

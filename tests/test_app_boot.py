@@ -56,3 +56,18 @@ def test_run_uses_the_boot_module_and_the_file_open_filter_opens_videos(monkeypa
     assert f.eventFilter(None, QFileOpenEvent(str(tmp_path / "v.mp4"))) is True
     assert opened == [str(tmp_path / "v.mp4")]
     assert f.eventFilter(None, QEvent(QEvent.Type.User)) is False
+
+
+def test_set_macos_app_name_changes_the_bundle_name_and_is_harmless_elsewhere():
+    import sys
+    from strumming import app
+    if sys.platform != "darwin":
+        assert app.set_macos_app_name() is False
+        return
+    before = app.macos_app_name()
+    try:
+        assert app.set_macos_app_name("Strumming") is True
+        assert app.macos_app_name() == "Strumming"
+    finally:
+        if before:
+            app.set_macos_app_name(before)
