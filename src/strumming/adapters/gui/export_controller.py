@@ -34,7 +34,7 @@ class ExportController:
                            spans=self.win._spans, current=self.win.orig_pos(), has_click=bool(a and a.grid),
                            stems_summary=sel[1] if sel else None, ramp_plan=self.win.practice_panel.plan(),
                            sections=self._section_choices(), edit_plan=lambda: self.win.set_workmode("practica"),
-                           overlay_settings=self.win.open_overlay_settings)
+                           overlay_settings=lambda: (self.win.open_overlay_settings_modal(), dlg.sync_overlay(self.win.overlay_cfg)))
         if dlg.exec() != QDialog.Accepted:
             return
         self.win.settings.setValue("export_height", dlg.max_height if dlg.max_height else "")

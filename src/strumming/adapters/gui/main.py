@@ -781,6 +781,12 @@ class MainWindow(QMainWindow):
             self._overlay_dlg.chk["chord_next"].toggled.connect(self._sync_next_checkbox)
         self._overlay_dlg.show(); self._overlay_dlg.raise_()
 
+    def open_overlay_settings_modal(self):
+        """Los mismos ajustes, pero esperando a que se cierren: para abrirlos desde el diálogo de exportar, que es modal y bloquearía una ventana normal."""
+        self.open_overlay_settings()
+        self._overlay_dlg.hide()
+        self._overlay_dlg.exec()
+
     # ---------- clic (metrónomo sonoro) ----------
     @property
     def _click_fx(self) -> dict:

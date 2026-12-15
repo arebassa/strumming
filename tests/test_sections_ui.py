@@ -289,3 +289,17 @@ def test_export_dialog_exports_several_sections_in_one_video_in_song_order(tmp_p
     assert d.is_multi and d.pieces == [(4.0, 8.0, "Verso"), (8.0, 12.0, "Estribillo")] and d.label == "Verso+Estribillo"
     assert "8,0" in d.lbl_summary.text() or "0:08" in d.lbl_summary.text()
     d.spin_speed.setValue(50); assert "0:16" in d.lbl_summary.text()
+
+
+def test_export_dialog_rereads_the_overlay_after_its_settings_change(tmp_path, monkeypatch):
+    from PySide6.QtCore import QSettings
+    from strumming.adapters.gui.exporter import ExportDialog
+    from strumming.domain.timecodes import VideoInfo
+    import dataclasses
+    import strumming.adapters.gui.exporter as ex
+    v = tmp_path / "v.mp4"; v.write_bytes(b"x")
+    monkeypatch.setattr(ex.bootstrap.services().probe, "info", lambda _v: VideoInfo(320, 240, 30.0, 60.0, True, "", "", ""))
+    cfg = ex.OverlayConfig()
+    d = ExportDialog(v, 100, None, cfg, True, True, QSettings(str(tmp_path / "s.ini"), QSettings.IniFormat))
+    d.sync_overlay(dataclasses.replace(cfg, enabled=False, chord_enabled=False, speed_enabled=True))
+    assert not d.metro and not d.chords and d.speed_label

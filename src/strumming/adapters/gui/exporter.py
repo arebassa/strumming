@@ -339,6 +339,13 @@ class ExportDialog(QDialog):
         self._speed_mode()
         self._update_len()
 
+    def sync_overlay(self, cfg: OverlayConfig) -> None:
+        """Vuelve a leer las etiquetas de la superposición tras cambiarla en sus ajustes."""
+        for c, on in ((self.chk_metro, cfg.enabled), (self.chk_chords, cfg.chord_enabled), (self.chk_next, cfg.chord_next),
+                      (self.chk_speed, cfg.speed_enabled), (self.chk_section, cfg.show_section)):
+            if c.isEnabled() or c is self.chk_next:
+                c.setChecked(on)
+
     @staticmethod
     def _row(a: str, wa, b: str, wb) -> QWidget:
         w = QWidget(); l = QHBoxLayout(w); l.setContentsMargins(0, 0, 0, 0); l.setSpacing(8)
