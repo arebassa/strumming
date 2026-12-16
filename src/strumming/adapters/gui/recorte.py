@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Optional
 
 from PySide6.QtCore import QObject
+from PySide6.QtMultimedia import QMediaPlayer
 from PySide6.QtWidgets import QMessageBox
 
 from ... import bootstrap
@@ -93,6 +94,23 @@ class CutsController(QObject):
     def confirm_fresh_start(self) -> bool:
         return QMessageBox.question(self.win, "Strumming", "Este vídeo ya tiene análisis. El vídeo recortado empezará sin análisis; el de este vídeo no se toca.\n\n"
                                     "¿Generar el vídeo recortado?", QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) == QMessageBox.Yes
+
+    JUMP_EPS = 0.02          # s: el salto cae un poco dentro del segmento conservado (el reproductor redondea a milisegundos)
+
+    def preview(self, t: float) -> bool:
+        """Al reproducir, los segmentos eliminados se saltan para oír y ver cómo queda el resultado. True si ha intervenido (saltar o parar)."""
+        c = self.cuts
+        if c is None or not c.pending or self.win.player.playbackState() != QMediaPlayer.PlayingState:
+            return False
+        target = c.jump_from(t)
+        if target is None:
+            return False
+        if target >= c.duration - 1e-6:                  # lo que queda hasta el final está eliminado: el resultado terminó
+            self.win.player.pause()
+            self.win.seek_orig(c.first_kept_start() + self.JUMP_EPS)
+        else:
+            self.win.seek_orig(target + self.JUMP_EPS)
+        return True
 
     # ------------------------------------------------------------------ órdenes
     def _say(self, text: str) -> None:

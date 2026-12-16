@@ -115,3 +115,15 @@ def test_trimmed_path_is_next_to_the_original_numbered_and_keeps_the_container()
     taken |= {Path("/v/Quan recortado.MOV"), Path("/v/Quan recortado 2.MOV")}
     assert trimmed_path(Path("/v/Quan.MOV"), taken.__contains__) == Path("/v/Quan recortado 3.MOV")
     assert trimmed_path(Path("/v/clip.mkv"), set().__contains__) == Path("/v/clip recortado.mp4")    # otros contenedores → mp4
+
+
+def test_jump_from_tells_where_to_skip_to_while_previewing():
+    c = CutList(100)
+    c.split(20); c.split(40); c.split(60)
+    c.set_removed(1, True); c.set_removed(2, True)               # 20-60 eliminado (dos segmentos seguidos)
+    assert c.jump_from(10) is None and c.jump_from(70) is None
+    assert c.jump_from(20) == 60 and c.jump_from(45) == 60       # salta hasta el siguiente conservado, no al final del segmento
+    c.set_removed(3, True)                                       # y ahora hasta el final del vídeo
+    assert c.jump_from(30) == 100 and c.first_kept_start() == 0
+    d = CutList(100); d.split(30); d.set_removed(0, True)
+    assert d.jump_from(5) == 30 and d.first_kept_start() == 30

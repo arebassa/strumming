@@ -286,3 +286,25 @@ def test_a_failure_is_reported_and_the_cuts_stay(real, monkeypatch):
     QTest.mouseClick(tl, Qt.LeftButton, Qt.NoModifier, QPoint(int(tl._x(0.5)), 5)); p.btn_remove.click()
     p.btn_apply.click(); wait_done(w)
     assert warned and "ffmpeg no pudo" in warned[0] and w.cutter.pending and w.cutter.worker is None
+
+
+def test_playing_skips_the_removed_segments_so_the_result_can_be_previewed(env, monkeypatch):
+    from PySide6.QtMultimedia import QMediaPlayer
+    w, p = env["w"], env["w"].recorte_panel
+    split_at(env, 30); split_at(env, 70); click_strip(env, 50); p.btn_remove.click()      # 30-70 eliminado
+    seeks, paused = [], []
+    monkeypatch.setattr(w, "seek_orig", lambda t: seeks.append(round(t, 2)))
+    monkeypatch.setattr(w.player, "pause", lambda: paused.append(1))
+    state = {"s": QMediaPlayer.PausedState}
+    monkeypatch.setattr(w.player, "playbackState", lambda: state["s"])
+    w._on_position(45_000)
+    assert seeks == []                                                           # en pausa (por ejemplo al elegirlo para restaurarlo) no salta
+    state["s"] = QMediaPlayer.PlayingState
+    w._on_position(20_000)
+    assert seeks == []                                                           # en un segmento conservado, reproduce normal
+    w._on_position(30_100)
+    assert seeks == [70.02]                                                      # entra en el eliminado: salta a donde sigue el vídeo
+    click_strip(env, 70); click_strip(env, 90); p.btn_remove.click()             # ahora también 70-100 eliminado
+    seeks.clear()
+    w._on_position(75_000)
+    assert paused and seeks == [0.02]                                            # hasta el final no queda nada: para y vuelve al principio del resultado

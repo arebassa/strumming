@@ -79,6 +79,20 @@ class CutList:
     def kept_duration(self) -> float:
         return sum(b - a for a, b in self.kept())
 
+    def jump_from(self, t: float) -> Optional[float]:
+        """Para previsualizar el resultado: si `t` cae en un segmento eliminado, a dónde saltar (el inicio del siguiente segmento conservado;
+        `self.duration` si lo que queda hasta el final está eliminado). None si `t` está en un segmento conservado."""
+        i = self.index_at(t)
+        if not self.segments or not self.segments[i].removed:
+            return None
+        for s in self.segments[i:]:
+            if not s.removed:
+                return s.start
+        return self.duration
+
+    def first_kept_start(self) -> float:
+        return next((s.start for s in self.segments if not s.removed), 0.0)
+
     def can_apply(self) -> bool:
         return self.pending and self.kept_duration() >= MIN_SEGMENT
 

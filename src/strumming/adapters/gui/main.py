@@ -1404,6 +1404,8 @@ class MainWindow(QMainWindow):
         if loop and self.player.playbackState() == QMediaPlayer.PlayingState and t >= loop[1]:
             self.seek_orig(loop[0])
             return
+        if self.cutter.preview(t):                    # «Recortar»: los segmentos eliminados no suenan ni se ven al reproducir
+            return
         self._advance(t, ms, with_click=True)
 
     def _advance(self, t: float, ms=None, with_click: bool = False):
