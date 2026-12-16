@@ -117,7 +117,7 @@ def test_inspector_content_never_overflows_horizontally(tmp_path):
         content = w.inspector.widget()
         assert content.minimumSizeHint().width() <= w.inspector.viewport().width() + 1, (mode, content.minimumSizeHint().width(),
                                                                                          w.inspector.viewport().width())
-    # y el vídeo no cambia de tamaño al cambiar de modo (salvo «Recortar»: su barra de herramientas va sobre la línea de tiempo y le quita su alto)
+    # y el vídeo no cambia de tamaño al cambiar de modo (salvo «Recortar», que no tiene panel lateral y le da todo el ancho al vídeo)
     sizes = set()
     for mode, _l in WORK_MODES:
         if mode == "recortar":

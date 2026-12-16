@@ -58,7 +58,7 @@ class ZoomRow(QFrame):
     def __init__(self, timeline, scrollbar):
         super().__init__()
         self.timeline = timeline; self._syncing = False
-        lay = QHBoxLayout(self); lay.setContentsMargins(8, 0, 8, 2); lay.setSpacing(4)
+        lay = QHBoxLayout(self); lay.setContentsMargins(8, 0, 8, 2); lay.setSpacing(4); self._lay = lay
         self.slider = QSlider(Qt.Horizontal); self.slider.setFixedWidth(120); self.slider.setRange(0, 100)
         self.slider.valueChanged.connect(self._slide)
         self.btn_fit = self._button("zoom_fit", "Ver todo el vídeo", timeline.zoom_fit)
@@ -68,6 +68,11 @@ class ZoomRow(QFrame):
         self.slider.setToolTip("Zoom de la línea de tiempo (derecha: más cerca)")
         timeline.viewChanged.connect(self.sync)
         self.sync()
+
+    def attach_cuts(self, panel) -> None:
+        """Pone las herramientas de «Recortar» en esta fila: dividir/eliminar antes del zoom y el resultado (duración + exportar) tras la barra de desplazamiento."""
+        self._lay.insertWidget(0, panel)
+        self._lay.addWidget(panel.result)
 
     @staticmethod
     def _button(kind, tip, slot):

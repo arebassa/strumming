@@ -20,7 +20,7 @@ from .recorte_panel import REMOVE, RESTORE
 from .workers import TrimWorker
 
 BLOCKED = "Hay recortes sin aplicar: aplícalos o descártalos antes de trabajar con este vídeo."
-LOCKED_TIP = "Bloqueado: hay recortes sin aplicar (Recortar → «Crear vídeo recortado» o «Volver al vídeo entero»)."
+LOCKED_TIP = "Bloqueado: hay recortes sin aplicar (en Recortar: exporta el vídeo recortado o usa Edición → «Quitar todos los cortes»)."
 
 
 class CutsController(QObject):

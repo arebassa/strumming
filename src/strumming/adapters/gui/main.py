@@ -232,11 +232,12 @@ class MainWindow(QMainWindow):
         self.status.setContentsMargins(10, 0, 10, 4)
         root = QVBoxLayout(); root.setContentsMargins(0, 0, 0, 0); root.setSpacing(0)
         root.addWidget(self.top); root.addWidget(self.split, 1); root.addWidget(self.transport); root.addWidget(self.grip)
-        root.addWidget(self.recorte_panel); root.addWidget(self.timeline); root.addWidget(self.zoom_row); root.addWidget(self.status)
+        root.addWidget(self.timeline); root.addWidget(self.zoom_row); root.addWidget(self.status)
         c = QWidget(); c.setLayout(root); self.setCentralWidget(c)
         _vis = self.settings.value("inspector_visible", True)
         self.btn_panel.setChecked(_vis not in (False, "false", "0", 0))
         self.inspector.setVisible(self.btn_panel.isChecked())
+        self.zoom_row.attach_cuts(self.recorte_panel)
         self._tl_extras = [self.grip, self.zoom_row]          # lo que se oculta con la línea de tiempo
         _tv = self.settings.value("timeline_visible", True)
         self.btn_timeline.setChecked(_tv not in (False, "false", "0", 0))
@@ -809,7 +810,7 @@ class MainWindow(QMainWindow):
         self._update_recorte_bar()
 
     def _update_recorte_bar(self):
-        """La barra de «Recortar» va encima de la línea de tiempo y solo se ve en ese modo."""
+        """Las herramientas de «Recortar» van en la fila del zoom, bajo la línea de tiempo, y solo se ven en ese modo."""
         self.recorte_panel.setVisible(self.workmode == "recortar" and self.timeline.isVisibleTo(self))
 
     def _overlay_toggled(self, on):

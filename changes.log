@@ -18,18 +18,18 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   (Ctrl+B) parte el vídeo en el cursor; un clic en la franja de arriba de la línea de tiempo elige un segmento o una división; Supr (o la papelera) elimina el
   segmento (queda en gris y tachado y se puede restaurar) o quita la división (vuelve a unir dos segmentos del mismo estado). Dividir donde ya hay una
   división, o a menos de medio segundo de otra o de un borde, no hace nada. Ctrl+Z / Ctrl+Mayús+Z deshacen y rehacen los cortes dentro del modo.
-- **Crear vídeo** genera un vídeo nuevo con lo que queda (recodificado, corte exacto, calidad alta, audio sincronizado), junto al original y con el nombre
+- **Exportar el vídeo recortado** genera un vídeo nuevo con lo que queda (recodificado, corte exacto, calidad alta, audio sincronizado), junto al original y con el nombre
   «<vídeo> recortado» (o «recortado 2»…), con progreso y botón de cancelar; el original no se toca. La app abre el vídeo nuevo, que empieza sin análisis
   (si el vídeo ya tenía análisis, avisa antes). Si el original está en un proyecto, el recortado queda en su carpeta; si no, sale el diálogo «Crear proyecto».
-- **Recortar con la interfaz de un editor de vídeo.** Sin panel lateral ni textos: una barra encima de la línea de tiempo con dos iconos (✂ dividir, 🗑
-  eliminar/restaurar), cuánto durará el resultado y «Crear vídeo» (solo cuando hay algo eliminado). Unir segmentos con el clic derecho o Supr sobre una
+- **Recortar con la interfaz de un editor de vídeo.** Sin panel lateral ni textos: en la fila del zoom, bajo la línea de tiempo, dos iconos (✂ dividir, 🗑
+  eliminar/restaurar) a la izquierda y a la derecha cuánto durará el resultado y el icono de exportar (solo cuando hay algo eliminado). Unir segmentos con el clic derecho o Supr sobre una
   división; «Quitar todos los cortes» en el menú Edición. El segmento elegido lleva un borde amarillo y un diálogo corto confirma el nombre antes de crear.
 - **Recortar: unir sin acertar con la línea de división.** Clic derecho sobre un segmento: «Unir con el anterior» / «Unir con el siguiente» (la línea de
   división además se elige ahora a 8 px en vez de 5).
 - **Recortar: vista previa al reproducir.** Los segmentos eliminados se saltan al reproducir (imagen y sonido), para ver y oír cómo quedará el vídeo
   sin generarlo; al llegar a un final eliminado, para y vuelve al principio del resultado. En pausa se puede ir a un segmento eliminado para restaurarlo.
 - Mientras haya segmentos eliminados sin aplicar, los demás modos y «Exportar vídeo con la superposición…» están desactivados («Quitar todos los cortes» o
-  «Crear vídeo» los desbloquean), y la app pregunta antes de salir o de abrir otro vídeo. Los cortes no se guardan.
+  el icono de exportar los desbloquean), y la app pregunta antes de salir o de abrir otro vídeo. Los cortes no se guardan.
 
 
 ## [0.6.0] - 2026-12-16

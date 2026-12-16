@@ -93,14 +93,14 @@ def test_click_on_the_strip_chooses_a_segment_or_a_division_and_seeks(env):
 def test_remove_restore_and_the_summary(env):
     w, p = env["w"], env["w"].recorte_panel
     split_at(env, 30); split_at(env, 70)
-    assert p.lbl_summary.text() == "1:40.0" and not p.btn_apply.isVisibleTo(p)                       # «Crear vídeo» solo aparece con algo eliminado
+    assert p.lbl_summary.text() == "1:40.0" and not p.btn_apply.isVisibleTo(p.result)                       # «Crear vídeo» solo aparece con algo eliminado
     click_strip(env, 50)
     assert p.btn_remove.isEnabled() and p.btn_remove.toolTip().startswith("Eliminar segmento")
     p.btn_remove.click()
     assert bounds(env)[1][2] and p.lbl_summary.text() == "Quedan 1:00.0 de 1:40.0"
-    assert p.btn_remove.isEnabled() and p.btn_remove.toolTip().startswith("Restaurar segmento") and p.btn_apply.isVisibleTo(p)   # el mismo botón restaura
+    assert p.btn_remove.isEnabled() and p.btn_remove.toolTip().startswith("Restaurar segmento") and p.btn_apply.isVisibleTo(p.result)   # el mismo botón restaura
     p.btn_remove.click()
-    assert not env["c"].pending and not p.btn_apply.isVisibleTo(p) and p.btn_remove.toolTip().startswith("Eliminar segmento")
+    assert not env["c"].pending and not p.btn_apply.isVisibleTo(p.result) and p.btn_remove.toolTip().startswith("Eliminar segmento")
 
 
 def test_delete_key_removes_a_segment_and_joins_a_division_and_warns_when_nothing_is_chosen(env):
@@ -224,12 +224,12 @@ def test_apply_generates_the_trimmed_video_and_opens_it_with_no_analysis_questio
     asked = []
     monkeypatch.setattr(w.cutter, "confirm_create", lambda out, has: (asked.append((out.name, has)), True)[1])
     p = w.recorte_panel
-    assert not p.btn_apply.isVisibleTo(p)
+    assert not p.btn_apply.isVisibleTo(p.result)
     w.orig_pos = lambda: 1.0; p.btn_split.click()                                # divide en 1 s: [0-1][1-4]
     tl = w.timeline; tl.resize(1000, 140)
     QTest.mouseClick(tl, Qt.LeftButton, Qt.NoModifier, QPoint(int(tl._x(0.5)), 5))   # elige el primer segmento
     p.btn_remove.click()
-    assert p.btn_apply.isVisibleTo(p)
+    assert p.btn_apply.isVisibleTo(p.result)
     p.btn_apply.click()
     assert asked == [("Quan recortado.mp4", False)]                              # el diálogo corto dice el nombre y que no hay análisis
     assert w.cutter.worker is not None
@@ -276,9 +276,9 @@ def test_cancel_stops_the_generation_and_keeps_the_cuts(real, monkeypatch):
     QTest.mouseClick(tl, Qt.LeftButton, Qt.NoModifier, QPoint(int(tl._x(0.5)), 5)); p.btn_remove.click()
     p.btn_apply.click()
     started.wait(5)
-    assert not p.btn_apply.isVisibleTo(p) and p.btn_cancel.isVisibleTo(p)       # mientras genera: solo «Cancelar»
+    assert not p.btn_apply.isVisibleTo(p.result) and p.btn_cancel.isVisibleTo(p.result)       # mientras genera: solo «Cancelar»
     p.btn_cancel.click()
-    assert w.cutter.worker is None and "cancelada" in w.status.text() and w.cutter.pending and p.btn_apply.isVisibleTo(p)
+    assert w.cutter.worker is None and "cancelada" in w.status.text() and w.cutter.pending and p.btn_apply.isVisibleTo(p.result)
     deadline = time.time() + 5
     while w._orphans and time.time() < deadline:
         QApplication.processEvents(); time.sleep(0.02)
@@ -329,14 +329,16 @@ def test_debug_report_includes_the_cuts_and_where_the_playhead_is(env):
     assert "reproduciendo" in info and "posición_s" in info
 
 
-def test_the_toolbar_has_two_icons_and_one_button_and_no_explanatory_text(env):
+def test_the_tools_sit_in_the_zoom_row_as_three_icons_and_no_explanatory_text(env):
     from PySide6.QtWidgets import QLabel, QPushButton, QToolButton
-    p = env["w"].recorte_panel
-    assert sorted(b.text() for b in p.findChildren(QPushButton)) == ["Cancelar", "Crear vídeo"]     # «Cancelar» solo se ve mientras genera
+    w = env["w"]; p = w.recorte_panel
+    assert p.parent() is w.zoom_row and p.result.parent() is w.zoom_row                              # misma fila que el zoom: no hay una fila aparte
+    assert [b.text() for b in p.result.findChildren(QPushButton)] == ["Cancelar"]                   # solo se ve mientras genera
     assert [b.toolTip() for b in p.findChildren(QToolButton)] == ["Dividir en el cursor (Ctrl+B)", "Eliminar segmento (Supr)"]
-    assert [l.text() for l in p.findChildren(QLabel)] == ["1:40.0"]                                  # solo cuánto dura: nada de párrafos
-    assert not p.btn_apply.isVisibleTo(p)
-    assert env["w"]._acts["Quitar todos los cortes"].isEnabled()                                      # lo que no tiene botón está en el menú
+    assert p.btn_apply.toolTip().startswith("Exportar el vídeo recortado")
+    assert [l.text() for l in p.result.findChildren(QLabel)] == ["1:40.0"]                           # solo cuánto dura: nada de párrafos
+    assert not p.btn_apply.isVisibleTo(p.result)
+    assert w._acts["Quitar todos los cortes"].isEnabled()                                             # lo que no tiene botón está en el menú
 
 
 def test_right_click_on_the_strip_chooses_what_is_under_it_and_offers_its_menu(env, monkeypatch):
