@@ -333,16 +333,17 @@ class TransportStrip(QFrame):
     """Franja bajo el vídeo: reproducir y saltos, tiempo, posición | repetición y clic | volumen | línea de tiempo."""
     skipRequested = Signal(float)
     startRequested = Signal()
-    jumpChanged = Signal(float)
+    jumpChanged = Signal(float, float)                      # (retroceder, avanzar)
     JUMPS = (0.25, 0.5, 1.0, 2.0, 5.0, 10.0)               # tamaños de salto que se pueden elegir (s)
     speedPillClicked = Signal()
     EXPOSED = ("btn_play", "btn_home", "btn_back", "btn_fwd", "lbl_time", "speed_pill", "pos_slider", "btn_repeat", "repeat_dots", "chk_metro",
                "btn_click_cfg", "vol", "chk_mute", "btn_timeline", "lbl_vol")
 
-    def __init__(self, volume: int = 100, muted: bool = False, jump: float = 1.0):
+    def __init__(self, volume: int = 100, muted: bool = False, jump_back: float = 1.0, jump_fwd: float = 1.0):
         super().__init__()
         self.setObjectName("strip")
-        self.jump = jump if jump in self.JUMPS else 1.0
+        self.jump_back = jump_back if jump_back in self.JUMPS else 1.0
+        self.jump_fwd = jump_fwd if jump_fwd in self.JUMPS else 1.0
         self.btn_play = QPushButton(); self.btn_play.setObjectName("round"); self.btn_play.setFixedSize(36, 36)
         self.btn_play.setIconSize(QSize(18, 18)); self.btn_play.setCursor(Qt.PointingHandCursor); self.btn_play.setFocusPolicy(Qt.NoFocus)
         self.btn_play.setIcon(icons.icon("play", "#ffffff"))
@@ -376,34 +377,38 @@ class TransportStrip(QFrame):
         lr.addWidget(vi); lr.addWidget(self.vol); lr.addWidget(self.chk_mute); lr.addWidget(self.btn_timeline)
 
     def _jump_button(self, icon: str, sign: int) -> QToolButton:
-        """Retroceder / avanzar: el icono salta; la flechita abre los tamaños de salto (comparten elección)."""
+        """Retroceder / avanzar: el icono salta; la flechita abre los tamaños de salto (cada botón tiene el suyo)."""
         b = QToolButton(); b.setObjectName("skip"); b.setIcon(icons.icon(icon, "#d7d9de", 18)); b.setIconSize(QSize(18, 18))
         b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon); b.setCursor(Qt.PointingHandCursor); b.setFocusPolicy(Qt.NoFocus)
         b.setPopupMode(QToolButton.MenuButtonPopup)
         menu = QMenu(b)
         for secs in self.JUMPS:
             act = menu.addAction(f"{self._lab(secs)} s"); act.setCheckable(True)
-            act.triggered.connect(lambda _c=False, v=secs: self.set_jump(v))
+            act.triggered.connect(lambda _c=False, v=secs, sg=sign: self.set_jump(sg, v))
         b.setMenu(menu)
-        b.clicked.connect(lambda _=False, sg=sign: self.skipRequested.emit(sg * self.jump))
+        b.clicked.connect(lambda _=False, sg=sign: self.skipRequested.emit(sg * (self.jump_fwd if sg > 0 else self.jump_back)))
         return b
 
     @staticmethod
     def _lab(secs: float) -> str:
         return f"{secs:g}".replace(".", ",")
 
-    def set_jump(self, secs: float) -> None:
+    def set_jump(self, sign: int, secs: float) -> None:
+        """Cambia el salto de uno de los dos botones (sign < 0: retroceder, > 0: avanzar)."""
         if secs not in self.JUMPS:
             return
-        changed = secs != self.jump
-        self.jump = secs
+        old = (self.jump_back, self.jump_fwd)
+        if sign < 0:
+            self.jump_back = secs
+        else:
+            self.jump_fwd = secs
         self._refresh_jump()
-        if changed:
-            self.jumpChanged.emit(secs)
+        if (self.jump_back, self.jump_fwd) != old:
+            self.jumpChanged.emit(self.jump_back, self.jump_fwd)
 
     def _refresh_jump(self) -> None:
-        lab = self._lab(self.jump)
-        for b, verb in ((self.btn_back, "Retroceder"), (self.btn_fwd, "Avanzar")):
+        for b, verb, secs in ((self.btn_back, "Retroceder", self.jump_back), (self.btn_fwd, "Avanzar", self.jump_fwd)):
+            lab = self._lab(secs)
             b.setText(f"{lab} s"); b.setToolTip(f"{verb} {lab} s")
             for act in b.menu().actions():
                 act.setChecked(act.text() == f"{lab} s")

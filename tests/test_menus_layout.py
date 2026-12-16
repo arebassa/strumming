@@ -200,7 +200,7 @@ def test_jump_buttons_use_the_chosen_size_and_shortcuts_keep_their_own_sizes(tmp
     strip = w.btn_play.parent()
     assert all(b.parent() is strip for b in (w.btn_home, w.btn_back, w.btn_fwd))
     assert w.btn_home.geometry().x() < w.btn_back.geometry().x() < w.btn_play.geometry().x() < w.btn_fwd.geometry().x()
-    assert w.transport.JUMPS == (0.25, 0.5, 1.0, 2.0, 5.0, 10.0) and w.transport.jump == 1.0
+    assert w.transport.JUMPS == (0.25, 0.5, 1.0, 2.0, 5.0, 10.0) and (w.transport.jump_back, w.transport.jump_fwd) == (1.0, 1.0)
     assert w.btn_back.text() == "1 s" and w.btn_fwd.text() == "1 s"
     pos = {"t": 10.0}
     seen = []
@@ -208,20 +208,25 @@ def test_jump_buttons_use_the_chosen_size_and_shortcuts_keep_their_own_sizes(tmp
     w.seek_orig = lambda t: seen.append(round(t, 3))
     w.btn_back.click(); w.btn_fwd.click()
     assert seen == [9.0, 11.0]
-    for b in (w.btn_back, w.btn_fwd):                                        # el menú de la flechita elige el tamaño; lo comparten los dos botones
+    for b in (w.btn_back, w.btn_fwd):
         assert [a.text() for a in b.menu().actions()] == ["0,25 s", "0,5 s", "1 s", "2 s", "5 s", "10 s"]
-    w.btn_back.menu().actions()[4].trigger()                                 # 5 s
-    assert w.transport.jump == 5.0 and w.btn_fwd.text() == "5 s" and "Avanzar 5 s" in w.btn_fwd.toolTip()
-    assert [a.isChecked() for a in w.btn_fwd.menu().actions()] == [False, False, False, False, True, False]
+    w.btn_back.menu().actions()[4].trigger()                                 # retroceder 5 s…
+    w.btn_fwd.menu().actions()[1].trigger()                                  # …y avanzar 0,5 s: cada botón tiene su valor
+    assert (w.transport.jump_back, w.transport.jump_fwd) == (5.0, 0.5)
+    assert w.btn_back.text() == "5 s" and w.btn_fwd.text() == "0,5 s" and w.btn_back.toolTip() == "Retroceder 5 s" and w.btn_fwd.toolTip() == "Avanzar 0,5 s"
+    assert [a.isChecked() for a in w.btn_back.menu().actions()] == [False, False, False, False, True, False]
+    assert [a.isChecked() for a in w.btn_fwd.menu().actions()] == [False, True, False, False, False, False]
     seen.clear(); w.btn_back.click(); w.btn_fwd.click()
-    assert seen == [5.0, 15.0]
-    assert float(w.settings.value("jump")) == 5.0                            # se recuerda
+    assert seen == [5.0, 10.5]
+    assert float(w.settings.value("jump_back")) == 5.0 and float(w.settings.value("jump_fwd")) == 0.5     # se recuerdan
     act = {a.text(): a for a in all_actions(w)}
     seen.clear(); act["Avanzar 1 s"].trigger(); act["Retroceder 0,5 s"].trigger()   # los atajos de teclado conservan sus tamaños
     assert seen == [11.0, 9.5]
+    pos["t"] = 14.0; seen.clear(); w.btn_back.click()
+    assert seen == [9.0]
     pos["t"] = 2.0; seen.clear(); w.btn_back.click()
     assert seen == [0.0]                                                    # no baja de 0
-    pos["t"] = 14.0; seen.clear(); w.btn_fwd.click()
+    pos["t"] = w.duration - 0.2; seen.clear(); w.btn_fwd.click()
     assert seen == [w.duration]                                             # ni pasa del final
     w.close()
 

@@ -153,7 +153,7 @@ class MainWindow(QMainWindow):
         # --- controles: cada panel construye los suyos (panels.py); aquí solo se conectan a la ventana ---
         self.top = TopBar(WORK_MODES, self.overlay_cfg)
         self.transport = TransportStrip(int(self.settings.value("volume", 100)), self.settings.value("muted", False, type=bool),
-                                        float(self.settings.value("jump", 1.0)))
+                                        float(self.settings.value("jump_back", 1.0)), float(self.settings.value("jump_fwd", 1.0)))
         self.speed_panel, self.analysis_panel, self.grid_panel = SpeedPanel(), AnalysisPanel(), GridPanel()
         self.block_panel, self.bars_panel, self.pattern = BlockEditPanel(), BarsPanel(), PatternLabel()
         self.mark_panel = MarkPanel(self.settings.value("snap_chords", True, type=bool))
@@ -283,7 +283,7 @@ class MainWindow(QMainWindow):
         self.btn_play.clicked.connect(self.toggle_play)
         self.transport.skipRequested.connect(self.skip)
         self.transport.startRequested.connect(self.go_start)
-        self.transport.jumpChanged.connect(lambda v: self.settings.setValue("jump", v))
+        self.transport.jumpChanged.connect(lambda b, f: (self.settings.setValue("jump_back", b), self.settings.setValue("jump_fwd", f)))
         self.transport.speedPillClicked.connect(lambda: self.set_workmode("ralentizar"))
         self.pos_slider.sliderPressed.connect(lambda: setattr(self, "_seeking", True))
         self.pos_slider.sliderReleased.connect(self._slider_released)

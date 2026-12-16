@@ -17,7 +17,7 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ### Cambiado
 - **Transporte rediseñado.** Un botón «ir al principio» (al inicio del bucle si hay uno; atajo Inicio y menú Reproducción) y dos botones de retroceder y avanzar con icono y el tamaño del salto,
-  cuya flechita abre un menú (0,25 · 0,5 · 1 · 2 · 5 · 10 s). La elección se recuerda. Los atajos de teclado de ±0,5, ±1 y ±5 s siguen igual.
+  cuya flechita abre un menú (0,25 · 0,5 · 1 · 2 · 5 · 10 s). Cada botón tiene su propio salto y la elección se recuerda. Los atajos de teclado de ±0,5, ±1 y ±5 s siguen igual.
 - **Línea de tiempo: el zoom sin texto.** Se quita la palabra «Zoom» y el deslizador lleva un «−» y un «+» a los extremos (alejar y acercar), como en los editores de vídeo.
 - **Cancelar de verdad:** el análisis, el render a otra velocidad y los paquetes se detienen al cancelar y no dejan ficheros a medias ni caché. El render a otra velocidad
   muestra un porcentaje real (con el audio y la unión al final). El análisis que había no cambia al cancelar.
