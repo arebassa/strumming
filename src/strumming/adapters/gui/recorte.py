@@ -20,7 +20,7 @@ from .recorte_panel import REMOVE, RESTORE
 from .workers import TrimWorker
 
 BLOCKED = "Hay recortes sin aplicar: aplícalos o descártalos antes de trabajar con este vídeo."
-LOCK_NOTICE = "Para continuar, exporta el vídeo recortado o deshaz los cortes (Ctrl+Z)"
+LOCK_NOTICE = "Para continuar, exporta el vídeo recortado o quita todos los cortes (menú Edición)"
 LOCKED_TIP = "Bloqueado: hay recortes sin aplicar (en Recortar: exporta el vídeo recortado o usa Edición → «Quitar todos los cortes»)."
 
 

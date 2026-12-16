@@ -22,7 +22,7 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   «<vídeo> recortado» (o «recortado 2»…), con progreso y botón de cancelar; el original no se toca. La app abre el vídeo nuevo, que empieza sin análisis
   (si el vídeo ya tenía análisis, avisa antes). Si el original está en un proyecto, el recortado queda en su carpeta; si no, sale el diálogo «Crear proyecto».
 - **Recortar con la interfaz de un editor de vídeo.** Sin panel lateral ni textos: en la fila del zoom, bajo la línea de tiempo, tres iconos (✂ dividir, 🗑
-  eliminar/restaurar y exportar, este solo cuando hay algo eliminado) y, en el pie, a la derecha, cuánto durará el resultado. Mientras haya algo eliminado, el pie avisa de que hay que exportar el vídeo recortado o deshacer los cortes para continuar. Unir segmentos con el clic derecho o Supr sobre una
+  eliminar/restaurar y exportar, este solo cuando hay algo eliminado) y, en el pie, a la derecha, cuánto durará el resultado. Mientras haya algo eliminado, el pie avisa de que hay que exportar el vídeo recortado o quitar todos los cortes (menú Edición) para continuar. Unir segmentos con el clic derecho o Supr sobre una
   división; «Quitar todos los cortes» en el menú Edición. El segmento elegido lleva un borde amarillo y un diálogo corto confirma el nombre antes de crear.
 - **Recortar: unir sin acertar con la línea de división.** Clic derecho sobre un segmento: «Unir con el anterior» / «Unir con el siguiente» (la línea de
   división además se elige ahora a 8 px en vez de 5).

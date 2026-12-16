@@ -154,7 +154,7 @@ def test_the_rest_of_the_app_is_locked_while_there_are_pending_cuts(env):
     w, p = env["w"], env["w"].recorte_panel
     split_at(env, 30); click_strip(env, 50); p.btn_remove.click()
     assert env["c"].pending
-    assert p.lbl_lock.isVisibleTo(w) and "exporta el vídeo recortado o deshaz los cortes" in p.lbl_lock.text()     # el pie dice cómo continuar
+    assert p.lbl_lock.isVisibleTo(w) and "exporta el vídeo recortado o quita todos los cortes" in p.lbl_lock.text()     # el pie dice cómo continuar
     assert not w.mode_buttons["rasgueos"].isEnabled() and not w.mode_actions["marcar"].isEnabled() and w.mode_buttons["recortar"].isEnabled()
     assert not w._acts["Exportar vídeo con la superposición…"].isEnabled() and not w.btn_export.isEnabled()
     w.set_workmode("rasgueos")
