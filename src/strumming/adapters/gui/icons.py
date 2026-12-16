@@ -9,7 +9,7 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
 FG = "#d7d9de"
 KINDS = {"play", "pause", "undo", "redo", "open", "export", "gear", "metro", "note", "next", "volume", "mute", "eye", "slow",
          "strum", "pin", "tag", "pulse", "loop", "cancel", "panel", "flag", "grid", "back", "hit", "dot", "resnap", "plus", "trash",
-         "repeat", "repeat_off", "repeat_loop", "panel_bottom", "zoom_fit", "zoom_loop", "scissors", "to_start", "rewind", "forward"}
+         "repeat", "repeat_off", "repeat_loop", "panel_bottom", "zoom_fit", "zoom_loop", "scissors", "to_start", "rewind", "forward", "sliders", "click"}
 
 
 # ───────────────────────────── iconos dibujados (un único estilo de trazo) ─────────────────────────────
@@ -89,6 +89,12 @@ def icon(kind: str, color: str = FG, size: int = 22) -> QIcon:
             for off in (-3.6, 3.6):
                 x = cx + off
                 p.drawPolygon([QPointF(x + sgn * 3.4, T + 2), QPointF(x - sgn * 3.4, cy), QPointF(x + sgn * 3.4, B - 2)])
+        elif kind == "click":                         # pulsos: un acento alto y dos flojos
+            for x, h in ((L + 1.5, 1.0), (cx, 0.55), (R - 1.5, 0.55)):
+                p.drawLine(QPointF(x, B), QPointF(x, B - (B - T) * h))
+        elif kind == "sliders":
+            for y, kx in ((T + 2.5, cx + 3.5), (cy, cx - 3.5), (B - 2.5, cx + 2)):
+                p.drawLine(QPointF(L, y), QPointF(kx - 3.2, y)); p.drawLine(QPointF(kx + 3.2, y), QPointF(R, y)); p.drawEllipse(QPointF(kx, y), 2.4, 2.4)
         elif kind == "hit":
             p.drawLine(QPointF(cx, T), QPointF(cx, B - 3))
             p.drawLine(QPointF(cx, B - 3), QPointF(cx - 3.5, B - 6.5)); p.drawLine(QPointF(cx, B - 3), QPointF(cx + 3.5, B - 6.5))
