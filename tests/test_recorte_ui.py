@@ -154,7 +154,7 @@ def test_the_rest_of_the_app_is_locked_while_there_are_pending_cuts(env):
     w, p = env["w"], env["w"].recorte_panel
     split_at(env, 30); click_strip(env, 50); p.btn_remove.click()
     assert env["c"].pending
-    assert p.lbl_lock.isVisibleTo(w) and "exporta el vídeo recortado o quita todos los cortes" in p.lbl_lock.text()     # el pie dice cómo continuar
+    assert p.lbl_lock.isVisibleTo(w) and "exporta el vídeo recortado o restaura los segmentos eliminados" in p.lbl_lock.text()     # el pie dice cómo continuar
     assert not w.mode_buttons["rasgueos"].isEnabled() and not w.mode_actions["marcar"].isEnabled() and w.mode_buttons["recortar"].isEnabled()
     assert not w._acts["Exportar vídeo con la superposición…"].isEnabled() and not w.btn_export.isEnabled()
     w.set_workmode("rasgueos")
@@ -165,6 +165,16 @@ def test_the_rest_of_the_app_is_locked_while_there_are_pending_cuts(env):
     assert len(env["c"].cuts.segments) == 1
     w.set_workmode("rasgueos")
     assert w.workmode == "rasgueos" and w.timeline.cuts is None and env["c"].cuts is None
+
+
+def test_without_a_video_the_modes_and_export_are_disabled_until_one_opens(tmp_path):
+    QApplication.instance() or QApplication([])
+    w = MainWindow(); w.resize(1200, 800)
+    assert w.video is None
+    assert not any(b.isEnabled() for b in w.mode_buttons.values()) and not any(a.isEnabled() for a in w.mode_actions.values())
+    assert not w.btn_export.isEnabled() and not w._acts["Exportar vídeo con la superposición…"].isEnabled()
+    w.video = tmp_path / "v.mp4"; w.cutter.apply_lock()                          # (lo que hace open_video una vez elegido el vídeo)
+    assert all(b.isEnabled() for b in w.mode_buttons.values()) and w.btn_export.isEnabled()
 
 
 def test_leaving_the_mode_without_removed_segments_forgets_the_divisions(env):

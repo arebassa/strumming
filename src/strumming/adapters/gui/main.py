@@ -260,6 +260,7 @@ class MainWindow(QMainWindow):
         self._mode_changed()
         m = self.settings.value("workmode", DEFAULT_MODE)
         self.set_workmode(m if m in dict(WORK_MODES) else DEFAULT_MODE)
+        self.cutter.apply_lock()                                    # sin vídeo, los modos y exportar están desactivados
         if video:
             self.open_video(video)
 
@@ -1088,6 +1089,7 @@ class MainWindow(QMainWindow):
         self.timeline.loop = None
         self._sel_seg = -1
         self.video = path
+        self.cutter.apply_lock()                                    # ya hay vídeo: se activan los modos
         self.media_speed = 1.0
         self.speed.setValue(100)
         self.player.setSource(QUrl.fromLocalFile(str(self.video)))

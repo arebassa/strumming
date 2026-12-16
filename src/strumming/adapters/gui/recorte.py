@@ -20,7 +20,7 @@ from .recorte_panel import REMOVE, RESTORE
 from .workers import TrimWorker
 
 BLOCKED = "Hay recortes sin aplicar: aplícalos o descártalos antes de trabajar con este vídeo."
-LOCK_NOTICE = "Para continuar, exporta el vídeo recortado o quita todos los cortes (menú Edición)"
+LOCK_NOTICE = "Para continuar, exporta el vídeo recortado o restaura los segmentos eliminados (menú Edición)"
 LOCKED_TIP = "Bloqueado: hay recortes sin aplicar (en Recortar: exporta el vídeo recortado o usa Edición → «Quitar todos los cortes»)."
 
 
@@ -280,15 +280,15 @@ class CutsController(QObject):
         w._update_history_buttons()
 
     def apply_lock(self) -> None:
-        """Con recortes sin aplicar, los demás modos y exportar el vídeo se desactivan (la ventana lo vuelve a comprobar en `set_workmode`)."""
-        w, locked = self.win, self.pending
+        """Sin vídeo todos los modos y exportar están desactivados; con recortes sin aplicar, solo se puede recortar (la ventana lo vuelve a comprobar en `set_workmode`)."""
+        w, locked, empty = self.win, self.pending, self.win.video is None
         for key, btn in w.mode_buttons.items():
-            btn.setEnabled(key == "recortar" or not locked)
+            btn.setEnabled(not empty and (key == "recortar" or not locked))
         for key, act in w.mode_actions.items():
-            act.setEnabled(key == "recortar" or not locked)
+            act.setEnabled(not empty and (key == "recortar" or not locked))
         for act in (w._acts["Exportar vídeo con la superposición…"],):
-            act.setEnabled(not locked)
-        w.btn_export.setEnabled(not locked)
+            act.setEnabled(not empty and not locked)
+        w.btn_export.setEnabled(not empty and not locked)
         if locked:
             w.btn_export.setToolTip(LOCKED_TIP)
 

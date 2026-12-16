@@ -57,7 +57,7 @@ empieza de cero. El original nunca se toca ni se borra.
   la salida de progreso de ffmpeg.
 - **Interfaz:** modo «Recortar» (atajo Ctrl+8; el resto de atajos no cambian) **sin panel lateral ni barra propia**: las herramientas van en la fila del zoom, bajo la línea de tiempo (que se aprovecha mejor):
   junto al zoom tres iconos (✂ dividir, 🗑 eliminar o restaurar según el segmento elegido y exportar, este último solo visible cuando hay algo eliminado;
-  mientras genera se cambia por «Cancelar»); cuánto durará el resultado («Quedan 1:50 de 3:20») va en el pie, a la derecha, junto a un aviso permanente mientras la app está bloqueada («Para continuar, exporta el vídeo recortado o quita todos los cortes (menú Edición)»). Nada de textos explicativos: solo tooltips. Unir segmentos y «Quitar todos
+  mientras genera se cambia por «Cancelar»); cuánto durará el resultado («Quedan 1:50 de 3:20») va en el pie, a la derecha, junto a un aviso permanente mientras la app está bloqueada («Para continuar, exporta el vídeo recortado o restaura los segmentos eliminados (menú Edición)»). Nada de textos explicativos: solo tooltips. Unir segmentos y «Quitar todos
   los cortes» no tienen botón: están en el clic derecho de la franja, en Supr sobre una división y en el menú Edición. Antes de generar, un diálogo corto dice
   el nombre del vídeo nuevo y dónde queda (y que empieza sin análisis, si el original lo tenía). Al elegirse, el segmento lleva un borde amarillo. La franja de segmentos se dibuja en la línea de tiempo: segmentos con clic para elegir, divisiones elegibles, los eliminados en gris y tachados.
   Atajos Ctrl+B, Supr, Ctrl+Z / Ctrl+Mayús+Z (dentro del modo). Un trabajo en segundo plano genera el vídeo.
