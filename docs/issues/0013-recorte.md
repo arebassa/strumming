@@ -43,7 +43,7 @@ None - can start immediately
 `docs/prd/0013-recorte.md`
 
 ### What to build
-Mientras haya segmentos eliminados sin aplicar, los demás modos y «Exportar vídeo…» están desactivados con una explicación. «Quitar todos los cortes» (menú Edición) vuelve al vídeo
+Mientras haya segmentos eliminados sin aplicar, los demás modos y «Exportar vídeo…» están desactivados con una explicación (también en el pie, en ámbar, mientras dure el bloqueo). «Quitar todos los cortes» (menú Edición) vuelve al vídeo
 entero. Abrir otro vídeo o salir de la app con segmentos eliminados pregunta antes («Hay recortes sin aplicar»).
 
 ### Acceptance criteria

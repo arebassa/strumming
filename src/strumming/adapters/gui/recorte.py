@@ -20,6 +20,7 @@ from .recorte_panel import REMOVE, RESTORE
 from .workers import TrimWorker
 
 BLOCKED = "Hay recortes sin aplicar: aplícalos o descártalos antes de trabajar con este vídeo."
+LOCK_NOTICE = "Para continuar, exporta el vídeo recortado o deshaz los cortes (Ctrl+Z)"
 LOCKED_TIP = "Bloqueado: hay recortes sin aplicar (en Recortar: exporta el vídeo recortado o usa Edición → «Quitar todos los cortes»)."
 
 
@@ -272,7 +273,8 @@ class CutsController(QObject):
             summary = f"Quedan {w._fmt(c.kept_duration())} de {w._fmt(c.duration)}"
         else:
             summary = w._fmt(c.duration)
-        self.panel.show_state(summary=summary, can_split=c is not None, can_toggle=seg_sel, removed=removed,
+        lock = LOCK_NOTICE if c is not None and c.pending else ""
+        self.panel.show_state(summary=summary, lock=lock, can_split=c is not None, can_toggle=seg_sel, removed=removed,
                               can_apply=c is not None and c.can_apply(), generating=generating)
         self.apply_lock()
         w._update_history_buttons()
