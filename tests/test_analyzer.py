@@ -69,7 +69,7 @@ def test_region_without_hand_gives_audio_only_and_warning(strum_video):
     assert len(a.strums) < len(good.strums)    # sin los fantasmas inventados
 
 
-def test_warning_survives_roundtrip_and_save_keeps_backup(strum_video, tmp_path):
+def test_warning_survives_roundtrip_and_save_makes_no_bak_file(strum_video, tmp_path):
     import shutil
     v = tmp_path / "c.mp4"
     shutil.copy(strum_video[0], v)
@@ -77,9 +77,9 @@ def test_warning_survives_roundtrip_and_save_keeps_backup(strum_video, tmp_path)
     store.save(a)
     assert store.load(v).warning == a.warning
     good = analyze(v)
-    store.save(good)                            # sobrescribe: queda copia del anterior
-    bak = store.sidecar_path(v).with_name(store.sidecar_path(v).name + ".bak")
-    assert bak.exists() and json.loads(bak.read_text())["warning"] == a.warning
+    store.save(good)                            # sobrescribe: la versión anterior va a «Versiones anteriores», no a un .bak
+    assert not store.sidecar_path(v).with_name(store.sidecar_path(v).name + ".bak").exists()
+    assert json.loads(store.list_backups(v)[0].read_text())["warning"] == a.warning
 
 
 def test_small_box_on_hand_is_a_seed_not_a_limit(strum_video):

@@ -7,3 +7,7 @@ class Cancelled(Exception):
 
 class StemsUnavailable(Exception):
     """No están instaladas las dependencias de la separación en stems (la interfaz ofrece instalarlas)."""
+
+
+class ProjectError(Exception):
+    """No se pudo crear, importar o exportar un proyecto o un paquete (el texto se puede enseñar tal cual)."""

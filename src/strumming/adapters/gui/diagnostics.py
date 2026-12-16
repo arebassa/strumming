@@ -107,6 +107,11 @@ def _video(win) -> dict:
                         "solo_en_icloud": icloud.is_dataless(Path(v))})
         except OSError as e:
             out["error al leer el archivo"] = str(e)
+    if v and hasattr(win, "projects"):
+        from ... import bootstrap
+        svc = bootstrap.services()
+        out["proyecto"] = {"carpeta_de_proyectos": str(win.projects.root()), "está_en_un_proyecto": svc.projects.in_project(Path(v), win.projects.root()),
+                           "carpeta_de_versiones": str(svc.versions.folder(Path(v))), "versiones": len(svc.repository.backups(Path(v)))}
     p = win.player
     out["reproductor"] = {"estado_medio": p.mediaStatus().name, "reproduciendo": p.playbackState().name, "error": p.error().name,
                           "texto_error": p.errorString(), "duración_ms": p.duration(), "posición_ms": p.position(),

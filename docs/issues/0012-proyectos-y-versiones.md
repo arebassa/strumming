@@ -1,17 +1,17 @@
 # Fases (tracer bullets) del PRD 0012 — Proyectos, versiones anteriores y paquetes
 
-Estado a 2026-12-16: pendientes (`ready-for-agent`). Padre: `docs/prd/0012-proyectos-y-versiones.md`. Vocabulario: `CONTEXT.md` (Proyecto, Versión anterior).
+Estado a 2026-12-16: las 7 fases están implementadas en la rama `proyectos` y probadas sin pantalla; ningún diálogo se ha visto en la app real. Padre: `docs/prd/0012-proyectos-y-versiones.md`. Vocabulario: `CONTEXT.md` (Proyecto, Versión anterior).
 HITL = necesita que una persona lo juzgue; se deja implementado pero **sin validar a ojo** hasta que lo vea.
 
 | # | Fase | Tipo | Bloqueada por | Historias | Estado |
 |---|------|------|---------------|-----------|--------|
-| 1 | Ventana «Ajustes…» (Cmd+,) con la carpeta de proyectos | HITL | — | 1–3 | Pendiente |
-| 2 | Crear proyecto al abrir un vídeo nuevo | HITL | 1 | 4–13, 29 | Pendiente |
-| 3 | Ventana «Versiones anteriores…» (ver, restaurar, borrar, Finder) | HITL | — | 14–18 | Pendiente |
-| 4 | Versiones dentro del proyecto y fin del `.bak` | AFK | 2, 3 | 19–21 | Pendiente |
-| 5 | Exportar paquete `.zip` | AFK | 4 | 22–23 | Pendiente |
-| 6 | Importar proyecto desde un paquete | HITL | 1, 2, 5 | 24–26 | Pendiente |
-| 7 | Exportar la letra a la carpeta del proyecto | AFK | 2 | 27–28 | Pendiente |
+| 1 | Ventana «Ajustes…» (Cmd+,) con la carpeta de proyectos | HITL | — | 1–3 | Hecha y probada. **Sin validar a ojo** |
+| 2 | Crear proyecto al abrir un vídeo nuevo | HITL | 1 | 4–13, 29 | Hecha y probada. **Sin validar a ojo** |
+| 3 | Ventana «Versiones anteriores…» (ver, restaurar, borrar, Finder) | HITL | — | 14–18 | Hecha y probada. **Sin validar a ojo** |
+| 4 | Versiones dentro del proyecto y fin del `.bak` | AFK | 2, 3 | 19–21 | Hecha y probada |
+| 5 | Exportar paquete `.zip` | AFK | 4 | 22–23 | Hecha y probada |
+| 6 | Importar proyecto desde un paquete | HITL | 1, 2, 5 | 24–26 | Hecha y probada. **Sin validar a ojo** |
+| 7 | Exportar la letra a la carpeta del proyecto | AFK | 2 | 27–28 | Hecha y probada |
 
 ---
 
@@ -121,11 +121,11 @@ muestra el tamaño final.
 
 ### What to build
 «Importar proyecto…» elige un `.zip`, lo descomprime en una carpeta nueva de la carpeta de proyectos (numerada si ya existe) y abre la canción. Si
-el paquete no trae vídeo, un selector lo pide y se copia o mueve al proyecto; sin vídeo, la canción se abre sin él. Avisa si la canción ya existe y deja
+el paquete no trae vídeo, un selector lo pide y se copia o mueve al proyecto; sin vídeo, el proyecto queda importado y la app avisa de que hay que poner el vídeo en su carpeta (no se abre un análisis sin vídeo). Avisa si la canción ya existe y deja
 abrir la existente.
 
 ### Acceptance criteria
-- [ ] Importar un paquete con y sin vídeo; sin vídeo, el selector y copiar/mover funcionan; cancelarlo abre la canción sin vídeo.
+- [ ] Importar un paquete con y sin vídeo; sin vídeo, el selector y copiar/mover funcionan; cancelarlo deja el proyecto importado sin vídeo y lo dice.
 - [ ] No pisa nada existente. Pruebas con carpeta temporal y sin pantalla.
 
 ### Blocked by

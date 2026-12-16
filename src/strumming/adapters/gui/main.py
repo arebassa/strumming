@@ -47,6 +47,7 @@ from .click_dialog import ClickDialog
 from .click_player import ClickPlayer
 from .recent_files import MAX_RECENT, RecentFiles
 from .lyrics_export import LyricsExportController
+from .projects import ProjectsController
 from .export_controller import ExportController
 from .overlay import ANCHORS, OverlayConfig, OverlayDialog, SpeedInfo, VideoView, speed_pct
 from .shortcuts import ShortcutsDialog, tip_with_key
@@ -145,6 +146,7 @@ class MainWindow(QMainWindow):
 
         self.exporter = ExportController(self)
         self.lyrics_export = LyricsExportController(self)
+        self.projects = ProjectsController(self)          # carpeta de proyectos, versiones anteriores y paquetes (PRD 0012)
         self.diagnostics = diagnostics.DiagnosticsController(self)
         self.click_player = ClickPlayer(self.settings, self)     # el clic: un efecto de sonido por timbre, con su volumen propio
 
@@ -948,7 +950,7 @@ class MainWindow(QMainWindow):
         for p in r:
             act = self.menu_recent.addAction(Path(p).name)
             act.setToolTip(p); act.setStatusTip(p)
-            act.triggered.connect(lambda _=False, p=p: self.open_video(p))
+            act.triggered.connect(lambda _=False, p=p: self.projects.request_open(p))
         if r:
             self.menu_recent.addSeparator()
             self.menu_recent.addAction("Borrar lista").triggered.connect(lambda: (self.recent_files.clear(), self._fill_recent()))
@@ -972,7 +974,7 @@ class MainWindow(QMainWindow):
     def dropEvent(self, e):
         for u in e.mimeData().urls():
             if u.isLocalFile() and u.toLocalFile().lower().endswith(VIDEO_EXTS):
-                self.open_video(u.toLocalFile())
+                self.projects.request_open(u.toLocalFile())
                 e.acceptProposedAction()
                 return
 
@@ -983,7 +985,7 @@ class MainWindow(QMainWindow):
         p, _ = QFileDialog.getOpenFileName(self, "Abrir vídeo", start,
                                            "Vídeo (" + " ".join("*" + x for x in VIDEO_EXTS) + ")")
         if p:
-            self.open_video(p)
+            self.projects.request_open(p)
 
     def quit_app(self):
         """Salir de la aplicación: cierra la ventana (que detiene las tareas en marcha) y termina el bucle de eventos."""
@@ -1601,7 +1603,7 @@ class _FileOpenFilter(QObject):
 
     def eventFilter(self, obj, ev):
         if ev.type() == QEvent.FileOpen and ev.file():
-            self.win.open_video(ev.file())
+            self.win.projects.request_open(ev.file())
             return True
         return False
 

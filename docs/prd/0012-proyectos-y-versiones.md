@@ -1,6 +1,6 @@
 # PRD: Proyectos, versiones anteriores y paquetes de canción
 
-Estado: listo para implementar (`ready-for-agent`). Archivo local, igual que los PRD anteriores. Vocabulario: `CONTEXT.md` (**Proyecto**,
+Estado: implementado en la rama `proyectos` (2026-12-16), sin validar a ojo. Archivo local, igual que los PRD anteriores. Vocabulario: `CONTEXT.md` (**Proyecto**,
 **Versión anterior**, Letra). Diseño cerrado en una sesión de preguntas; el diálogo «Crear proyecto» se prototipó (variantes A y B) y se eligió la A.
 Sin ADR: todo se puede cambiar después sin coste grande.
 
@@ -46,7 +46,7 @@ con el CLI) y no hay forma de guardar una canción (vídeo y análisis) como una
 22. Como guitarrista, quiero «Exportar paquete…» que genere un `.zip` con el análisis y las versiones anteriores, para tener una copia ligera.
 23. Como guitarrista, quiero una casilla «Incluir el vídeo», desmarcada por defecto, y ver el tamaño final, para llevarme la canción completa solo cuando haga falta.
 24. Como guitarrista, quiero «Importar proyecto…» que descomprima el paquete en la carpeta de proyectos y abra la canción.
-25. Como guitarrista, quiero que si el paquete no trae el vídeo la app me lo pida al importar (copiar o mover, como al crear un proyecto), y que si no lo tengo la canción se abra sin vídeo.
+25. Como guitarrista, quiero que si el paquete no trae el vídeo la app me lo pida al importar (copiar o mover, como al crear un proyecto), y que si no lo tengo el proyecto quede importado sin vídeo y la app me diga qué hacer (la app no abre un análisis sin vídeo).
 26. Como guitarrista, quiero que importar un paquete de una canción que ya tengo no pise nada (nombre numerado) y me deje abrir la existente.
 27. Como guitarrista, quiero que «Exportar letra…», dentro de un proyecto, proponga guardar el `.cho` en la carpeta del proyecto.
 28. Como guitarrista, quiero que fuera de un proyecto la letra se proponga donde hasta ahora.
@@ -71,7 +71,8 @@ con el CLI) y no hay forma de guardar una canción (vídeo y análisis) como una
   Se elimina el `.strum.json.bak`.
 - **Paquete:** adaptador de archivos `.zip` (por el puerto de ficheros; la capa de aplicación no importa `zipfile`). Contiene el JSON y las
   versiones; el vídeo solo con la casilla. «Importar proyecto…» descomprime en una carpeta de proyecto numerada y abre la canción; sin vídeo en el
-  paquete, selector de vídeo y copiar/mover como al crear un proyecto.
+  paquete, selector de vídeo y copiar/mover como al crear un proyecto (el vídeo toma el nombre de la canción para encajar con su análisis); si no se
+  elige vídeo, el proyecto queda importado sin él y la app explica que hay que poner el vídeo en esa carpeta con ese nombre.
 - **Exportar letra:** si el vídeo está en un proyecto, la carpeta propuesta es la del proyecto; si no, como ahora.
 - **Arquitectura (ADR 0003):** reglas (¿es proyecto?, nombre numerado, qué incluye el paquete) en dominio o aplicación sin E/S; copiar/mover/
   comprimir/espacio libre en adaptadores de ficheros; los diálogos en `adapters/gui` sin `subprocess` (Finder con `QProcess`, como el informe de
@@ -98,3 +99,5 @@ con el CLI) y no hay forma de guardar una canción (vídeo y análisis) como una
 
 - El prototipo del diálogo fue desechable (fuera del repositorio); sus decisiones están aquí.
 - Orden sugerido: Ajustes → Crear proyecto → Versiones anteriores (ventana) → versiones dentro del proyecto y sin `.bak` → paquete → importar → letra.
+- Al implementar: un vídeo que está solo en iCloud (sin bajar) no ofrece crear proyecto (copiarlo obligaría a bajarlo); copiar un vídeo grande bloquea la
+  ventana unos segundos (cursor de espera). «Abrir sin proyecto» y el argumento de `strumming gui <vídeo>` abren el vídeo tal cual.

@@ -42,6 +42,11 @@ def build_menu(win) -> None:
     add(m, "Exportar letra…", win.lyrics_export.open)
     m.aboutToShow.connect(win.lyrics_export.refresh_action)
     m.addSeparator()
+    add(m, "Versiones anteriores…", win.projects.open_versions)
+    add(m, "Exportar paquete…", win.projects.export_package)
+    add(m, "Importar proyecto…", win.projects.import_package)
+    m.aboutToShow.connect(win.projects.refresh_actions)
+    m.addSeparator()
     add(m, "Vaciar la caché de ralentización", win.clear_cache_clicked)
     mq = m.addMenu("Calidad de procesado")
     mq.setToolTipsVisible(True)
@@ -59,6 +64,8 @@ def build_menu(win) -> None:
             act = add(me, eng.label, lambda *_, k=kind, n=eng.name: win._set_engine(k, n), checkable=True)
             act.setToolTip(eng.tip); egrp.addAction(act); win.engine_actions[(kind, eng.name)] = act
         win.engine_actions[(kind, bootstrap.selected(kind))].setChecked(True)
+    m.addSeparator()
+    add(m, "Ajustes…", win.projects.open_settings, QKeySequence.Preferences, role=QAction.PreferencesRole)     # Cmd+, ; en macOS va al menú de la app
     m.addSeparator()
     add(m, "Cerrar ventana", win.close, "Ctrl+W")
     # en macOS va al menú de la aplicación, con su ⌘Q de siempre; cierra las ventanas (y sus tareas) antes de salir

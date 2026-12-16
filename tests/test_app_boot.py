@@ -50,8 +50,8 @@ def test_run_uses_the_boot_module_and_the_file_open_filter_opens_videos(monkeypa
     from PySide6.QtCore import QObject
 
     class Win(QObject):
-        def open_video(self, p):
-            opened.append(p)
+        class projects:                                   # abrir un vídeo elegido por la persona pasa por «proyectos»
+            request_open = staticmethod(opened.append)
     f = ui._FileOpenFilter(Win())
     assert f.eventFilter(None, QFileOpenEvent(str(tmp_path / "v.mp4"))) is True
     assert opened == [str(tmp_path / "v.mp4")]

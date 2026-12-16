@@ -9,6 +9,25 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+### Añadido
+- **Proyectos.** Una carpeta por canción con su vídeo y su análisis, dentro de una carpeta de proyectos (por defecto `~/Documents/Strumming`).
+  Al abrir un vídeo nuevo (fuera de un proyecto y sin `.strum.json` al lado) la app ofrece crear el proyecto: copia el vídeo por defecto, o lo mueve;
+  «Abrir sin proyecto» lo abre como siempre. Si el nombre de la carpeta ya existe se numera («Quan Somrius 2»). Los vídeos que ya tienen su análisis
+  al lado o ya están en un proyecto se abren sin preguntar.
+- **Ajustes… (Cmd+,)** con la carpeta de proyectos («Cambiar…» y «Mostrar en Finder»).
+- **Versiones anteriores…** (Archivo): lista de las copias de seguridad de la canción con su fecha y sus recuentos; restaurar (la versión actual se
+  guarda antes), borrar una o todas, y mostrar en el Finder. En un proyecto viven dentro de su carpeta («Versiones anteriores»); los proyectos nuevos
+  empiezan sin ninguna.
+- **Exportar paquete…** (Archivo): un `.zip` con el análisis y sus versiones anteriores; el vídeo solo si se marca «Incluir el vídeo». **Importar
+  proyecto…** lo devuelve a la carpeta de proyectos (pide el vídeo si el paquete no lo trae, y no pisa un proyecto que ya tengas).
+- El informe de depuración dice si el vídeo está en un proyecto y dónde están sus versiones.
+
+### Cambiado
+- Exportar la letra propone, dentro de un proyecto, guardar el `.cho` en la carpeta del proyecto (junto al vídeo, como siempre).
+
+### Eliminado
+- El fichero `.strum.json.bak` que se dejaba junto al análisis: las versiones anteriores lo sustituyen.
+
 
 ## [0.5.2] - 2026-12-16
 
