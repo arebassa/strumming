@@ -1092,7 +1092,7 @@ class MainWindow(QMainWindow):
         self.cutter.apply_lock()                                    # ya hay vídeo: se activan los modos
         self.media_speed = 1.0
         self.speed.setValue(100)
-        self.player.setSource(QUrl.fromLocalFile(str(self.video)))
+        self.set_media(self.video)
         self._load_watch.start()
         self.setWindowTitle(f"Strumming — {self.video.name}")
         a = bootstrap.services().songs.open(self.video)
@@ -1552,6 +1552,13 @@ class MainWindow(QMainWindow):
         if st == QMediaPlayer.EndOfMedia and self.repeat_all and not self.timeline.loop:
             self.player.setPosition(0); self.player.play()
 
+    def set_media(self, path, position_ms: int = 0) -> None:
+        """Cambia el vídeo del reproductor y lo deja EN PAUSA en esa posición. Con el reproductor detenido Qt no dibuja ningún fotograma (el vídeo se
+        queda en negro hasta el primer play); en pausa sí dibuja el de la posición pedida. Todo cambio de vídeo pasa por aquí."""
+        self.player.setSource(QUrl.fromLocalFile(str(path)))
+        self.player.setPosition(position_ms)
+        self.player.pause()
+
     # ---------- velocidad ----------
     def _mode_changed(self):
         fast = self.mode.currentIndex() == MODE_FAST
@@ -1561,8 +1568,7 @@ class MainWindow(QMainWindow):
             # volver al original y usar la velocidad en tiempo real
             pos = self.orig_pos()
             self.media_speed = 1.0
-            self.player.setSource(QUrl.fromLocalFile(str(self.video)))
-            self.player.setPosition(int(pos * 1000))
+            self.set_media(self.video, int(pos * 1000))
             self.player.setPlaybackRate(self.speed.value() / 100)
         else:
             self.player.setPlaybackRate(1.0)
@@ -1580,8 +1586,7 @@ class MainWindow(QMainWindow):
         if abs(speed - 1.0) < 1e-6:
             pos = self.orig_pos()
             self.media_speed = 1.0
-            self.player.setSource(QUrl.fromLocalFile(str(self.video)))
-            self.player.setPosition(int(pos * 1000))
+            self.set_media(self.video, int(pos * 1000))
             self._update_speed_ui()
             return
         self._busy("Renderizando a %d %%…" % self.speed.value())
@@ -1597,8 +1602,7 @@ class MainWindow(QMainWindow):
         self._idle()
         pos = self.orig_pos()
         self.media_speed = speed
-        self.player.setSource(QUrl.fromLocalFile(path))
-        self.player.setPosition(int(pos / speed * 1000))
+        self.set_media(path, int(pos / speed * 1000))
         self.status.setText(f"Reproduciendo a {int(speed * 100)} % (tono conservado)")
         self._update_speed_ui()
 

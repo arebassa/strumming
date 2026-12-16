@@ -251,7 +251,7 @@ class PracticeController(QObject):
         t = w.orig_pos()
         self._saved = {"media_speed": w.media_speed, "source": w.player.source()}
         if w.media_speed != 1.0:             # el vídeo de la Práctica es el original; vuelve al ralentizado al salir
-            w.player.setSource(QUrl.fromLocalFile(str(w.video)))
+            w.set_media(w.video, int(t * 1000))
             w.media_speed = 1.0
         w.player.pause()
         self.active = True
@@ -283,7 +283,7 @@ class PracticeController(QObject):
         w._volume_changed()
         ms = self._saved.get("media_speed", 1.0)
         if ms != 1.0:
-            w.player.setSource(self._saved["source"])
+            w.set_media(self._saved["source"].toLocalFile(), int(t / ms * 1000))
             w.media_speed = ms
         w.player.pause()
         w._mode_changed()                    # velocidad y modo de reproducción de antes

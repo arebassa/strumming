@@ -9,6 +9,10 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+### Corregido
+- **El fotograma ya no desaparece al cambiar de vídeo.** Tras terminar el render lento, volver al 100 %, entrar o salir de Práctica o abrir otro vídeo, la imagen se
+  quedaba en negro hasta darle al play. Ahora el reproductor queda en pausa mostrando el fotograma de la posición en que estabas.
+
 
 ## [0.7.0] - 2026-12-16
 
