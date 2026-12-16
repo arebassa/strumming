@@ -52,7 +52,7 @@ from .recorte import BLOCKED as CUTS_BLOCKED, CutsController
 from .recorte_panel import RecortePanel
 from .tasks import TaskProgress
 from .export_controller import ExportController
-from .overlay import ANCHORS, OverlayConfig, OverlayDialog, SpeedInfo, VideoView, speed_pct
+from .overlay import OverlayConfig, OverlayDialog, SpeedInfo, VideoView, speed_pct
 from .shortcuts import ShortcutsDialog, tip_with_key
 from .tables import RowItem, RowTable, SegTable
 from .timeline import Timeline
@@ -133,10 +133,7 @@ class MainWindow(QMainWindow):
         self.vv.clicked.connect(self._video_click)
         bar = self.vv.bar
         bar.markStart.connect(self._set_first)
-        bar.shiftStart.connect(self._shift_bar_start)
-        bar.sizeStep.connect(self._overlay_size_step)
-        bar.nextAnchor.connect(self._overlay_next_anchor)
-        bar.toggleHud.connect(lambda: self.chk_overlay.setChecked(not self.overlay_cfg.enabled))
+        bar.flagToggled.connect(self._bar_flag)
         bar.openSettings.connect(self.open_overlay_settings)
         self.player.positionChanged.connect(self._on_position)
         self.player.mediaStatusChanged.connect(self._media_status)
@@ -410,6 +407,7 @@ class MainWindow(QMainWindow):
         self.inspector.setVisible(key != "recortar" and self.btn_panel.isChecked())      # «Recortar» no tiene panel: todo está en la línea de tiempo
         for w, modes in self._panels.items():
             w.setVisible(key in modes)
+        self.vv.bar.set_mark_visible(key == "rasgueos")             # «la canción empieza aquí» solo tiene sentido al ajustar la cuadrícula
         self.btn_insert.setVisible(key == "nombrar")                 # en Marcar, el botón ● ya hace lo mismo
         if key == "letra" and hasattr(self, "lyrics"):
             self.lyrics.refresh()                                    # al entrar: secciones y acordes tal como están ahora
@@ -845,22 +843,17 @@ class MainWindow(QMainWindow):
 
     def _overlay_changed(self):
         self.overlay_cfg.save(self.settings)
+        self.vv.bar.sync(self.overlay_cfg)
         if self._overlay_dlg is not None:
             self._overlay_dlg._load_into_widgets()
         self.vv.viewport().update()
 
-    def _overlay_size_step(self, d):
-        c = self.overlay_cfg
-        c.size = min(max(c.size + 10 * d, 30), 400)
-        if not c.enabled:
-            c.enabled = True; self.chk_overlay.blockSignals(True); self.chk_overlay.setChecked(True); self.chk_overlay.blockSignals(False)
-        self._overlay_changed()
-
-    def _overlay_next_anchor(self):
-        c = self.overlay_cfg
-        c.anchor = ANCHORS[(ANCHORS.index(c.anchor) + 1) % len(ANCHORS)]
-        c.metro_x = c.metro_y = -1.0
-        self._overlay_changed()
+    def _bar_flag(self, name: str, on: bool):
+        """Un interruptor de la botonera sobre el vídeo: igual que el de la barra superior (que se actualiza con él)."""
+        self._set_overlay_flag(name, on)
+        for flag, btn in (("enabled", self.chk_overlay), ("chord_enabled", self.chk_chords_hud)):
+            if flag == name and btn.isChecked() != on:
+                btn.blockSignals(True); btn.setChecked(on); btn.blockSignals(False)
 
     def open_overlay_settings(self):
         if self._overlay_dlg is None:
@@ -1358,7 +1351,10 @@ class MainWindow(QMainWindow):
         slots = quantize(a.strums, a.grid)
         self._fill_bars(slots, a.grid)
         top, bot = format_pattern(dominant_pattern(slots, a.grid), a.grid)
-        self.pattern.setText(f"{top}\n{bot}")
+        g = a.grid
+        per_line = g.subdivisions * max(1, (g.beats_per_bar + 1) // 2) if g.beats_per_bar * g.subdivisions > 8 else g.beats_per_bar * g.subdivisions     # medio compás por bloque: cabe en el panel con cualquier fuente
+        self.pattern.set_pattern(top, bot, g.beats_per_bar * g.subdivisions, per_line)
+        self._fit_inspector()
         self.sections.refresh(); self.lyrics.refresh()
 
     def _fill_bars(self, slots, grid):

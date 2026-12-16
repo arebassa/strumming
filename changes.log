@@ -24,6 +24,10 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   calidad», «Simple» y «Por el audio», las fases dicen «Ralentizando el vídeo y estirando el audio…» y los errores empiezan por «No se pudo…».
 
 ### Corregido
+- **El panel de Rasgueos ya no se corta al cargar un análisis.** La causa era el «Patrón dominante»: con 4 pulsos × 4 subdivisiones son 16 casillas en letra de ancho fijo, más ancho que el panel,
+  y estiraba todo el contenido (los otros modos no tienen ese contenido). Ahora el patrón se parte en dos bloques (medio compás cada uno).
+- **Botonera sobre el vídeo rediseñada.** Solo iconos: interruptores de metrónomo, acordes, velocidad y sección (se reflejan en la barra superior), «la canción empieza aquí» (solo en Rasgueos) y ajustes.
+  Se quitan ◀ ▶, A− A+ y ⌖ (el tamaño y la posición se ajustan en los ajustes o arrastrando).
 - **Al abrir un vídeo con análisis guardado, el pie seguía diciendo «Abre un vídeo para empezar.»** Ahora dice «Cargando el vídeo…» y luego se queda vacío.
 - **El menú lateral ya no se corta.** Todos los menús laterales tienen ahora un ancho fijo que enseña todos sus controles: el de la sección más ancha de cualquier modo, medido
   con las fuentes de tu pantalla (mínimo 430 px), igual en todos los modos. El asa que separaba el visor del panel ya no se arrastra.

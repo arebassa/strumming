@@ -146,6 +146,15 @@ class PatternLabel(QLabel):
         f = QFont("Menlo"); f.setPointSize(13); self.setFont(f)
         self.setTextInteractionFlags(Qt.TextSelectableByMouse)
 
+    def set_pattern(self, top: str, bottom: str, slots: int, per_line: int) -> None:
+        """Patrón en dos líneas alineadas (`slots` casillas); si no cabe en una fila del panel se parte en bloques de `per_line` casillas, uno bajo otro."""
+        if slots <= per_line or slots < 1:
+            self.setText(f"{top}\n{bottom}"); return
+        w = (len(top) + 1) // slots - 1                     # ancho de cada casilla (van separadas por un espacio)
+        step = (w + 1) * per_line
+        blocks = [f"{top[i:i + step - 1]}\n{bottom[i:i + step - 1]}" for i in range(0, len(top), step)]
+        self.setText("\n\n".join(blocks))
+
 
 class MarkPanel(Panel):
     """Sección «Marcar cambios»: Marcar · Imán · Inicio ▾."""

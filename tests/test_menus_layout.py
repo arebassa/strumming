@@ -372,3 +372,19 @@ def test_the_side_panel_widens_to_fit_its_widest_section_and_stays_fixed(tmp_pat
             assert f.minimumSizeHint().width() <= w.inspector.viewport().width(), (mode, f.property("titulo"))     # ningún control queda cortado
     assert len(widths) == 1                                                     # mismo ancho en todos los modos
     w.close()
+
+
+def test_rasgueos_panel_fits_with_an_analysis_loaded_even_with_a_16_slot_pattern_and_big_fonts(tmp_path):
+    """El patrón dominante de 4 pulsos × 4 subdivisiones en letra de ancho fijo ensanchaba el panel de Rasgueos y lo cortaba (los demás modos no tienen ese contenido)."""
+    from PySide6.QtGui import QFont
+    from strumming.domain.models import SONORO, DOWN, UP, Analysis, Grid, Strum
+    w = make_window(tmp_path)
+    w.set_analysis(Analysis("v.mp4", 30.0, 100.0, [Strum(0.5 * i, SONORO, DOWN if i % 2 == 0 else UP) for i in range(1, 60)], grid=Grid(109.4, 4, 0.46, 4)))
+    f = QFont("Menlo"); f.setPointSize(18); w.pattern.setFont(f)               # letra mucho más ancha que la de mis pruebas
+    w.set_workmode("rasgueos"); QApplication.processEvents()
+    assert w.pattern.text().count("\n\n") == 1                                # 16 casillas: dos bloques (medio compás cada uno)
+    for fr in w._panels:
+        if fr.isVisibleTo(w):
+            assert fr.minimumSizeHint().width() <= w.inspector.viewport().width(), fr.property("titulo")
+    assert w.inspector.widget().width() == w.inspector.viewport().width()     # el contenido no se sale del panel
+    w.close()
