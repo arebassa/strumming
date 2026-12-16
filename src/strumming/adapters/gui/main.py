@@ -232,7 +232,10 @@ class MainWindow(QMainWindow):
         self.status.setContentsMargins(10, 0, 10, 4)
         root = QVBoxLayout(); root.setContentsMargins(0, 0, 0, 0); root.setSpacing(0)
         root.addWidget(self.top); root.addWidget(self.split, 1); root.addWidget(self.transport); root.addWidget(self.grip)
-        root.addWidget(self.timeline); root.addWidget(self.zoom_row); root.addWidget(self.status)
+        root.addWidget(self.timeline); root.addWidget(self.zoom_row)
+        footer = QHBoxLayout(); footer.setContentsMargins(0, 0, 10, 0)             # pie: el estado a la izquierda y, en «Recortar», cuánto durará el resultado a la derecha
+        footer.addWidget(self.status, 1); footer.addWidget(self.recorte_panel.lbl_summary)
+        root.addLayout(footer)
         c = QWidget(); c.setLayout(root); self.setCentralWidget(c)
         _vis = self.settings.value("inspector_visible", True)
         self.btn_panel.setChecked(_vis not in (False, "false", "0", 0))

@@ -70,9 +70,8 @@ class ZoomRow(QFrame):
         self.sync()
 
     def attach_cuts(self, panel) -> None:
-        """Pone las herramientas de «Recortar» en esta fila: dividir/eliminar antes del zoom y el resultado (duración + exportar) tras la barra de desplazamiento."""
-        self._lay.insertWidget(0, panel)
-        self._lay.addWidget(panel.result)
+        """Pone las herramientas de «Recortar» (dividir, eliminar, exportar) en esta fila, entre el zoom y la barra de desplazamiento."""
+        self._lay.insertWidget(self._lay.indexOf(self.btn_loop) + 1, panel)
 
     @staticmethod
     def _button(kind, tip, slot):

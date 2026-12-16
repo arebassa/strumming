@@ -28,7 +28,7 @@ empieza de cero. El original nunca se toca ni se borra.
 8. Como guitarrista, quiero que dividir donde ya hay una división no haga nada y la app lo diga, para que pulsarlo dos veces sin querer no ensucie nada.
 9. Como guitarrista, quiero que no se creen segmentos de menos de medio segundo, para no tener trozos imposibles de ver o seleccionar.
 10. Como guitarrista, quiero deshacer y rehacer los cortes con Ctrl+Z y Ctrl+Mayús+Z dentro del modo «Recortar».
-11. Como guitarrista, quiero ver junto a la barra cuánto durará el resultado («Quedan 2:31 de 3:20»), para saber cuánto durará el resultado.
+11. Como guitarrista, quiero ver en el pie cuánto durará el resultado («Quedan 2:31 de 3:20»), para saber cuánto durará el resultado.
 12. Como guitarrista, quiero que mientras haya recortes sin aplicar los demás modos queden bloqueados con una explicación, para no analizar un vídeo que voy a cambiar.
 13. Como guitarrista, quiero que también quede bloqueada la exportación del vídeo con la superposición hasta aplicar o descartar.
 14. Como guitarrista, quiero «Quitar todos los cortes» (menú Edición) para volver al vídeo entero; para deshacer cortes sueltos están Ctrl+Z y Ctrl+Mayús+Z.
@@ -56,8 +56,8 @@ empieza de cero. El original nunca se toca ni se borra.
   calidad elegida), AAC 256 k, mismo contenedor si es `.mov`/`.mp4`/`.m4v` (si no, `.mp4`), etiquetas de color conservadas y `faststart`. El progreso sale de
   la salida de progreso de ffmpeg.
 - **Interfaz:** modo «Recortar» (atajo Ctrl+8; el resto de atajos no cambian) **sin panel lateral ni barra propia**: las herramientas van en la fila del zoom, bajo la línea de tiempo (que se aprovecha mejor):
-  a la izquierda dos iconos (✂ dividir, 🗑 eliminar o restaurar según el segmento elegido) y a la derecha cuánto durará el resultado y el icono de
-  exportar (solo visible cuando hay algo eliminado; mientras genera se cambia por «Cancelar»). Nada de textos explicativos: solo tooltips. Unir segmentos y «Quitar todos
+  junto al zoom tres iconos (✂ dividir, 🗑 eliminar o restaurar según el segmento elegido y exportar, este último solo visible cuando hay algo eliminado;
+  mientras genera se cambia por «Cancelar»); cuánto durará el resultado («Quedan 1:50 de 3:20») va en el pie, a la derecha. Nada de textos explicativos: solo tooltips. Unir segmentos y «Quitar todos
   los cortes» no tienen botón: están en el clic derecho de la franja, en Supr sobre una división y en el menú Edición. Antes de generar, un diálogo corto dice
   el nombre del vídeo nuevo y dónde queda (y que empieza sin análisis, si el original lo tenía). Al elegirse, el segmento lleva un borde amarillo. La franja de segmentos se dibuja en la línea de tiempo: segmentos con clic para elegir, divisiones elegibles, los eliminados en gris y tachados.
   Atajos Ctrl+B, Supr, Ctrl+Z / Ctrl+Mayús+Z (dentro del modo). Un trabajo en segundo plano genera el vídeo.

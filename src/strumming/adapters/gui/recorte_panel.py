@@ -1,8 +1,8 @@
-"""Herramientas del modo «Recortar», en la fila del zoom bajo la línea de tiempo: a la izquierda dividir y eliminar/restaurar el segmento elegido; a la
-derecha cuánto durará el resultado y el icono de exportar (crear el vídeo recortado). Sin textos explicativos: los nombres salen al pasar el ratón.
+"""Herramientas del modo «Recortar», en la fila del zoom bajo la línea de tiempo, junto al zoom: dividir, eliminar/restaurar el segmento elegido y exportar
+(crear el vídeo recortado). Cuánto durará el resultado (`lbl_summary`) lo coloca la ventana en el pie. Sin textos explicativos: los nombres salen al pasar el ratón.
 
 Es una vista: no conoce el vídeo ni los segmentos; la ventana (`recorte.py`) le da el estado con `show_state(...)` y recibe sus señales. El panel es el grupo
-de la izquierda y `result` el de la derecha (`ZoomRow.attach_cuts` los coloca); mostrar u ocultar el panel muestra u oculta los dos.
+de iconos (`ZoomRow.attach_cuts` lo coloca); mostrar u ocultar el panel muestra u oculta también la duración.
 Unir segmentos y quitar todos los cortes no tienen botón: están en el clic derecho de la franja, en Supr y en el menú Edición."""
 from __future__ import annotations
 
@@ -31,23 +31,20 @@ class RecortePanel(QWidget):
         super().__init__()
         self.btn_split = _small(icon_button("scissors", "Dividir en el cursor (Ctrl+B)"))
         self.btn_remove = _small(icon_button("trash", REMOVE + " (Supr)"))
-        lay = QHBoxLayout(self); lay.setContentsMargins(0, 0, 8, 0); lay.setSpacing(2)
-        lay.addWidget(self.btn_split); lay.addWidget(self.btn_remove)
-        self.result = QWidget()
         self.lbl_summary = QLabel(""); self.lbl_summary.setObjectName("muted")
         self.btn_apply = _small(icon_button("export", APPLY_TIP))
         self.btn_cancel = QPushButton("Cancelar"); self.btn_cancel.setVisible(False)
-        rl = QHBoxLayout(self.result); rl.setContentsMargins(8, 0, 0, 0); rl.setSpacing(6)
-        rl.addWidget(self.lbl_summary); rl.addWidget(self.btn_apply); rl.addWidget(self.btn_cancel)
+        lay = QHBoxLayout(self); lay.setContentsMargins(10, 0, 10, 0); lay.setSpacing(2)
+        lay.addWidget(self.btn_split); lay.addWidget(self.btn_remove); lay.addSpacing(8); lay.addWidget(self.btn_apply); lay.addWidget(self.btn_cancel)
         for sig, b in ((self.splitRequested, self.btn_split), (self.toggleRequested, self.btn_remove), (self.applyRequested, self.btn_apply),
                        (self.cancelRequested, self.btn_cancel)):
             b.clicked.connect(lambda _=False, sig=sig: sig.emit())
-        self.setVisible(False); self.result.setVisible(False)
+        self.setVisible(False); self.lbl_summary.setVisible(False)
 
     def setVisible(self, on: bool) -> None:
         super().setVisible(on)
-        if hasattr(self, "result"):
-            self.result.setVisible(on)
+        if hasattr(self, "lbl_summary"):
+            self.lbl_summary.setVisible(on)
 
     def exposed(self) -> dict:
         return {n: getattr(self, n) for n in self.EXPOSED}

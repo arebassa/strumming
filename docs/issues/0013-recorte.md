@@ -18,12 +18,12 @@ HITL = necesita que una persona lo juzgue; se deja implementado pero **sin valid
 `docs/prd/0013-recorte.md`
 
 ### What to build
-Un modo «Recortar» (antes de «Ralentizar», atajo Ctrl+8) sin panel lateral ni barra propia: en la fila del zoom, bajo la línea de tiempo, los iconos ✂ y papelera a la izquierda y a la derecha la duración que quedará
-y el icono de exportar; sin textos explicativos. ✂ (y Ctrl+B) parte el vídeo en el cursor y los segmentos se ven en una franja de la línea de tiempo; un clic elige un segmento (borde
+Un modo «Recortar» (antes de «Ralentizar», atajo Ctrl+8) sin panel lateral ni barra propia: en la fila del zoom, bajo la línea de tiempo, los iconos ✂, papelera y exportar junto al zoom y, en el pie, a la derecha, la duración que quedará;
+sin textos explicativos. ✂ (y Ctrl+B) parte el vídeo en el cursor y los segmentos se ven en una franja de la línea de tiempo; un clic elige un segmento (borde
 amarillo) o una división. La papelera (y Supr) marca el segmento como eliminado (gris y tachado) y, si ya lo está, lo restaura; Supr sobre una división la
 quita (unir) si los dos segmentos están en el mismo estado. El clic derecho sobre la franja ofrece eliminar/restaurar y «Unir con el anterior/siguiente» o «Quitar
 división». Dividir en una división existente o a menos de
-0,5 s de otra o de un borde no hace nada y lo dice. Ctrl+Z / Ctrl+Mayús+Z deshacen y rehacen los cortes. Junto al icono de exportar se ve lo que quedará. Sin análisis, la
+0,5 s de otra o de un borde no hace nada y lo dice. Ctrl+Z / Ctrl+Mayús+Z deshacen y rehacen los cortes. En el pie se ve lo que quedará. Sin análisis, la
 línea de tiempo usa la duración del vídeo.
 
 ### Acceptance criteria
