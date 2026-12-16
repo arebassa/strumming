@@ -9,15 +9,16 @@ from typing import Optional
 
 from PySide6.QtCore import QObject
 from PySide6.QtMultimedia import QMediaPlayer
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QMenu, QMessageBox
 
 from ... import bootstrap
 from ...domain.cuts import CutList
 from .modes import DEFAULT_MODE
+from .recorte_panel import REMOVE, RESTORE
 from .workers import TrimWorker
 
 BLOCKED = "Hay recortes sin aplicar: aplícalos o descártalos antes de trabajar con este vídeo."
-LOCKED_TIP = "Bloqueado: hay recortes sin aplicar (Recortar → «Aplicar recortes» o «Descartar recortes»)."
+LOCKED_TIP = "Bloqueado: hay recortes sin aplicar (Recortar → «Crear vídeo recortado» o «Volver al vídeo entero»)."
 
 
 class CutsController(QObject):
@@ -27,9 +28,7 @@ class CutsController(QObject):
         self.cuts: Optional[CutList] = None
         self.worker: Optional[TrimWorker] = None
         p = self.panel
-        p.splitRequested.connect(self.split); p.removeRequested.connect(self.remove); p.restoreRequested.connect(self.restore)
-        p.joinPrevRequested.connect(lambda: self.join_neighbour(-1)); p.joinNextRequested.connect(lambda: self.join_neighbour(1))
-        p.joinRequested.connect(self.join); p.applyRequested.connect(self.apply); p.discardRequested.connect(self.discard)
+        p.splitRequested.connect(self.split); p.toggleRequested.connect(self.toggle); p.applyRequested.connect(self.apply); p.discardRequested.connect(self.discard)
         p.cancelRequested.connect(self.cancel)
 
     # ------------------------------------------------------------------ estado
@@ -133,6 +132,45 @@ class CutsController(QObject):
             self._fail()
         self.refresh()
 
+    def toggle(self) -> None:
+        """El botón del panel: elimina el segmento elegido o, si ya está eliminado, lo restaura."""
+        sel = self._selection()
+        if self.cuts is None or sel is None or sel[0] != "seg":
+            return
+        self.restore() if self.cuts.segments[sel[1]].removed else self.remove()
+
+    def build_menu(self) -> Optional[QMenu]:
+        """El menú del clic derecho para lo elegido en la franja (None si no hay nada elegido). Unir está aquí y no en el panel."""
+        c, sel = self.cuts, self._selection()
+        if c is None or sel is None:
+            return None
+        m = QMenu(self.win)
+        def add(text, slot, why=""):
+            act = m.addAction(text)
+            act.triggered.connect(slot)
+            if why:
+                act.setEnabled(False); act.setToolTip(why)
+            return act
+        if sel[0] == "div":
+            add("Quitar división (unir los dos segmentos)", self.join, c.can_join(sel[1]) or "")
+            return m
+        i = sel[1]
+        add(RESTORE if c.segments[i].removed else REMOVE, self.toggle)
+        m.addSeparator()
+        add("Unir con el anterior", lambda: self.join_neighbour(-1), (c.can_join(i - 1) if i > 0 else "Es el primer segmento.") or "")
+        add("Unir con el siguiente", lambda: self.join_neighbour(1), (c.can_join(i) if i < len(c.segments) - 1 else "Es el último segmento.") or "")
+        return m
+
+    @staticmethod
+    def run_menu(menu: QMenu, pos) -> None:
+        """Enseña el menú y espera a que se elija algo (las pruebas lo sustituyen: un menú de verdad bloquea)."""
+        menu.exec(pos)
+
+    def show_menu(self, pos) -> None:
+        m = self.build_menu()
+        if m is not None:
+            self.run_menu(m, pos)
+
     def remove(self) -> None:
         sel = self._selection()
         if self.cuts is None or sel is None or sel[0] != "seg":
@@ -218,17 +256,12 @@ class CutsController(QObject):
         generating = self.worker is not None
         seg_sel = c is not None and sel is not None and sel[0] == "seg" and sel[1] < len(c.segments)
         div_sel = c is not None and sel is not None and sel[0] == "div" and sel[1] < len(c.segments) - 1
-        join_reason = (c.can_join(sel[1]) or "") if div_sel else ""
-        prev_why = (c.can_join(sel[1] - 1) if sel[1] > 0 else "Es el primer segmento.") if seg_sel else ""
-        next_why = (c.can_join(sel[1]) if sel[1] < len(c.segments) - 1 else "Es el último segmento.") if seg_sel else ""
-        real = [r for r in (prev_why, next_why) if r and not r.startswith("Es el")]       # «es el primero/último» no merece explicación
-        if seg_sel and real:
-            join_reason = real[0]
+        removed = bool(seg_sel and c.segments[sel[1]].removed)
         if seg_sel:
             sg = c.segments[sel[1]]
             selection = f"Segmento {sel[1] + 1} de {len(c.segments)} · {w._fmt(sg.start)} – {w._fmt(sg.end)}" + (" · eliminado" if sg.removed else "")
         elif div_sel:
-            selection = f"División en {w._fmt(c.divisions()[sel[1]])}"
+            selection = f"División en {w._fmt(c.divisions()[sel[1]])} · Supr la quita (o clic derecho)"
         else:
             selection = "Elige un segmento o una división en la franja de arriba de la línea de tiempo." if c is not None else "Abre un vídeo para recortarlo."
         if c is None:
@@ -238,13 +271,20 @@ class CutsController(QObject):
         else:
             summary = f"Duración: {w._fmt(c.duration)} · nada eliminado"
         self.panel.show_state(
-            selection=selection, summary=summary, hint=join_reason,
-            can_split=c is not None, can_remove=seg_sel and not c.segments[sel[1]].removed,
-            can_restore=seg_sel and c.segments[sel[1]].removed, can_join=div_sel and not join_reason, can_join_prev=seg_sel and not prev_why, can_join_next=seg_sel and not next_why,
-            can_apply=c is not None and c.can_apply(), can_discard=c is not None and (c.pending or len(c.segments) > 1),
-            generating=generating, join_reason=join_reason)
+            selection=selection, summary=summary, hint=self._apply_hint(), can_split=c is not None, can_toggle=seg_sel, removed=removed,
+            can_apply=c is not None and c.can_apply(), can_discard=c is not None and (c.pending or len(c.segments) > 1), generating=generating)
         self.apply_lock()
         w._update_history_buttons()
+
+    def _apply_hint(self) -> str:
+        """Qué hará «Crear vídeo recortado» (o por qué aún no se puede), en una frase."""
+        w, c = self.win, self.cuts
+        if c is None or w.video is None or self.worker is not None:
+            return ""
+        if not c.pending:
+            return "Elimina algún segmento para poder crear el vídeo recortado."
+        name = bootstrap.services().trim.output_path(w.video).name
+        return f"Creará «{name}» junto al original (que no se toca) y lo abrirá."
 
     def apply_lock(self) -> None:
         """Con recortes sin aplicar, los demás modos y exportar el vídeo se desactivan (la ventana lo vuelve a comprobar en `set_workmode`)."""

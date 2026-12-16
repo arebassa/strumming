@@ -47,6 +47,12 @@ def click_strip(env, t, y=5):
     QTest.mouseClick(tl, Qt.LeftButton, Qt.NoModifier, QPoint(int(tl._x(t)), y))
 
 
+def menu_action(env, text):
+    """La acción del menú del clic derecho para lo elegido (None si no está)."""
+    m = env["c"].build_menu()
+    return next((a for a in (m.actions() if m else []) if a.text() == text), None)
+
+
 def bounds(env):
     return [(s.start, s.end, s.removed) for s in env["c"].cuts.segments]
 
@@ -90,12 +96,12 @@ def test_remove_restore_and_the_summary(env):
     split_at(env, 30); split_at(env, 70)
     assert "nada eliminado" in p.lbl_summary.text() and not p.btn_apply.isEnabled()
     click_strip(env, 50)
-    assert p.btn_remove.isEnabled() and not p.btn_restore.isEnabled()
+    assert p.btn_remove.isEnabled() and p.btn_remove.text() == "Eliminar segmento"
     p.btn_remove.click()
     assert bounds(env)[1][2] and "1 segmento(s) eliminado(s)" in p.lbl_summary.text() and "Quedarán" in p.lbl_summary.text()
-    assert p.btn_restore.isEnabled() and not p.btn_remove.isEnabled() and p.btn_apply.isEnabled()
-    p.btn_restore.click()
-    assert not env["c"].pending and not p.btn_apply.isEnabled()
+    assert p.btn_remove.isEnabled() and p.btn_remove.text() == "Restaurar segmento" and p.btn_apply.isEnabled()     # el mismo botón restaura
+    p.btn_remove.click()
+    assert not env["c"].pending and not p.btn_apply.isEnabled() and p.btn_remove.text() == "Eliminar segmento"
 
 
 def test_delete_key_removes_a_segment_and_joins_a_division_and_warns_when_nothing_is_chosen(env):
@@ -110,11 +116,12 @@ def test_delete_key_removes_a_segment_and_joins_a_division_and_warns_when_nothin
     act.trigger()
     assert "ya está eliminado" in w.status.text()                               # y una segunda vez no hace nada raro
     click_strip(env, 70)                                                         # división entre un segmento eliminado y uno conservado
-    assert w.timeline.cut_sel == ("div", 1) and not w.recorte_panel.btn_join.isEnabled()
-    assert "uno está eliminado" in w.recorte_panel.hint.text()
+    assert w.timeline.cut_sel == ("div", 1)
+    assert not menu_action(env, "Quitar división (unir los dos segmentos)").isEnabled()
+    assert "uno está eliminado" in menu_action(env, "Quitar división (unir los dos segmentos)").toolTip()
     act.trigger()
     assert len(env["c"].cuts.segments) == 3                                      # no se une
-    click_strip(env, 50); w.recorte_panel.btn_restore.click()                    # restauro el eliminado: ahora los tres están conservados
+    click_strip(env, 50); w.recorte_panel.btn_remove.click()                     # restauro el eliminado: ahora los tres están conservados
     click_strip(env, 30)
     act.trigger()                                                                # Supr sobre una división: la quita
     assert bounds(env) == [(0, 70, False), (70, 100, False)]
@@ -125,8 +132,9 @@ def test_join_even_after_other_actions_and_unlike_undo(env):
     split_at(env, 30)                                                            # la división que quiero quitar
     split_at(env, 60); click_strip(env, 80); p.btn_remove.click()                # …y luego hago otras cosas
     click_strip(env, 30)
-    assert p.btn_join.isEnabled()
-    p.btn_join.click()
+    act = menu_action(env, "Quitar división (unir los dos segmentos)")
+    assert act.isEnabled()
+    act.trigger()
     assert bounds(env) == [(0, 60, False), (60, 100, True)]
     w.undo()
     assert len(env["c"].cuts.segments) == 3                                      # Ctrl+Z también deshace la unión
@@ -318,23 +326,47 @@ def test_debug_report_includes_the_cuts_and_where_the_playhead_is(env):
     assert "reproduciendo" in info and "posición_s" in info
 
 
-def test_a_chosen_segment_can_be_joined_with_its_neighbours_with_buttons(env):
-    w, p = env["w"], env["w"].recorte_panel
+def test_the_panel_has_only_four_buttons_and_joining_lives_in_the_right_click_menu(env):
+    from PySide6.QtWidgets import QPushButton
+    p = env["w"].recorte_panel
+    assert sorted(b.text() for b in p.findChildren(QPushButton)) == sorted(
+        ["✂ Dividir aquí", "Eliminar segmento", "Crear vídeo recortado", "Volver al vídeo entero", "Cancelar"])       # «Cancelar» solo se ve mientras genera
+
+
+def test_right_click_on_the_strip_chooses_what_is_under_it_and_offers_its_menu(env, monkeypatch):
+    shown = []
+    monkeypatch.setattr(env["c"], "run_menu", lambda m, pos: shown.append(m))     # un menú de verdad bloquearía la prueba
+    w = env["w"]
+    split_at(env, 30); split_at(env, 70)
+    asked = []
+    w.timeline.cutMenuRequested.connect(asked.append)
+    tl = w.timeline
+    QTest.mouseClick(tl, Qt.RightButton, Qt.NoModifier, QPoint(int(tl._x(50)), 5))
+    assert tl.cut_sel == ("seg", 1) and len(asked) == 1 and len(shown) == 1
+    texts = [a.text() for a in env["c"].build_menu().actions() if a.text()]
+    assert texts == ["Eliminar segmento", "Unir con el anterior", "Unir con el siguiente"]
+    QTest.mouseClick(tl, Qt.RightButton, Qt.NoModifier, QPoint(int(tl._x(70)), 5))
+    assert tl.cut_sel == ("div", 1) and [a.text() for a in env["c"].build_menu().actions()] == ["Quitar división (unir los dos segmentos)"]
+
+
+def test_a_chosen_segment_can_be_joined_with_its_neighbours_from_the_menu(env):
+    w = env["w"]
     split_at(env, 30); split_at(env, 70)
     click_strip(env, 10)                                                         # el primer segmento: no tiene anterior
-    assert not p.btn_join_prev.isEnabled() and p.btn_join_next.isEnabled()
+    assert not menu_action(env, "Unir con el anterior").isEnabled() and menu_action(env, "Unir con el siguiente").isEnabled()
     click_strip(env, 50)
-    assert p.btn_join_prev.isEnabled() and p.btn_join_next.isEnabled()
-    p.btn_join_prev.click()
+    menu_action(env, "Unir con el anterior").trigger()
     assert bounds(env) == [(0, 70, False), (70, 100, False)] and w.timeline.cut_sel == ("seg", 0)   # unido; queda elegido el resultado
-    p.btn_join_next.click()
-    assert bounds(env) == [(0, 100, False)] and not p.btn_join_next.isEnabled() and not p.btn_join_prev.isEnabled()
+    menu_action(env, "Unir con el siguiente").trigger()
+    assert bounds(env) == [(0, 100, False)]
+    assert not menu_action(env, "Unir con el siguiente").isEnabled()
 
 
 def test_joining_with_a_neighbour_in_another_state_is_disabled_and_says_why(env):
     w, p = env["w"], env["w"].recorte_panel
     split_at(env, 30); click_strip(env, 60); p.btn_remove.click()                # 30-100 eliminado
     click_strip(env, 10)
-    assert not p.btn_join_next.isEnabled() and "uno está eliminado" in p.hint.text()
-    p.btn_join_next.click()                                                      # (desactivado: no hace nada)
+    act = menu_action(env, "Unir con el siguiente")
+    assert not act.isEnabled() and "uno está eliminado" in act.toolTip()
+    act.trigger()                                                                # (desactivado: no hace nada)
     assert len(env["c"].cuts.segments) == 2

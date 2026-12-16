@@ -18,14 +18,17 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   (Ctrl+B) parte el vídeo en el cursor; un clic en la franja de arriba de la línea de tiempo elige un segmento o una división; Supr (o el botón) elimina el
   segmento (queda en gris y tachado y se puede restaurar) o quita la división (vuelve a unir dos segmentos del mismo estado). Dividir donde ya hay una
   división, o a menos de medio segundo de otra o de un borde, no hace nada. Ctrl+Z / Ctrl+Mayús+Z deshacen y rehacen los cortes dentro del modo.
-- **Aplicar recortes** genera un vídeo nuevo con lo que queda (recodificado, corte exacto, calidad alta, audio sincronizado), junto al original y con el nombre
+- **Crear vídeo recortado** genera un vídeo nuevo con lo que queda (recodificado, corte exacto, calidad alta, audio sincronizado), junto al original y con el nombre
   «<vídeo> recortado» (o «recortado 2»…), con progreso y botón de cancelar; el original no se toca. La app abre el vídeo nuevo, que empieza sin análisis
   (si el vídeo ya tenía análisis, avisa antes). Si el original está en un proyecto, el recortado queda en su carpeta; si no, sale el diálogo «Crear proyecto».
+- **Recortar: panel más simple.** Solo cuatro botones («Dividir aquí», «Eliminar/Restaurar segmento», «Crear vídeo recortado» y «Volver al vídeo entero»);
+  unir segmentos se hace con el clic derecho sobre la franja o con Supr sobre una división. El panel explica qué hará «Crear vídeo recortado» (nombre y
+  dónde queda) o por qué aún no se puede.
 - **Recortar: «Unir con el anterior» / «Unir con el siguiente»** para volver a juntar dos segmentos eligiendo uno de ellos, sin tener que acertar con la
   línea de división (que además se elige ahora a 8 px en vez de 5).
 - **Recortar: vista previa al reproducir.** Los segmentos eliminados se saltan al reproducir (imagen y sonido), para ver y oír cómo quedará el vídeo
   sin generarlo; al llegar a un final eliminado, para y vuelve al principio del resultado. En pausa se puede ir a un segmento eliminado para restaurarlo.
-- Mientras haya segmentos eliminados sin aplicar, los demás modos y «Exportar vídeo con la superposición…» están desactivados («Descartar recortes» los
+- Mientras haya segmentos eliminados sin aplicar, los demás modos y «Exportar vídeo con la superposición…» están desactivados («Volver al vídeo entero» los
   desbloquea), y la app pregunta antes de salir o de abrir otro vídeo. Los cortes no se guardan.
 
 

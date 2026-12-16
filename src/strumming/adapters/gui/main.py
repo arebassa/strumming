@@ -250,6 +250,7 @@ class MainWindow(QMainWindow):
 
         self.timeline.chordsEdited.connect(self._chords_edited)
         self.timeline.cutSelected.connect(self.cutter.refresh)
+        self.timeline.cutMenuRequested.connect(self.cutter.show_menu)
         self.timeline.chordSelected.connect(lambda i: self._select_segment(i, True))
         self.timeline.startChanged.connect(lambda t: self.set_song_start(t))
         self.timeline.snap_chords = self.chk_snap.isChecked()

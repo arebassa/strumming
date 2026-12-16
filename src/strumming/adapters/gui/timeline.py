@@ -32,6 +32,7 @@ class Timeline(QWidget):
     chordsEdited = Signal()
     chordSelected = Signal(int)         # índice (ordenado) del cambio pulsado
     startChanged = Signal(float)        # el usuario arrastró la bandera de inicio de la canción
+    cutMenuRequested = Signal(object)   # QPoint global: clic derecho en la franja del recorte (ya elegido lo que hay debajo)
     cutSelected = Signal()              # el usuario eligió un segmento o una división de la franja del recorte
 
     def __init__(self, parent=None):
@@ -499,6 +500,12 @@ class Timeline(QWidget):
         t = self._t(e.position().x())
         y = e.position().y()
         if self.cuts is not None and y < CUT_H:                       # franja del recorte: elegir un segmento o una división
+            if e.button() == Qt.RightButton:                          # clic derecho: lo elige y pide su menú
+                self.cut_sel = self._cut_at(e.position().x())
+                self.cutSelected.emit()
+                self.update()
+                self.cutMenuRequested.emit(e.globalPosition().toPoint())
+                return
             if e.button() == Qt.LeftButton:
                 self.cut_sel = self._cut_at(e.position().x())
                 self.cutSelected.emit()

@@ -40,7 +40,7 @@ None - can start immediately
 `docs/prd/0013-recorte.md`
 
 ### What to build
-Mientras haya segmentos eliminados sin aplicar, los demás modos y «Exportar vídeo…» están desactivados con una explicación. «Descartar recortes» vuelve al vídeo
+Mientras haya segmentos eliminados sin aplicar, los demás modos y «Exportar vídeo…» están desactivados con una explicación. «Volver al vídeo entero» vuelve al vídeo
 entero. Abrir otro vídeo o salir de la app con segmentos eliminados pregunta antes («Hay recortes sin aplicar»).
 
 ### Acceptance criteria
@@ -58,7 +58,7 @@ entero. Abrir otro vídeo o salir de la app con segmentos eliminados pregunta an
 `docs/prd/0013-recorte.md`
 
 ### What to build
-«Aplicar recortes» genera, con ffmpeg y en segundo plano, un vídeo nuevo con lo que se conserva: corte exacto, H.264 de calidad alta, audio AAC sincronizado, junto
+«Crear vídeo recortado» genera, con ffmpeg y en segundo plano, un vídeo nuevo con lo que se conserva: corte exacto, H.264 de calidad alta, audio AAC sincronizado, junto
 al original y con el nombre «<vídeo> recortado» (numerado si existe). Con barra de progreso y cancelación, sin dejar ficheros a medias. Al terminar la app abre
 el vídeo nuevo (sin análisis) por el flujo normal de abrir. El original no se toca.
 

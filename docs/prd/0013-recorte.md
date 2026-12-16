@@ -12,7 +12,7 @@ tengo que salir de la app y usar iMovie u otra herramienta, y volver a importar 
 
 Un modo de trabajo **«Recortar»** (antes de «Ralentizar»). Divido el vídeo en el cursor de reproducción (botón «Dividir» o Ctrl+B) y elimino los segmentos
 que sobran (botón o Supr). Un segmento eliminado se ve en gris y tachado y se puede restaurar; una división se puede quitar para volver a unir dos
-segmentos. Mientras haya segmentos eliminados sin aplicar, la app no trabaja con ese vídeo (solo se puede recortar). «Aplicar recortes» genera un vídeo
+segmentos. Mientras haya segmentos eliminados sin aplicar, la app no trabaja con ese vídeo (solo se puede recortar). «Crear vídeo recortado» genera un vídeo
 nuevo, recodificado con corte exacto y calidad alta, junto al original y con el nombre «<vídeo> recortado», y la app pasa a trabajar con él, que
 empieza de cero. El original nunca se toca ni se borra.
 
@@ -31,9 +31,9 @@ empieza de cero. El original nunca se toca ni se borra.
 11. Como guitarrista, quiero un resumen («Quedan 2:31 de 3:20 · 2 segmentos eliminados»), para saber cuánto durará el resultado.
 12. Como guitarrista, quiero que mientras haya recortes sin aplicar los demás modos queden bloqueados con una explicación, para no analizar un vídeo que voy a cambiar.
 13. Como guitarrista, quiero que también quede bloqueada la exportación del vídeo con la superposición hasta aplicar o descartar.
-14. Como guitarrista, quiero «Descartar recortes» para volver al vídeo entero.
+14. Como guitarrista, quiero «Volver al vídeo entero» para volver al vídeo entero.
 15. Como guitarrista, quiero que la app me avise («Hay recortes sin aplicar») si intento salir o abrir otro vídeo con segmentos eliminados.
-16. Como guitarrista, quiero «Aplicar recortes» para generar el vídeo nuevo con lo que queda, con barra de progreso y botón de cancelar.
+16. Como guitarrista, quiero «Crear vídeo recortado» para generar el vídeo nuevo con lo que queda, con barra de progreso y botón de cancelar.
 17. Como guitarrista, quiero que el corte sea exacto al fotograma y que el audio quede sincronizado, aunque la unión sea en medio del vídeo.
 18. Como guitarrista, quiero calidad alta (sin pérdida apreciable), y conservar el audio con calidad alta.
 19. Como guitarrista, quiero que el vídeo nuevo se llame «<vídeo> recortado» (y «recortado 2»… si ya existe) y quede junto al original.
@@ -42,7 +42,7 @@ empieza de cero. El original nunca se toca ni se borra.
 22. Como guitarrista, quiero que, si el original está en un proyecto, el recortado quede en el mismo proyecto; y si no, que se abra por el diálogo «Crear proyecto».
 23. Como guitarrista, quiero poder recortar también un vídeo que ya tiene análisis, con un aviso de que el recortado empieza de cero y el análisis del original no se toca.
 24. Como guitarrista, quiero que cancelar la generación no deje ficheros a medias.
-25. Como guitarrista, quiero que «Aplicar recortes» esté desactivado si no hay nada eliminado o no queda nada que conservar.
+25. Como guitarrista, quiero que «Crear vídeo recortado» esté desactivado si no hay nada eliminado o no queda nada que conservar.
 
 ## Implementation Decisions
 
