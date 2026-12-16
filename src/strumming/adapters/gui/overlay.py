@@ -672,7 +672,7 @@ class OverlayDialog(QDialog):
 
         def caption(text):
             l = QLabel(text.upper()); l.setStyleSheet("color:#8d919b;font-size:11px;font-weight:600;letter-spacing:1px;border-bottom:1px solid #383a42;padding-bottom:5px;")
-            l.setContentsMargins(0, 0, 0, 0)
+            l.setContentsMargins(0, 0, 0, 0); l.setIndent(0)
             return l
 
         def card(el: Element) -> QFrame:

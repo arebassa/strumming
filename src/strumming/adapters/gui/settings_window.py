@@ -19,6 +19,9 @@ QListWidget#settingsside::item:hover { background: #26282d; }
 QListWidget#settingsside::item:selected { background: rgba(255,255,255,18); color: #ffffff; border-left: 3px solid #3b78f0; }
 QLabel#pageTitle { color: #f2f3f5; font-size: 20px; font-weight: 600; }
 QLabel#pageHint { color: #8d919b; }
+QLabel#pageHint, QLabel#hint { color: #8d919b; font-size: 12px; }
+QLabel#sectionTitle { color: #8d919b; font-size: 11px; font-weight: 600; letter-spacing: 1px; border-bottom: 1px solid #383a42; padding-bottom: 5px; }
+QCheckBox { min-height: 24px; spacing: 10px; }
 QFrame#section { background: transparent; border: none; }
 QScrollArea#settingspage { background: transparent; border: none; }
 QScrollArea#settingspage > QWidget > QWidget { background: transparent; }
@@ -35,7 +38,7 @@ class SettingsWindow(QDialog):
         super().__init__(parent)
         self.setWindowTitle("Ajustes")
         self.setStyleSheet(CSS)
-        self.resize(1000, 680)
+        self.resize(1000, 740)
         self.keys: list[str] = []                       # clave de cada página, en el orden de la pila
         self.titles: dict[str, str] = {}
         self.stack = QStackedWidget()
@@ -49,7 +52,7 @@ class SettingsWindow(QDialog):
             self._page(key, title, w, indent=True)
         self._separator()
         click.setWindowFlags(Qt.Widget); click.btn_close.hide(); click.setMinimumWidth(560)
-        self._page("clic", "Clic", click, indent=False, max_width=None)
+        self._page("clic", "Clic", click, indent=False, max_width=720)
         bar = QWidget(); bl = QVBoxLayout(bar); bl.setContentsMargins(0, 0, 0, 0)
         row = QHBoxLayout(); row.addWidget(QLabel("Cuándo se ve:")); row.addWidget(bar_combo); row.addStretch(1)
         bl.addLayout(row); bl.addStretch(1)
