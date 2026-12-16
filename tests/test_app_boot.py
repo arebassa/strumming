@@ -71,3 +71,20 @@ def test_set_macos_app_name_changes_the_bundle_name_and_is_harmless_elsewhere():
     finally:
         if before:
             app.set_macos_app_name(before)
+
+
+def test_without_a_video_the_app_shows_ver_and_the_last_mode_returns_when_the_first_video_opens(tmp_path, monkeypatch):
+    """Sin vídeo no se puede hacer nada: arranca en «Ver» (sin olvidar el último modo) y, al abrir el primer vídeo, vuelve a él."""
+    from PySide6.QtCore import QSettings
+    from PySide6.QtWidgets import QApplication
+    from strumming.adapters.gui.main import MainWindow
+    QApplication.instance() or QApplication([])
+    w0 = MainWindow(); w0.set_workmode("marcar"); w0.close()                      # el último modo usado
+    w = MainWindow()
+    assert w.workmode == "ver" and QSettings().value("workmode") == "marcar"     # se enseña «Ver» pero no se pisa el recuerdo
+    v = tmp_path / "v.mp4"; v.write_bytes(b"x")
+    w.open_video(v)
+    assert w.workmode == "marcar"                                                # el primer vídeo: de vuelta al último modo
+    w.set_workmode("ver"); w.open_video(v)
+    assert w.workmode == "ver"                                                   # luego manda lo que elija el usuario
+    w.close()

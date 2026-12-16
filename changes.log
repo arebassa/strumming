@@ -16,6 +16,8 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   «Cancelar» de Práctica y el de la barra superior. El informe de depuración dice qué tarea hay en marcha.
 
 ### Cambiado
+- **Línea de tiempo: la rueda desplaza y Mayús + rueda hace zoom** (antes al revés). El gesto horizontal del trackpad sigue desplazando.
+- **Sin vídeo, la app arranca en «Ver»** (sin olvidar el último modo: al abrir el primer vídeo vuelve a él).
 - **Transporte rediseñado.** Un botón «ir al principio» (al inicio del bucle si hay uno; atajo Inicio y menú Reproducción) y dos botones de retroceder y avanzar con icono y el tamaño del salto,
   cuya flechita abre un menú (0,25 · 0,5 · 1 · 2 · 5 · 10 s). Cada botón tiene su propio salto y la elección se recuerda. Los atajos de teclado de ±0,5, ±1 y ±5 s siguen igual.
 - **Línea de tiempo: el zoom sin texto.** Se quita la palabra «Zoom» y el deslizador lleva un «−» y un «+» a los extremos (alejar y acercar), como en los editores de vídeo.

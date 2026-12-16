@@ -24,7 +24,7 @@ def make_window(tmp_path, chords=None, anchored=False):
     w = MainWindow()
     w.resize(1000, 800)
     v = tmp_path / "v.mp4"; v.write_bytes(b"x")
-    w.video = v
+    w.video = v; w.set_workmode("rasgueos")             # (sin abrir un vídeo de verdad, la ventana arranca en «Ver»)
     sts = [Strum(1.0 + 0.25 * i, SONORO, DOWN if i % 2 == 0 else UP) for i in range(60)]
     w.set_analysis(Analysis(str(v), 16.0, 30.0, sts, grid=Grid(120.0, 4, 1.0, 2, anchored=anchored),
                             chords=chords if chords is not None else []))
@@ -52,7 +52,9 @@ def test_modes_show_only_their_controls_and_are_remembered(tmp_path):
     w.set_workmode("nombrar")
     assert vis(w.name_edit) and vis(w.segs_list) and not (vis(w.speed) or vis(w.btn_mark))
     assert vis(w.timeline) and vis(w.chk_overlay) and vis(w.btn_open)    # siempre
-    assert MainWindow().workmode == "nombrar"                           # se recuerda
+    w2 = MainWindow(); assert w2.workmode == "ver"                       # sin vídeo, «Ver»…
+    w2.open_video(w.video); assert w2.workmode == "nombrar"             # …y al abrir el primero, el modo que se recuerda
+    w2.close()
 
 
 def test_video_gestures_depend_on_mode(tmp_path):

@@ -193,6 +193,7 @@ def _hud_window(anchored=False):
     sts = [Strum(1.0 + 0.25 * i, SONORO, DOWN if i % 2 == 0 else UP) for i in range(40)]
     w.set_analysis(Analysis("x.mov", 12.0, 30.0, sts, grid=Grid(120.0, 4, 1.0, 2, anchored=anchored)))
     w._save = lambda *a, **k: None
+    w.set_workmode("rasgueos")                                  # (sin abrir un vídeo de verdad, la ventana arranca en «Ver»)
     w.show()
     return w
 

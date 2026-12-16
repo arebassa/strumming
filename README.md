@@ -25,7 +25,7 @@ En el reproductor: espacio = reproducir, ←/→ = rasgueo anterior/siguiente, M
 ⌥←/⌥→ saltan 1 s, ⇧←/⇧→ 5 s y ⌥⇧←/⌥⇧→ 0,5 s (los mismos saltos están como botones junto al play).
 **⌘/** abre la lista completa de atajos.
 
-Línea de tiempo: la rueda del ratón (o dos dedos en el trackpad) hace zoom bajo el puntero; Mayús+rueda o la barra de abajo la desplazan.
+Línea de tiempo: la rueda del ratón (o dos dedos en el trackpad) o la barra de abajo la desplazan; Mayús+rueda hace zoom bajo el puntero.
 Debajo hay una fila con un deslizador de zoom, **Ajustar** (todo el vídeo) y **Al bucle** (ajusta la vista al bucle, con un margen); los
 mismos zooms están en Visualización (⌘+ acercar, ⌘− alejar, ⌘0 todo el vídeo). Cuanto menos sitio hay para un compás, menos se dibuja: se
 quitan las subdivisiones y los números de pulso, luego los rasgueos pasan a trazos cortos y después desaparecen, y los números de compás se

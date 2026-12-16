@@ -16,7 +16,7 @@ def make_window(tmp_path, chords=None, anchored=False, n=20):
     w = MainWindow()
     w.resize(1000, 800)
     v = tmp_path / "v.mp4"; v.write_bytes(b"x")
-    w.video = v
+    w.video = v; w.set_workmode("rasgueos")             # (sin abrir un vídeo de verdad, la ventana arranca en «Ver»)
     sts = [Strum(1.0 + 0.25 * i, SONORO, DOWN if i % 2 == 0 else UP) for i in range(n)]
     w.set_analysis(Analysis(str(v), 16.0, 30.0, sts, grid=Grid(120.0, 4, 1.0, 2, anchored=anchored),
                             chords=chords if chords is not None else []))

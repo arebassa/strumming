@@ -131,3 +131,25 @@ def test_manual_strum_marker_has_a_tooltip(monkeypatch):
     shown.clear()
     tl.event(QHelpEvent(QEvent.ToolTip, QPoint(int(tl._x(4.0)), 60), QPoint(0, 0)))
     assert not shown
+
+
+def _wheel(tl, dy, mods=Qt.NoModifier, dx=0):
+    from PySide6.QtCore import QPoint, QPointF
+    from PySide6.QtGui import QWheelEvent
+    p = QPointF(500, 60)
+    QApplication.sendEvent(tl, QWheelEvent(p, tl.mapToGlobal(p), QPoint(0, 0), QPoint(dx, dy), Qt.NoButton, mods, Qt.NoScrollPhase, False))
+
+
+def test_wheel_scrolls_and_shift_wheel_zooms(tmp_path):
+    w = make_window(tmp_path); tl = w.timeline
+    tl._set_window(4.0, 4.0)
+    win0, s0 = tl.window, tl.start
+    _wheel(tl, -120)                                                  # rueda sola: desplaza (hacia delante)
+    assert tl.window == win0 and tl.start > s0
+    s1 = tl.start; _wheel(tl, 120); assert tl.start < s1 and tl.window == win0
+    s2 = tl.start; _wheel(tl, 0, dx=-120); assert tl.start > s2       # gesto horizontal del trackpad: también desplaza
+    s3 = tl.start; _wheel(tl, 120, Qt.ShiftModifier)                  # Mayús + rueda: zoom (acerca)
+    assert tl.window < win0
+    far = tl.window; _wheel(tl, -120, Qt.ShiftModifier); assert tl.window > far
+    _wheel(tl, 0, Qt.ShiftModifier, dx=120); assert tl.window < far * 1.3          # con Mayús macOS manda el giro como horizontal: sigue siendo zoom
+    w.close()

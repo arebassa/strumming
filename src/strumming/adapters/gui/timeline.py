@@ -405,7 +405,7 @@ class Timeline(QWidget):
         if h >= self.HELP_MIN_H:
             edit = "doble clic: añadir · arrastrar flecha: mover · clic dcho.: editar · " if self.edit_strums else ""
             p.drawText(QPointF(6, h - 6),
-                       f"clic: ir · Mayús+arrastrar: bucle · {edit}rueda o ⌘+ ⌘−: zoom · Mayús+rueda o barra: desplazar")
+                       f"clic: ir · Mayús+arrastrar: bucle · {edit}rueda o barra: desplazar · Mayús+rueda o ⌘+ ⌘−: zoom")
 
     def _paint_start_flag(self, p, h):
         t = self._flag_t()
@@ -645,14 +645,15 @@ class Timeline(QWidget):
         self.update()
 
     def wheelEvent(self, e):
+        """Rueda: desplazar. Mayús + rueda: zoom (alrededor del cursor). El gesto horizontal del trackpad también desplaza."""
         d = e.angleDelta()
-        if abs(d.x()) > abs(d.y()):  # gesto horizontal del trackpad -> desplazar
-            self.set_view_start(self.start - d.x() / 120.0 * self.window * 0.1)
+        if e.modifiers() & Qt.ShiftModifier:
+            dy = d.y() or d.x()                          # con Mayús macOS puede girar la rueda a horizontal
+            if dy:
+                self.zoom_by(0.8 if dy > 0 else 1.25, self._t(e.position().x()))
             return
-        if e.modifiers() & Qt.ShiftModifier:  # Mayús + rueda -> desplazar
-            self.set_view_start(self.start - d.y() / 120.0 * self.window * 0.1)
-            return
-        self.zoom_by(0.8 if d.y() > 0 else 1.25, self._t(e.position().x()))
+        dx = d.x() if abs(d.x()) > abs(d.y()) else d.y()
+        self.set_view_start(self.start - dx / 120.0 * self.window * 0.1)
 
     def _chord_menu(self, i, pos):
         m = QMenu(self)

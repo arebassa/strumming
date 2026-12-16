@@ -14,8 +14,8 @@ KEYS = {"Left": "←", "Right": "→", "Up": "↑", "Down": "↓", "Space": "Esp
         "Return": "↩", "Enter": "↩", "Esc": "esc", "Tab": "⇥"}
 # lo que no es una acción de menú: ratón y línea de tiempo (acción, cómo)
 MOUSE = [("Ir a un punto", "clic en la línea de tiempo"), ("Bucle", "⇧ + arrastrar en la línea de tiempo"),
-         ("Añadir un rasgueo", "doble clic en la línea de tiempo"), ("Zoom de la línea de tiempo", "rueda"),
-         ("Desplazar la línea de tiempo", "⇧ + rueda"), ("Fijar el inicio de la canción", "doble clic en el vídeo (Rasgueos)"),
+         ("Añadir un rasgueo", "doble clic en la línea de tiempo"), ("Desplazar la línea de tiempo", "rueda"),
+         ("Zoom de la línea de tiempo", "⇧ + rueda"), ("Fijar el inicio de la canción", "doble clic en el vídeo (Rasgueos)"),
          ("Mover la superposición", "arrastrar sobre el vídeo")]
 
 

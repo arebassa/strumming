@@ -260,7 +260,13 @@ class MainWindow(QMainWindow):
         self.timeline.snap_chords = self.chk_snap.isChecked()
         self._mode_changed()
         m = self.settings.value("workmode", DEFAULT_MODE)
-        self.set_workmode(m if m in dict(WORK_MODES) else DEFAULT_MODE)
+        m = m if m in dict(WORK_MODES) else DEFAULT_MODE
+        self._mode_after_open = None
+        if video:
+            self.set_workmode(m)
+        else:
+            self.set_workmode("ver", remember=False)                # sin vídeo no se puede hacer nada: se enseña «Ver»…
+            self._mode_after_open = m                               # …y al abrir el primero se vuelve al último modo usado
         self.cutter.apply_lock()                                    # sin vídeo, los modos y exportar están desactivados
         if video:
             self.open_video(video)
@@ -395,7 +401,7 @@ class MainWindow(QMainWindow):
         b = self.mode_group.checkedButton()
         return b.property("workmode") if b else DEFAULT_MODE
 
-    def set_workmode(self, key: str):
+    def set_workmode(self, key: str, remember: bool = True):
         if hasattr(self, "cutter") and self.cutter.pending and key != "recortar":
             self.status.setText(CUTS_BLOCKED)                       # con recortes sin aplicar solo se puede recortar
             key = "recortar"
@@ -405,7 +411,9 @@ class MainWindow(QMainWindow):
             for scope, acts in self.mode_only.items():
                 for a_ in acts:
                     a_.setEnabled(key in scope.split("+"))
-        if key != "recortar":
+        if remember:
+            self._mode_after_open = None                            # una elección explícita manda sobre el «último modo»
+        if key != "recortar" and remember:
             self.settings.setValue("workmode", key)                 # la app no arranca en «Recortar»
         self.inspector.setVisible(key != "recortar" and self.btn_panel.isChecked())      # «Recortar» no tiene panel: todo está en la línea de tiempo
         for w, modes in self._panels.items():
@@ -1110,6 +1118,9 @@ class MainWindow(QMainWindow):
         self._sel_seg = -1
         self.video = path
         self.cutter.apply_lock()                                    # ya hay vídeo: se activan los modos
+        if self._mode_after_open is not None:
+            m, self._mode_after_open = self._mode_after_open, None
+            self.set_workmode(m)                                    # el primer vídeo de la sesión: el último modo usado
         self.media_speed = 1.0
         self.speed.setValue(100)
         self.set_media(self.video)
