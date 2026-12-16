@@ -308,3 +308,11 @@ def test_playing_skips_the_removed_segments_so_the_result_can_be_previewed(env, 
     seeks.clear()
     w._on_position(75_000)
     assert paused and seeks == [0.02]                                            # hasta el final no queda nada: para y vuelve al principio del resultado
+
+
+def test_debug_report_includes_the_cuts_and_where_the_playhead_is(env):
+    from strumming.adapters.gui import diagnostics
+    split_at(env, 30); click_strip(env, 50); env["w"].recorte_panel.btn_remove.click()
+    info = diagnostics.collect(env["w"])["recorte"]
+    assert info["modo"] == "recortar" and info["pendientes"] and info["segmentos"][1] == {"inicio": 30.0, "fin": 100.0, "eliminado": True}
+    assert "reproduciendo" in info and "posición_s" in info
