@@ -684,19 +684,19 @@ class OverlayDialog(QDialog):
             """Una página: a la izquierda una pantalla en miniatura donde se elige la posición; a la derecha un formulario de dos columnas
             (texto | control, el control junto a su texto)."""
             f = QFrame(); f.setObjectName("section")
-            page = QHBoxLayout(f); page.setContentsMargins(14, 12, 14, 14); page.setSpacing(28)
+            page = QHBoxLayout(f); page.setContentsMargins(14, 12, 14, 14); page.setSpacing(20)
             # -- posición: una pantalla en miniatura; cada zona es un botón
             left = QVBoxLayout(); left.setSpacing(8)
             left.addWidget(caption("Posición en el vídeo"))
-            screen = QFrame(); screen.setObjectName("screen"); screen.setFixedSize(300, 170); screen.setStyleSheet(SCREEN_CSS)
-            grid = QGridLayout(screen); grid.setContentsMargins(8, 8, 8, 8); grid.setSpacing(4)
+            screen = QFrame(); screen.setObjectName("screen"); screen.setFixedSize(200, 116); screen.setStyleSheet(SCREEN_CSS)
+            grid = QGridLayout(screen); grid.setContentsMargins(6, 6, 6, 6); grid.setSpacing(3)
             group = QButtonGroup(self); group.setExclusive(True)
             for i, (name, arrow, text) in enumerate(zip(ANCHORS, ANCHOR_ARROWS, ANCHOR_NAMES)):
                 b = QPushButton(arrow); b.setCheckable(True); b.setToolTip(text); b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
                 b.setProperty("anchor", name); group.addButton(b); grid.addWidget(b, i // 3, i % 3)
             group.buttonClicked.connect(lambda *_a, k=el.key: self._anchor_clicked(k))
             self.groups[el.key] = group
-            hint = QLabel(); hint.setWordWrap(True); hint.setObjectName("hint"); hint.setFixedWidth(300)
+            hint = QLabel(); hint.setWordWrap(True); hint.setObjectName("hint"); hint.setFixedWidth(200)
             self.free_hint[el.key] = hint
             left.addWidget(screen); left.addWidget(hint); left.addStretch(1)
             # -- formulario
@@ -722,10 +722,10 @@ class OverlayDialog(QDialog):
             block("Aspecto")
             for name, text, lo, hi in (("size", "Tamaño", 30, 400), ("opacity", "Opacidad", 10, 100), ("margin", "Margen", 0, 15)):
                 field = el.prefix + name
-                sl = self._slider(lo, hi); sl.valueChanged.connect(self._changed); sl.setFixedWidth(180)
-                lb = QLabel(); lb.setMinimumWidth(44)
+                sl = self._slider(lo, hi); sl.valueChanged.connect(self._changed); sl.setFixedWidth(130)
+                lb = QLabel(); lb.setMinimumWidth(40)
                 self.sliders[field], self.lbl[field] = sl, lb
-                box = QWidget(); h = QHBoxLayout(box); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(10); h.addWidget(sl); h.addWidget(lb)
+                box = QWidget(); h = QHBoxLayout(box); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(8); h.addWidget(sl); h.addWidget(lb)
                 pair(text, box)
             bgc = checkbox(el.prefix + "background", "Fondo oscuro"); self.chk[el.prefix + "background"] = bgc
             pair(bgc, color_button(el.prefix + "text_color"))
