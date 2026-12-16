@@ -9,6 +9,10 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+### Cambiado
+- **Línea de tiempo: arrastrar la línea de reproducción.** Al pulsar en un hueco de la línea de tiempo y arrastrar, la línea roja sigue al ratón hacia
+  delante y hacia atrás (antes solo saltaba al hacer clic). Pulsar sobre un rasgueo o un acorde sigue funcionando como antes.
+
 ### Añadido
 - **Modo «Recortar»** (antes de «Ralentizar», Ctrl+8): quita el principio, el final o un trozo del medio de un vídeo antes de trabajar con él. «Dividir aquí»
   (Ctrl+B) parte el vídeo en el cursor; un clic en la franja de arriba de la línea de tiempo elige un segmento o una división; Supr (o el botón) elimina el

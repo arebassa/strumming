@@ -502,8 +502,7 @@ class Timeline(QWidget):
             if e.button() == Qt.LeftButton:
                 self.cut_sel = self._cut_at(e.position().x())
                 self.cutSelected.emit()
-                self.follow = True
-                self.seekRequested.emit(max(0.0, min(t, self.duration)))
+                self._start_seek(t)
                 self.update()
             return
         if e.button() == Qt.LeftButton and not (e.modifiers() & Qt.ShiftModifier) and self._on_flag(e.position().x(), y):
@@ -529,8 +528,7 @@ class Timeline(QWidget):
                 elif self.edit_chords:
                     self.add_chord_at(t)
                 else:
-                    self.follow = True
-                    self.seekRequested.emit(max(0.0, min(t, self.duration)))
+                    self._start_seek(t)
             return
         if e.button() == Qt.RightButton:
             i = self._hit(e.position().x())
@@ -548,8 +546,13 @@ class Timeline(QWidget):
         if i >= 0:
             self._drag = ("strum", i)
         else:
-            self.follow = True
-            self.seekRequested.emit(max(0.0, min(t, self.duration)))
+            self._start_seek(t)
+
+    def _start_seek(self, t: float) -> None:
+        """Clic en un hueco: la línea de reproducción va ahí, y mientras se mantiene pulsado la línea sigue al ratón (hacia delante y hacia atrás)."""
+        self.follow = True
+        self._drag = ("seek", None)
+        self.seekRequested.emit(max(0.0, min(t, self.duration)))
 
     MANUAL_TIP = "✎ Rasgueo corregido o añadido a mano. Se conserva al reanalizar con «Reanalizar»."
 
@@ -568,6 +571,9 @@ class Timeline(QWidget):
             return
         t = max(0.0, min(self._t(e.position().x()), self.duration))
         kind, v = self._drag
+        if kind == "seek":
+            self.seekRequested.emit(t)
+            return
         if kind == "loop":
             self.loop = (min(v, t), max(v, t))
         elif kind == "chord":
@@ -589,6 +595,8 @@ class Timeline(QWidget):
             return
         kind, v = self._drag
         self._drag = None
+        if kind == "seek":
+            return
         if kind == "loop":
             a, b = self.loop
             self.loop = (a, b) if b - a > 0.15 else None
