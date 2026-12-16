@@ -873,6 +873,7 @@ class MainWindow(QMainWindow):
         if self._settings_win is None:
             a = self.analysis
             self._overlay_dlg = OverlayDialog(self.vv, self)
+            overlay_pages, bar_combo, overlay_reset = self._overlay_dlg.detach_pages()
             self._click_dlg = ClickDialog(self._click_settings() or ClickSettings.default(), has_grid=bool(a and a.grid), parent=self)
             self._overlay_dlg.chk_enabled.toggled.connect(self.chk_overlay.setChecked)
             self._overlay_dlg.chk["chord_next"].toggled.connect(self._sync_next_checkbox)
@@ -881,9 +882,9 @@ class MainWindow(QMainWindow):
             d.previewRequested.connect(self._play_sound)
             d.resetRequested.connect(lambda: (self._click_reset(), self._sync_click_tab()))
             d.defaultRequested.connect(self._click_make_default)
-            self._settings_win = SettingsWindow(self._overlay_dlg, d, self)
+            self._settings_win = SettingsWindow(overlay_pages, bar_combo, overlay_reset, d, self)
             self._settings_win.finished.connect(lambda _: self.chk_overlay.setChecked(self.overlay_cfg.enabled))
-            self._settings_win.tabs.currentChanged.connect(lambda _: self._sync_click_tab())
+            self._settings_win.pageChanged.connect(lambda k: self._sync_click_tab() if k == "clic" else None)
         return self._settings_win
 
     def _sync_click_tab(self) -> None:

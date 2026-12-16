@@ -672,6 +672,7 @@ class OverlayDialog(QDialog):
 
         def caption(text):
             l = QLabel(text.upper()); l.setStyleSheet("color:#8d919b;font-size:11px;font-weight:600;letter-spacing:1px;")
+            l.setContentsMargins(0, 14, 0, 2)                    # aire entre bloques: el título pertenece al bloque de debajo
             return l
 
         def card(el: Element) -> QFrame:
@@ -716,8 +717,10 @@ class OverlayDialog(QDialog):
                 v.addLayout(fl)
             if el.details:
                 v.addWidget(caption("Qué se ve"))
-            for field, text in el.details:
-                c = checkbox(field, text); self.chk[field] = c; v.addWidget(c)
+            dg = QGridLayout(); dg.setHorizontalSpacing(24); dg.setVerticalSpacing(2)
+            for i, (field, text) in enumerate(el.details):
+                c = checkbox(field, text); self.chk[field] = c; dg.addWidget(c, i // 2, i % 2)
+            v.addLayout(dg)
             for field, text in el.extra_colors:
                 r = QHBoxLayout(); r.addWidget(QLabel(text + ":"), 1); r.addWidget(color_button(field)); v.addLayout(r)
             v.addStretch(1)
@@ -737,13 +740,24 @@ class OverlayDialog(QDialog):
         lay = QVBoxLayout(self); lay.setContentsMargins(16, 14, 16, 12); lay.setSpacing(12)
         lay.addWidget(cards); lay.addLayout(br)
         row = QHBoxLayout()
-        reset = QPushButton("Restablecer"); reset.clicked.connect(self._reset)
+        self.btn_reset = QPushButton("Restablecer"); self.btn_reset.clicked.connect(self._reset)
         self.btn_close = QPushButton("Cerrar"); self.btn_close.clicked.connect(self.accept)
-        row.addWidget(reset); row.addStretch(); row.addWidget(self.btn_close)
+        row.addWidget(self.btn_reset); row.addStretch(); row.addWidget(self.btn_close)
         lay.addLayout(row)
 
         self._clicked_anchor = None
         self._load_into_widgets()
+
+    def detach_pages(self):
+        """Saca los contenidos para mostrarlos en la ventana «Ajustes»: ([(clave, título, página)], selector de botonera, botón «Restablecer»). Deja este diálogo vacío."""
+        pages = []
+        for el in ELEMENTS:
+            title = self.tabs.tabText(0); w = self.tabs.widget(0); self.tabs.removeTab(0)
+            for t in w.findChildren(QLabel, "sectionTitle"):
+                t.hide()                                         # el título ya es el de la página
+            pages.append((el.key, title, w))
+        self.hide()
+        return pages, self.cmb_bar, self.btn_reset
 
     @staticmethod
     def _slider(lo, hi):

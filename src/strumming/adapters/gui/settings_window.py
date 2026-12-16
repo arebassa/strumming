@@ -1,28 +1,113 @@
-"""Ventana «Ajustes» (el engranaje de la barra superior): una sola ventana con las pestañas «Superposición» y «Clic».
+"""Ventana «Ajustes» (el engranaje de la barra superior): una barra lateral y, a la derecha, la página elegida.
 
-Es una vista pura: recibe los dos diálogos ya construidos y los muestra como pestañas (sin su botón «Cerrar» propio, la ventana tiene el suyo).
-No es la ventana de «Preferencias…» (⌘,), que guarda lo de toda la aplicación (la carpeta de proyectos)."""
+Vista pura: recibe las páginas ya construidas. No es la ventana de «Preferencias…» (⌘,), que guarda lo de toda la aplicación (la carpeta de proyectos).
+
+La barra lateral tiene dos tipos de fila que se distinguen a simple vista: un **grupo** (título pequeño en mayúsculas, no se puede pulsar) con sus páginas
+sangradas debajo, y las **páginas sueltas** (sin sangría, bajo una línea)."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QPushButton, QTabWidget, QVBoxLayout
+from typing import Optional
 
-TABS = ("superposicion", "clic")
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtWidgets import (QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QScrollArea,
+                               QStackedWidget, QVBoxLayout, QWidget)
+
+CSS = """
+QListWidget#settingsside { background: #1c1d21; border: none; border-right: 1px solid #2f3138; outline: none; padding: 10px 0; }
+QListWidget#settingsside::item { color: #b4b8c2; padding: 0 18px; border-left: 3px solid transparent; }
+QListWidget#settingsside::item:hover { background: #26282d; }
+QListWidget#settingsside::item:selected { background: rgba(255,255,255,18); color: #ffffff; border-left: 3px solid #3b78f0; }
+QLabel#pageTitle { color: #f2f3f5; font-size: 20px; font-weight: 600; }
+QLabel#pageHint { color: #8d919b; }
+QFrame#section { background: transparent; border: none; }
+QScrollArea#settingspage { background: transparent; border: none; }
+QScrollArea#settingspage > QWidget > QWidget { background: transparent; }
+"""
+
+GROUP_ROW, PAGE_ROW, SEPARATOR_ROW = 34, 34, 21
 
 
 class SettingsWindow(QDialog):
-    def __init__(self, overlay: QDialog, click: QDialog, parent=None):
+    pageChanged = Signal(str)
+
+    def __init__(self, overlay_pages, bar_combo: QComboBox, overlay_reset: QPushButton, click: QWidget, parent=None):
+        """`overlay_pages`: [(clave, título, widget)] de la superposición (uno por elemento); `click`: el diálogo del clic, que se muestra como página."""
         super().__init__(parent)
         self.setWindowTitle("Ajustes")
-        self.tabs = QTabWidget()
-        for key, dlg, label in (("superposicion", overlay, "Superposición"), ("clic", click, "Clic")):
-            dlg.setWindowFlags(Qt.Widget)                # un diálogo dentro de una pestaña deja de ser una ventana
-            dlg.btn_close.hide()
-            self.tabs.addTab(dlg, label)
+        self.setStyleSheet(CSS)
+        self.resize(1000, 680)
+        self.keys: list[str] = []                       # clave de cada página, en el orden de la pila
+        self.titles: dict[str, str] = {}
+        self.stack = QStackedWidget()
+        self.side = QListWidget(); self.side.setObjectName("settingsside"); self.side.setFixedWidth(200)
+        self._row_of: dict[str, int] = {}
+        self._key_at: dict[int, str] = {}
+        self.overlay_keys = [k for k, _t, _w in overlay_pages]
+
+        self._group("SUPERPOSICIÓN")
+        for key, title, w in overlay_pages:
+            self._page(key, title, w, indent=True)
+        self._separator()
+        click.setWindowFlags(Qt.Widget); click.btn_close.hide(); click.setMinimumWidth(560)
+        self._page("clic", "Clic", click, indent=False)
+        bar = QWidget(); bl = QVBoxLayout(bar); bl.setContentsMargins(0, 0, 0, 0)
+        row = QHBoxLayout(); row.addWidget(QLabel("Cuándo se ve:")); row.addWidget(bar_combo); row.addStretch(1)
+        bl.addLayout(row); bl.addStretch(1)
+        self._page("botonera", "Botonera sobre el vídeo", bar, indent=False, hint="Los botones que aparecen sobre el vídeo para ajustar la superposición.")
+
+        self.btn_reset = overlay_reset
         self.btn_close = QPushButton("Cerrar"); self.btn_close.setDefault(True); self.btn_close.clicked.connect(self.accept)
-        foot = QHBoxLayout(); foot.setContentsMargins(0, 0, 4, 12); foot.addStretch(1); foot.addWidget(self.btn_close)
-        lay = QVBoxLayout(self); lay.setContentsMargins(12, 12, 12, 0); lay.setSpacing(8)
-        lay.addWidget(self.tabs, 1); lay.addLayout(foot)
+        foot = QHBoxLayout(); foot.setContentsMargins(16, 8, 16, 12)
+        foot.addWidget(self.btn_reset); foot.addStretch(1); foot.addWidget(self.btn_close)
+        body = QHBoxLayout(); body.setContentsMargins(0, 0, 0, 0); body.setSpacing(0)
+        body.addWidget(self.side); body.addWidget(self.stack, 1)
+        lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(0)
+        lay.addLayout(body, 1); lay.addLayout(foot)
+        self.side.currentRowChanged.connect(self._row_changed)
+        self.show_tab(self.keys[0])
+
+    # ---- construcción de la barra lateral ----
+    def _group(self, text: str) -> None:
+        it = QListWidgetItem(text); it.setFlags(Qt.NoItemFlags)
+        f = it.font(); f.setPointSize(9); f.setBold(True); it.setFont(f); it.setForeground(Qt.darkGray)
+        it.setSizeHint(QSize(0, GROUP_ROW)); self.side.addItem(it)
+
+    def _separator(self) -> None:
+        it = QListWidgetItem(); it.setFlags(Qt.NoItemFlags); it.setSizeHint(QSize(0, SEPARATOR_ROW)); self.side.addItem(it)
+        line = QFrame(); line.setFixedHeight(1); line.setStyleSheet("background:#2f3138;")
+        holder = QWidget(); hl = QVBoxLayout(holder); hl.setContentsMargins(18, 10, 18, 10); hl.addWidget(line)
+        self.side.setItemWidget(it, holder)
+
+    def _page(self, key: str, title: str, content: QWidget, indent: bool, hint: Optional[str] = None) -> None:
+        it = QListWidgetItem(("      " if indent else "") + title)               # la sangría distingue las páginas de un grupo de las sueltas
+        it.setSizeHint(QSize(0, PAGE_ROW)); self.side.addItem(it)
+        row = self.side.row(it)
+        self._row_of[key], self._key_at[row] = row, key
+        self.keys.append(key); self.titles[key] = title
+        head = QLabel(title); head.setObjectName("pageTitle")
+        page = QWidget(); pl = QVBoxLayout(page); pl.setContentsMargins(28, 22, 28, 12); pl.setSpacing(6)
+        pl.addWidget(head)
+        if hint:
+            h = QLabel(hint); h.setObjectName("pageHint"); h.setWordWrap(True); pl.addWidget(h)
+        pl.addWidget(content); content.show(); pl.addStretch(1)
+        sa = QScrollArea(); sa.setObjectName("settingspage"); sa.setWidgetResizable(True); sa.setWidget(page)
+        sa.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)           # si un compás tiene muchos huecos, la página se desplaza en vez de cortarse
+        self.stack.addWidget(sa)
+
+    # ---- navegación ----
+    def _row_changed(self, row: int) -> None:
+        key = self._key_at.get(row)
+        if key is None:
+            return
+        self.stack.setCurrentIndex(self.keys.index(key))
+        self.btn_reset.setVisible(key in self.overlay_keys)         # restablece la superposición; el clic tiene su propio «Restablecer»
+        self.pageChanged.emit(key)
+
+    def current_key(self) -> str:
+        return self.keys[self.stack.currentIndex()]
 
     def show_tab(self, key: str) -> None:
-        self.tabs.setCurrentIndex(TABS.index(key) if key in TABS else 0)
+        """Abre la página `key` («superposicion» es la primera de ese grupo)."""
+        key = self.overlay_keys[0] if key == "superposicion" else key
+        if key in self._row_of:
+            self.side.setCurrentRow(self._row_of[key])

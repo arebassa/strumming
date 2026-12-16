@@ -248,7 +248,8 @@ def test_overlay_settings_have_a_tab_for_the_section(win):
     w = win
     w.open_overlay_settings()
     d = w._overlay_dlg
-    assert [d.tabs.tabText(i) for i in range(d.tabs.count())] == ["Metrónomo", "Acordes", "Velocidad", "Sección"]
+    sw = w._settings_win
+    assert [sw.titles[k] for k in sw.overlay_keys] == ["Metrónomo", "Acordes", "Velocidad", "Sección"]
     d.chk["show_section"].setChecked(False); assert not w.overlay_cfg.show_section
     d.sliders["section_size"].setValue(200); assert w.overlay_cfg.section_size == 200
 

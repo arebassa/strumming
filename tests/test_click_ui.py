@@ -141,10 +141,10 @@ def test_entry_points_menu_and_bar(tmp_path, monkeypatch):
     w.show()
     acts["Ajustes del clic…"].trigger()
     win = w._settings_win
-    assert win.isVisible() and win.tabs.currentIndex() == 1 and w._click_dlg.has_grid           # el atajo del menú abre Ajustes en la pestaña Clic
+    assert win.isVisible() and win.current_key() == "clic" and w._click_dlg.has_grid           # el atajo del menú abre Ajustes en la pestaña Clic
     w.btn_settings.click()
-    assert w._settings_win is win and win.tabs.currentIndex() == 0                               # el engranaje: la misma ventana, en Superposición
-    acts["Ajustes de la superposición…"].trigger(); assert win.tabs.currentIndex() == 0
+    assert w._settings_win is win and win.current_key() == "metro"                               # el engranaje: la misma ventana, en Superposición
+    acts["Ajustes de la superposición…"].trigger(); assert win.current_key() == "metro"
     assert w.chk_metro.contextMenuPolicy() != Qt.CustomContextMenu                               # el clic derecho del botón del clic ya no abre ajustes
     win.close()
     assert acts["Clic (metrónomo sonoro)"].isChecked() == w.chk_metro.isChecked()
@@ -167,8 +167,8 @@ def test_settings_window_has_two_tabs_and_follows_the_open_song(tmp_path):
     w = make_window(tmp_path); w.show()
     w.open_settings_window()
     win = w._settings_win
-    assert win.windowTitle() == "Ajustes" and [win.tabs.tabText(i) for i in range(win.tabs.count())] == ["Superposición", "Clic"]
-    assert not win.isModal() and not w._overlay_dlg.btn_close.isVisibleTo(win) and not w._click_dlg.btn_close.isVisibleTo(win)   # un solo «Cerrar»
+    assert win.windowTitle() == "Ajustes" and [win.titles[k] for k in win.keys] == ["Metrónomo", "Acordes", "Velocidad", "Sección", "Clic", "Botonera sobre el vídeo"]
+    assert not win.isModal() and not w._click_dlg.btn_close.isVisibleTo(win)   # un solo «Cerrar»
     win.show_tab("clic")
     assert w._click_dlg.has_grid
     from strumming.domain.models import Analysis
