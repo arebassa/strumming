@@ -18,8 +18,8 @@ def atempo_chain(speed: float) -> str:
 
 class FFmpegAtempo:
     name = "ffmpeg-atempo"
-    label = "ffmpeg atempo (más simple)"
-    tip = "Más rápido y sin instalar nada más, pero con peor calidad en los transitorios (rasgueos)."
+    label = "Simple"
+    tip = "Más rápido, pero con peor calidad en los golpes (rasgueos)."
 
     def stretch(self, wav_in: Path, wav_out: Path, speed: float) -> None:
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(wav_in), "-filter:a", atempo_chain(speed),

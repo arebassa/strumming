@@ -139,7 +139,7 @@ def test_full_export_from_the_window(tone_video, tmp_path, monkeypatch):
     app, w = window_with_overlays(tone_video, tmp_path, monkeypatch)
     with_ov, without = tmp_path / "con.mp4", tmp_path / "sin.mp4"
     w.start_export(with_ov, 0.5, 0.0, None, None, True, True)
-    assert w._worker is not None and w.tasks.active and not w.tasks.blocking          # la exportación se ve como píldora: el vídeo sigue disponible
+    assert w._worker is not None and w.tasks.active          # la exportación se ve en el overlay del vídeo
     assert wait_idle(app, w) and with_ov.exists()
     w.start_export(without, 0.5, 0.0, None, None, False, False)
     assert wait_idle(app, w) and without.exists()

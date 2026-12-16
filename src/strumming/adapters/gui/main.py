@@ -1590,7 +1590,7 @@ class MainWindow(QMainWindow):
             self.set_media(self.video, int(pos * 1000))
             self._update_speed_ui()
             return
-        self._busy("Renderizando a %d %%…" % self.speed.value(), f"Renderizando a {self.speed.value()} %", blocking=True,
+        self._busy("Renderizando a %d %%…" % self.speed.value(), f"Renderizando a {self.speed.value()} %",
                    cancel=lambda: self.cancel_worker("Renderizado cancelado."))
         w = SlowWorker(self.video, speed, bootstrap.services(), quality=self.quality)
         w.progress.connect(lambda m, f: (self.status.setText(m), self.tasks.progress(m, None if f < 0 else f)))
@@ -1640,10 +1640,10 @@ class MainWindow(QMainWindow):
         self.status.setText(f"Caché vaciada ({n} archivos)")
 
     # ---------- estado ----------
-    def _busy(self, msg, title: str, blocking: bool = False, cancel=None):
+    def _busy(self, msg, title: str, cancel=None):
         """Empieza una tarea larga: el mensaje del pie y su progreso sobre el vídeo (PRD 0014)."""
         self.status.setText(msg)
-        self.tasks.begin(title, blocking, cancel)
+        self.tasks.begin(title, cancel)
         for w in (self.btn_analyze, self.btn_reanalyze, self.btn_apply, self.btn_roi):
             w.setEnabled(False)
 

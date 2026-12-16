@@ -192,7 +192,7 @@ class ProjectsController:
             w.status.setText("Ya hay un paquete en marcha.")
             return
         worker = PackageWorker(job, phase, w)
-        w.tasks.begin(title, False, cancel=worker.cancel)
+        w.tasks.begin(title, cancel=worker.cancel)
         worker.progress.connect(lambda m, f: (w.status.setText(m), w.tasks.progress(m, f)))
         worker.done.connect(lambda out: (self._package_finished(), on_done(out)))
         worker.failed.connect(lambda msg: (self._package_finished(), QMessageBox.warning(w, "Strumming", msg)))

@@ -7,10 +7,10 @@ HITL = necesita que una persona lo juzgue; se deja implementado pero **sin valid
 | # | Fase | Tipo | Bloqueada por | Historias | Estado |
 |---|------|------|---------------|-----------|--------|
 | 1 | El fotograma no desaparece al cambiar de vídeo | AFK | — | 17 | Hecha y probada (reproductor real) |
-| 2 | Overlay bloqueante con el recorte como primera tarea | HITL | — | 1–8, 11, 12, 14 (parcial), 15, 16, 18 | Hecha y probada. **Sin validar a ojo** |
-| 3 | Render lento: porcentaje real, cancelar y overlay bloqueante | AFK | 2 | 3, 6, 7, 13, 14 | Hecha y probada (ffmpeg real) |
-| 4 | Píldora discreta: análisis (con cancelar de verdad) y exportar el vídeo | HITL | 2 | 5, 6, 9, 10, 14 | Hecha y probada. **Sin validar a ojo** |
-| 5 | Píldora en stems y paquetes | AFK | 4 | 9, 10, 14 | Hecha y probada |
+| 2 | Overlay sobre el vídeo con el recorte como primera tarea | HITL | — | 1–8, 11, 12, 14 (parcial), 15, 16, 18 | Hecha y probada. **Sin validar a ojo** |
+| 3 | Render lento: porcentaje real, cancelar y overlay | AFK | 2 | 3, 6, 7, 13, 14 | Hecha y probada (ffmpeg real) |
+| 4 | Análisis (con cancelar de verdad) y exportar el vídeo en el mismo overlay | HITL | 2 | 5, 6, 9, 10, 14 | Hecha y probada. **Sin validar a ojo** |
+| 5 | Stems y paquetes en el mismo overlay | AFK | 4 | 9, 10, 14 | Hecha y probada |
 
 ---
 
@@ -32,13 +32,13 @@ None - can start immediately
 
 ---
 
-## 2. Overlay bloqueante con el recorte como primera tarea
+## 2. Overlay sobre el vídeo con el recorte como primera tarea
 
 ### Parent
 `docs/prd/0014-progreso-de-tareas-largas.md`
 
 ### What to build
-El componente de overlay sobre el área del vídeo y el punto único de la ventana donde empieza y acaba una tarea larga, con el retraso de ~0,4 s. Modo bloqueante: pausa el vídeo, capa oscura, anillo con
+El componente de overlay sobre el área del vídeo y el punto único de la ventana donde empieza y acaba una tarea larga, con el retraso de ~0,4 s. Pausa el vídeo, capa oscura, anillo con
 el porcentaje real (o girando sin número hasta el primer dato), título, fase y «Cancelar». «Crear el vídeo recortado» pasa a usarlo, y su progreso deja de depender de la barra del panel. Si la tarea falla
 o se cancela, el overlay desaparece y salen los avisos de siempre. El informe de depuración dice la tarea en curso y su fracción.
 
@@ -53,54 +53,54 @@ None - can start immediately
 
 ---
 
-## 3. Render lento: porcentaje real, cancelar y overlay bloqueante
+## 3. Render lento: porcentaje real, cancelar y overlay
 
 ### Parent
 `docs/prd/0014-progreso-de-tareas-largas.md`
 
 ### What to build
-El render a otra velocidad informa de un porcentaje real (progreso de ffmpeg repartido entre vídeo y audio), se puede cancelar sin dejar ficheros a medias ni caché a medias, y usa el overlay bloqueante. Se
+El render a otra velocidad informa de un porcentaje real (progreso de ffmpeg repartido entre vídeo y audio), se puede cancelar sin dejar ficheros a medias ni caché a medias, y usa el overlay. Se
 quita la barra indeterminada del panel Ralentizar.
 
 ### Acceptance criteria
 - [ ] El progreso crece de 0 a ~1 con un vídeo sintético y ffmpeg real.
 - [ ] Cancelar para el proceso y no deja `.part` ni entrada de caché.
-- [ ] El render lento muestra el overlay bloqueante con su %, y la barra antigua desaparece.
+- [ ] El render lento muestra el overlay con su %, y la barra antigua desaparece.
 
 ### Blocked by
 - 2
 
 ---
 
-## 4. Píldora discreta: análisis (con cancelar de verdad) y exportar el vídeo
+## 4. Análisis (con cancelar de verdad) y exportar el vídeo en el mismo overlay
 
 ### Parent
 `docs/prd/0014-progreso-de-tareas-largas.md`
 
 ### What to build
-El modo píldora: una esquina del área del vídeo con anillo pequeño, % y «Cancelar», sin bloquear el vídeo ni la línea de tiempo. El análisis y la exportación del vídeo con la superposición lo usan. El análisis
+El análisis y la exportación del vídeo con la superposición usan el mismo overlay. El análisis
 pasa a poder cancelarse de verdad (comprueba la cancelación entre fotogramas).
 
 ### Acceptance criteria
-- [ ] Durante el análisis y la exportación el vídeo se puede seguir moviendo y reproduciendo, y la píldora muestra el %.
+- [ ] Durante el análisis y la exportación se ve el mismo overlay con su %.
 - [ ] Cancelar el análisis para el cálculo y no cambia el análisis que había.
-- [ ] Sale en la esquina del área del vídeo aunque el vídeo esté oculto.
+- [ ] Sale cubriendo el área del vídeo aunque el vídeo esté oculto.
 
 ### Blocked by
 - 2
 
 ---
 
-## 5. Píldora en stems y paquetes
+## 5. Stems y paquetes en el mismo overlay
 
 ### Parent
 `docs/prd/0014-progreso-de-tareas-largas.md`
 
 ### What to build
-Preparar los stems de Práctica y exportar o importar un paquete usan la píldora, y se quitan las barras propias (la del panel de Práctica incluida). El pie queda solo para mensajes. Los paquetes, que se hacían en el hilo principal y sin avance, pasan a un trabajo en segundo plano con progreso por bytes y cancelación.
+Preparar los stems de Práctica y exportar o importar un paquete usan el mismo overlay, y se quitan las barras propias (la del panel de Práctica incluida). El pie queda solo para mensajes. Los paquetes, que se hacían en el hilo principal y sin avance, pasan a un trabajo en segundo plano con progreso por bytes y cancelación.
 
 ### Acceptance criteria
-- [ ] Los stems y los paquetes muestran la píldora con su % (o girando si no hay dato) y «Cancelar» funciona.
+- [ ] Los stems y los paquetes muestran el overlay con su % (o girando si no hay dato) y «Cancelar» funciona.
 - [ ] No queda ninguna barra de progreso antigua en los paneles.
 
 ### Blocked by

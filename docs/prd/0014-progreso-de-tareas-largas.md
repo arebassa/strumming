@@ -13,10 +13,8 @@ fotograma del vídeo desaparece y se queda en negro hasta que le doy al play.
 ## Solution
 
 Las **tareas largas** se ven sobre el vídeo con un anillo de progreso que gira, el porcentaje real en el centro, el nombre de la tarea, la fase en pequeño y un botón
-«Cancelar». Hay dos formas:
-
-- **Bloqueante** (render lento y recorte, que cambian el vídeo con el que trabajo): el vídeo se pausa, se oscurece y no se puede usar hasta que acaba.
-- **Píldora discreta** en una esquina del área del vídeo (análisis, exportar el vídeo, stems, paquetes): el vídeo sigue disponible.
+«Cancelar». Es **igual para todas** (tras probarlo, la píldora discreta que se diseñó para las que no cambian el vídeo se descartó: dos formas distintas no eran
+coherentes): el vídeo se pausa, se oscurece y no se puede usar hasta que acaba. En la interfaz no se nombran las herramientas internas (Rubber Band, ffmpeg…).
 
 Solo aparece si la tarea tarda más de unos 0,4 s. Cancelar para de verdad y no deja ficheros a medias. Y tras cambiar de vídeo el reproductor se queda en pausa mostrando el
 fotograma.
@@ -29,10 +27,10 @@ fotograma.
 4. Como guitarrista, quiero ver el nombre de la tarea y la fase en que está («Ralentizando vídeo y estirando el audio…»).
 5. Como guitarrista, quiero un botón «Cancelar» en el propio overlay.
 6. Como guitarrista, quiero que cancelar pare la tarea de verdad (el análisis y el render lento incluidos) y no deje ficheros a medias.
-7. Como guitarrista, quiero que el render lento y el recorte muestren un overlay que oscurece y bloquea el vídeo, porque mientras duran no hay nada útil que hacer con él.
-8. Como guitarrista, quiero que al empezar una tarea bloqueante el vídeo se pause.
-9. Como guitarrista, quiero que el análisis, la exportación y los stems se vean como una píldora discreta en una esquina, para seguir viendo el vídeo y usando la línea de tiempo.
-10. Como guitarrista, quiero que la píldora salga también cuando el vídeo está oculto (Práctica sin vídeo), en la esquina del área del vídeo.
+7. Como guitarrista, quiero que todas las tareas largas se vean con el mismo overlay, que oscurece y bloquea el vídeo, para que la app sea coherente.
+8. Como guitarrista, quiero que al empezar una tarea el vídeo se pause.
+9. Como guitarrista, quiero que no aparezca en la interfaz ningún nombre de herramienta interna (Rubber Band, ffmpeg, Demucs…), para que la app se vea profesional.
+10. Como guitarrista, quiero que el overlay salga también cuando el vídeo está oculto (Práctica sin vídeo), cubriendo el área del vídeo.
 11. Como guitarrista, quiero que las tareas rápidas (menos de ~0,4 s) no muestren nada, para que no parpadee.
 12. Como guitarrista, quiero que el anillo gire sin número hasta que llegue el primer dato de progreso.
 13. Como guitarrista, quiero que el render lento muestre un porcentaje real, leído de ffmpeg y repartido entre vídeo y audio.
@@ -44,12 +42,11 @@ fotograma.
 
 ## Implementation Decisions
 
-- **Interfaz:** un componente de vista (`ProgressOverlay`) que cuelga del área del vídeo y se dibuja encima: modo bloqueante (capa oscura, anillo grande, título, fase, «Cancelar», come los
-  clics del vídeo) y modo píldora (esquina, anillo pequeño, % y «Cancelar»). Solo conoce lo que le dan: título, fase, fracción (o ninguna) y modo; emite «cancelar». Es una vista pura (sin
+- **Interfaz:** un componente de vista (`ProgressOverlay`) que cuelga del área del vídeo y se dibuja encima (capa oscura, anillo grande, título, fase, «Cancelar»; come los
+  clics del vídeo). Una sola forma para todas las tareas. Solo conoce lo que le dan: título, fase, fracción (o ninguna) y modo; emite «cancelar». Es una vista pura (sin
   importar `bootstrap` ni aplicación).
-- **Controlador:** la ventana tiene un único sitio donde empieza y acaba una tarea larga (hoy `_busy`/`_idle` repartidos); él arranca el temporizador de ~0,4 s, enseña el overlay en el modo
-  que toque, le pasa el progreso, lo quita al terminar, falla o cancelar, y pausa el vídeo si es bloqueante. Los trabajos existentes (hilos) siguen emitiendo `progress(texto, fracción)`.
-- **Qué es bloqueante:** renderizar a otra velocidad y crear el vídeo recortado. **Píldora:** analizar, exportar el vídeo con la superposición, preparar stems, exportar/importar paquetes.
+- **Controlador:** la ventana tiene un único sitio donde empieza y acaba una tarea larga (hoy `_busy`/`_idle` repartidos); él arranca el temporizador de ~0,4 s, enseña el overlay, le pasa el progreso, lo quita al terminar, falla o cancelar, y pausa el vídeo. Los trabajos existentes (hilos) siguen emitiendo `progress(texto, fracción)`.
+- **Textos:** las fases de las tareas y las etiquetas de los motores de audio y de tempo no nombran herramientas («Alta calidad», «Simple», «Por el audio»); los mensajes de error empiezan por «No se pudo…».
 - **Render lento:** pasa a leer el progreso de ffmpeg (`-progress pipe:1`, como el recorte) y reparte el tiempo entre vídeo y audio; cancelación con el mismo mecanismo que el recorte. Hace falta una
   señal de progreso numérico en el caso de uso (hoy solo informa de la fase) y un evento de cancelación.
 - **Análisis:** debe poder cancelarse de verdad (hoy solo descarta el resultado): el trabajo comprueba la cancelación entre fotogramas y para.
@@ -60,8 +57,8 @@ fotograma.
 ## Testing Decisions
 
 - Un buen test comprueba lo visible (hay overlay, en qué modo, qué porcentaje, qué hace «Cancelar», qué queda en disco), no cómo se pinta.
-- **Vista (sin pantalla):** aparece solo tras el retraso; modo bloqueante vs píldora; porcentaje y anillo sin número al principio; «Cancelar» emite la señal; el bloqueante come los clics.
-- **Ventana:** el recorte y el render lento muestran el bloqueante y pausan; análisis/exportación/stems muestran la píldora y el vídeo se puede seguir moviendo; tareas rápidas no muestran nada; un fallo
+- **Vista (sin pantalla):** aparece solo tras el retraso; porcentaje y anillo sin número al principio; «Cancelar» emite la señal; la capa come los clics.
+- **Ventana:** todas las tareas muestran el mismo overlay y pausan el vídeo; una prueba comprueba que ninguna fase ni etiqueta nombra herramientas; tareas rápidas no muestran nada; un fallo
   lo quita y avisa.
 - **Render lento y análisis (ffmpeg y datos reales pequeños):** el progreso crece hasta ~1, cancelar para y no deja `.part` ni caché a medias.
 - **Reproductor real:** tras cambiar de vídeo llega al menos un fotograma al receptor de vídeo sin pulsar play (el fallo del fotograma negro).
@@ -72,6 +69,7 @@ fotograma.
 - Estimar el tiempo que queda.
 - Tareas en cola o varias a la vez (la ventana ya admite una).
 - Cambiar qué hace cada tarea más allá de su progreso y su cancelación.
+- Los mensajes de «falta un componente» del arranque, que sí dicen qué instalar.
 - Notificaciones del sistema al terminar.
 
 ## Further Notes

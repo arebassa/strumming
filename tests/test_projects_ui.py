@@ -310,7 +310,7 @@ def test_size_text():
     assert finder.size_text(412_000_000) == "412 MB" and finder.size_text(2_500_000_000) == "2,5 GB"
 
 
-def test_packages_show_the_pill_and_cancel_leaves_nothing(env, monkeypatch):
+def test_packages_show_the_overlay_and_cancel_leaves_nothing(env, monkeypatch):
     import threading
     w = env["w"]
     new = make_versions(env)
@@ -333,7 +333,7 @@ def test_packages_show_the_pill_and_cancel_leaves_nothing(env, monkeypatch):
     while not (w.tasks.overlay.isVisibleTo(w.vv.viewport()) and w.tasks.overlay.fraction) and time.time() < end:
         QApplication.processEvents(); time.sleep(0.01)
     ov = w.tasks.overlay
-    assert not ov.blocking and ov.percent_text() == "40 %" and "paquete" in ov.title
-    ov.btn_cancel_small.click()
+    assert ov.percent_text() == "40 %" and "paquete" in ov.title
+    ov.btn_cancel.click()
     wait_package(w)
     assert not out.exists() and not (env["tmp"] / "Cancel.zip.part").exists() and "Cancelado" in w.status.text() and not w.tasks.active

@@ -74,7 +74,7 @@ class SlowVideo:
             # el audio se estira a la vez que se recodifica el vídeo (no dependen el uno del otro): tarda lo que el más lento
             with ThreadPoolExecutor(1) as ex:
                 job = ex.submit(stretch_audio) if audio else None
-                say(f"Ralentizando vídeo y estirando el audio ({self.stretcher.label})…" if audio else "Ralentizando vídeo…")
+                say("Ralentizando el vídeo y estirando el audio…" if audio else "Ralentizando el vídeo…")
                 # Máxima calidad: fps constante (se repiten fotogramas). Los otros niveles no los repiten: cada fotograma se queda en
                 # pantalla el tiempo que toca (mismos fotogramas e instantes, mitad de trabajo para el codificador).
                 vfr = speed < 1.0 and not Q.slow_duplicates_frames(quality)

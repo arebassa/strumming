@@ -80,7 +80,7 @@ class DemucsStems:
     available = installed
 
     def size_hint(self) -> str:
-        return "unos 700 MB (PyTorch y el modelo de separación)"
+        return "unos 700 MB (los componentes de separación del audio)"
 
     def install(self, progress: Callable[[str, float], None], cancel: Optional[threading.Event] = None) -> None:
         uv = shutil.which("uv") or next((p for p in ("/opt/homebrew/bin/uv", "/usr/local/bin/uv") if Path(p).exists()), None)
@@ -89,12 +89,12 @@ class DemucsStems:
         if uv:
             steps = [([uv, "venv", "-q", "--python", "3.12", str(ENV_DIR)], "Creando el entorno…", 0.05),
                      ([uv, "pip", "install", "-q", "--python", str(ENV_DIR / "bin" / "python"), *PACKAGES],
-                      "Descargando PyTorch y Demucs (puede tardar unos minutos)…", 0.8)]
+                      "Descargando los componentes de separación del audio (puede tardar unos minutos)…", 0.8)]
         else:
             py3 = shutil.which("python3") or "python3"
             steps = [([py3, "-m", "venv", str(ENV_DIR)], "Creando el entorno…", 0.05),
                      ([str(ENV_DIR / "bin" / "python"), "-m", "pip", "install", "-q", *PACKAGES],
-                      "Descargando PyTorch y Demucs (puede tardar unos minutos)…", 0.8)]
+                      "Descargando los componentes de separación del audio (puede tardar unos minutos)…", 0.8)]
         steps.append(([str(ENV_DIR / "bin" / "python"), "-c",
                        f"from demucs.pretrained import get_model; get_model('{MODEL}')"], "Descargando el modelo de separación…", 0.97))
         for cmd, msg, frac in steps:
@@ -104,7 +104,7 @@ class DemucsStems:
                 raise RuntimeError("No se pudo instalar la separación de stems:\n" + tail[-600:])
         self._ok = None
         if not self.installed():
-            raise RuntimeError("La instalación terminó pero Demucs no se puede importar.")
+            raise RuntimeError("La instalación terminó pero los componentes de separación del audio no se pueden usar.")
         progress("Listo", 1.0)
 
     # ------------------------------------------------------------------ separación
@@ -150,10 +150,10 @@ class DemucsStems:
                     break
                 err = tail
             else:
-                raise RuntimeError("Demucs no pudo separar el audio:\n" + err[-600:])
+                raise RuntimeError("No se pudo separar el audio:\n" + err[-600:])
             out = next(work.glob(f"{MODEL}/*"), None)
             if out is None:
-                raise RuntimeError("Demucs no produjo ningún stem.")
+                raise RuntimeError("La separación no produjo ningún stem.")
             progress("Midiendo los stems…", 0.97)
             levels = {}
             if folder.exists():

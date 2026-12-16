@@ -298,7 +298,7 @@ def test_cancel_stops_the_generation_and_keeps_the_cuts(real, monkeypatch):
     started.wait(5)
     pump_until(lambda: w.tasks.overlay.isVisibleTo(w.vv.viewport()))
     ov = w.tasks.overlay
-    assert not p.btn_apply.isVisibleTo(p) and ov.blocking and ov.btn_cancel.isVisibleTo(ov)     # mientras genera: el overlay con «Cancelar»
+    assert not p.btn_apply.isVisibleTo(p) and ov.btn_cancel.isVisibleTo(ov)     # mientras genera: el overlay con «Cancelar»
     ov.btn_cancel.click()
     assert w.cutter.worker is None and "cancelada" in w.status.text() and w.cutter.pending and p.btn_apply.isVisibleTo(p)
     deadline = time.time() + 5

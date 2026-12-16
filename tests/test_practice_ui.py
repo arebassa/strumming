@@ -310,7 +310,7 @@ def test_silence_threshold_in_advanced_decides_which_stems_are_shown(tmp_path):
     w.close()
 
 
-def test_preparing_the_audio_shows_the_pill_with_the_real_percent_and_cancel_stops_it(tmp_path, monkeypatch):
+def test_preparing_the_audio_shows_the_overlay_with_the_real_percent_and_cancel_stops_it(tmp_path, monkeypatch):
     import threading
     import time
     from strumming.adapters.gui import practice as practice_mod
@@ -326,9 +326,9 @@ def test_preparing_the_audio_shows_the_pill_with_the_real_percent_and_cancel_sto
     while not (w.tasks.overlay.isVisibleTo(w.vv.viewport()) and w.tasks.overlay.fraction) and time.time() < end:
         QApplication.processEvents(); time.sleep(0.01)
     ov = w.tasks.overlay
-    assert not ov.blocking and ov.percent_text() == "50 %" and "audio" in ov.title        # píldora, aunque el vídeo esté oculto en Práctica
+    assert ov.percent_text() == "50 %" and "audio" in ov.title                              # el mismo overlay, aunque el vídeo esté oculto en Práctica
     assert not hasattr(w.practice_panel, "prep_bar") and not hasattr(w.practice_panel, "btn_cancel")     # sin barra ni «Cancelar» propios
-    ov.btn_cancel_small.click()
+    ov.btn_cancel.click()
     end = time.time() + 5
     while w.practice._worker is not None and time.time() < end:
         QApplication.processEvents(); time.sleep(0.01)

@@ -303,7 +303,7 @@ class CutsController(QObject):
         worker.progress.connect(lambda m, f: (w.status.setText(m), w.tasks.progress(m, f)))
         worker.done.connect(self._applied)
         worker.failed.connect(self._apply_failed)
-        w._busy("Generando el vídeo recortado…", "Creando el vídeo recortado", blocking=True, cancel=self.cancel)
+        w._busy("Generando el vídeo recortado…", "Creando el vídeo recortado", cancel=self.cancel)
         w._worker = self.worker = worker
         self.refresh()
         worker.start()

@@ -121,7 +121,7 @@ class PracticeController(QObject):
             return
         sv = self._services()
         if not sv.live.available():
-            self.panel.set_message("La Práctica necesita Rubber Band en tiempo real: instálalo con «brew install rubberband».")
+            self.panel.set_message("La Práctica necesita un componente de audio que no está instalado en este Mac.")
             return
         if self._worker is not None:
             return
@@ -182,7 +182,7 @@ class PracticeController(QObject):
         if self._worker is not None or not self.win.video:
             return
         self.panel.set_message("Preparando…", busy=True)
-        self.win.tasks.begin("Preparando el audio", False, cancel=self._cancel)
+        self.win.tasks.begin("Preparando el audio", cancel=self._cancel)
         w = StemsWorker(self.win.video, install, self._services(), self)
         w.progress.connect(lambda text, frac: (self.panel.set_progress(text, frac), self.win.tasks.progress(text, frac)))
         w.done.connect(self._separated); w.failed.connect(self._separation_failed); w.cancelled.connect(self._separation_cancelled)

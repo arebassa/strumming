@@ -1,7 +1,7 @@
 """Las tareas largas de la ventana (PRD 0014): cuándo se enseña el progreso sobre el vídeo y qué se bloquea mientras dura.
 
 `begin` se llama al empezar una tarea y `end` al acabar (por `MainWindow._idle`, también si falla o se cancela). El overlay solo se enseña si la tarea dura más de `DELAY_MS`,
-para que las tareas rápidas no parpadeen. Si la tarea es bloqueante (cambia el vídeo con el que se trabaja) se pausa el vídeo y se impide reproducirlo hasta que acaba."""
+para que las tareas rápidas no parpadeen. Mientras dura se pausa el vídeo y se impide reproducirlo (también con la barra espaciadora)."""
 from __future__ import annotations
 
 from typing import Callable, Optional
@@ -20,7 +20,7 @@ class TaskProgress(QObject):
         self.win = win
         self.overlay = ProgressOverlay(win.vv.viewport())
         self.overlay.cancelRequested.connect(self._cancel)
-        self.title = ""; self.blocking = False; self.active = False
+        self.title = ""; self.active = False
         self.phase = ""; self.fraction: Optional[float] = None
         self._cancel_fn: Optional[Callable[[], None]] = None
         self._delay = QTimer(self); self._delay.setSingleShot(True); self._delay.timeout.connect(self._show)
@@ -28,12 +28,11 @@ class TaskProgress(QObject):
         win.vv.resized.connect(self.overlay.relayout)
 
     # ------------------------------------------------------------------ ciclo de la tarea
-    def begin(self, title: str, blocking: bool, cancel: Optional[Callable[[], None]] = None) -> None:
+    def begin(self, title: str, cancel: Optional[Callable[[], None]] = None) -> None:
         self.end()
-        self.title, self.blocking, self.active = title, blocking, True
+        self.title, self.active = title, True
         self.phase, self.fraction, self._cancel_fn = "", None, cancel
-        if blocking:
-            self.win.player.pause()
+        self.win.player.pause()
         self._delay.start(self.DELAY_MS)
 
     def progress(self, phase: str, fraction: Optional[float]) -> None:
@@ -43,24 +42,24 @@ class TaskProgress(QObject):
         self.overlay.set_progress(phase, fraction)
 
     def end(self) -> None:
-        self._delay.stop(); self.active = False; self.blocking = False; self._cancel_fn = None
+        self._delay.stop(); self.active = False; self._cancel_fn = None
         self.overlay.hide_task()
 
     # ------------------------------------------------------------------ internos
     def _show(self) -> None:
         if self.active:
-            self.overlay.show_task(self.title, self.blocking, self.phase, self.fraction)
+            self.overlay.show_task(self.title, self.phase, self.fraction)
 
     def _cancel(self) -> None:
         if self._cancel_fn is not None:
             self._cancel_fn()
 
     def _keep_paused(self, state) -> None:
-        """Mientras una tarea bloqueante está en marcha el vídeo no se puede reproducir (ni con la barra espaciadora)."""
-        if self.active and self.blocking and state == QMediaPlayer.PlayingState:
+        """Mientras hay una tarea en marcha el vídeo no se puede reproducir (ni con la barra espaciadora)."""
+        if self.active and state == QMediaPlayer.PlayingState:
             self.win.player.pause()
 
     def info(self) -> dict:
         """Para el informe de depuración."""
-        return {"en_marcha": self.active, "tarea": self.title if self.active else "", "bloqueante": self.blocking,
+        return {"en_marcha": self.active, "tarea": self.title if self.active else "",
                 "visible": self.overlay.isVisibleTo(self.win), "fracción": self.fraction, "fase": self.phase}

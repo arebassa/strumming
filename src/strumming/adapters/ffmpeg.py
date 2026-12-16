@@ -74,7 +74,7 @@ class FFmpeg:
                 log.seek(0)
                 err = log.read()[-800:]
                 out.unlink(missing_ok=True)
-                raise RuntimeError("ffmpeg no pudo ralentizar el vídeo:\n" + err)
+                raise RuntimeError("No se pudo ralentizar el vídeo:\n" + err)
 
     def mux(self, video: Path, wav: Path, out: Path) -> None:
         subprocess.run(
@@ -137,7 +137,7 @@ class FFmpeg:
                 log.seek(0)
                 err = log.read()[-800:]
                 part.unlink(missing_ok=True)
-                raise RuntimeError("ffmpeg no pudo recortar el vídeo:\n" + err)
+                raise RuntimeError("No se pudo recortar el vídeo:\n" + err)
 
     # ------------------------------------------------------------------ VideoComposer
     def compose(self, job: ExportJob, render: Optional[Callable[[int, float], Optional[bytes]]],
@@ -216,4 +216,4 @@ class FFmpeg:
         if rc != 0:
             err = log_path.read_text(errors="replace")[-800:]
             part.unlink(missing_ok=True)
-            raise RuntimeError("ffmpeg no pudo exportar el vídeo:\n" + err)
+            raise RuntimeError("No se pudo exportar el vídeo:\n" + err)
