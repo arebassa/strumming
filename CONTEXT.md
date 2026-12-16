@@ -96,3 +96,7 @@ _Avoid_: Ensayo, modo lento
 **Escalón**:
 Velocidad fija dentro de una subida progresiva de la Práctica (p. ej. 70 %), que se repite un número de vueltas antes de pasar al siguiente. Una vuelta es una pasada por el bucle marcado o, si no hay bucle, por la canción entera.
 _Avoid_: Paso, nivel, etapa
+
+**Tarea larga**:
+Trabajo que la app hace en segundo plano y tarda lo bastante como para que se note: analizar, renderizar a otra velocidad, crear el vídeo recortado, exportar el vídeo con la superposición, preparar los stems, exportar o importar un paquete. Se ve sobre el vídeo con un anillo de progreso (el porcentaje real y «Cancelar»). Es **bloqueante** si cambia el vídeo con el que se trabaja (renderizar a otra velocidad, recortar): el vídeo se pausa y no se puede usar hasta que acaba. Si no, el vídeo sigue disponible y el progreso es una píldora discreta en una esquina. Cancelar para de verdad y no deja ficheros a medias.
+_Avoid_: Proceso, trabajo, operación
