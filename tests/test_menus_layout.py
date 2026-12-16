@@ -333,5 +333,6 @@ def test_only_the_quit_action_has_a_special_macos_role():
     w = MainWindow()
     roles = {t: a.menuRole() for t, a in w._acts.items()}
     assert roles["Salir de Strumming"] == QAction.QuitRole
-    assert [t for t, r in roles.items() if r != QAction.NoRole] == ["Salir de Strumming"]
+    assert roles["Ajustes…"] == QAction.PreferencesRole                       # Cmd+, en el menú de la app
+    assert sorted(t for t, r in roles.items() if r != QAction.NoRole) == ["Ajustes…", "Salir de Strumming"]
     w.close()

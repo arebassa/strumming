@@ -76,7 +76,7 @@ def test_history_backups_protect_against_losing_work(tmp_path, monkeypatch):
     full.chords[:] = full.chords[:3]; store.save(full, v)    # borrado masivo por error
     bks = store.list_backups(v)
     assert len(bks) >= 2
-    # una copia del historial conserva los 20 acordes aunque .bak y el fichero ya no
+    # una copia del historial conserva los 20 acordes aunque el fichero ya no
     assert any(store._counts(b.read_bytes())[1] == 20 for b in bks)
     full.chords[:] = full.chords[:1]; store.save(full, v)    # y el siguiente guardado no la pisa
     assert any(store._counts(b.read_bytes())[1] == 20 for b in store.list_backups(v))

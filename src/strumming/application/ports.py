@@ -132,6 +132,14 @@ class SongRepository(Protocol):
 
     def restore(self, video: Path, backup) -> Path: ...
 
+    def backup_time(self, backup) -> float:
+        """Cuándo se hizo esa copia (segundos desde 1970)."""
+
+    def delete_backup(self, backup) -> None: ...
+
+    def backups_dir(self, video: Path) -> Path:
+        """Carpeta donde están las versiones anteriores de ese vídeo (puede no existir aún)."""
+
 
 # ───────────────────────────── Práctica (ADR 0004) ─────────────────────────────
 class StemSeparator(Protocol):
@@ -209,3 +217,38 @@ class StreamStretcherFactory(Protocol):
 class TextFiles(Protocol):
     def write(self, path: Path, text: str) -> Path:
         """Escribe `text` (UTF-8) en `path`, creando la carpeta si falta, y devuelve la ruta."""
+
+
+class ProjectFiles(Protocol):
+    """Operaciones de disco de los proyectos y los paquetes (copiar, mover, medir, comprimir)."""
+
+    def exists(self, path: Path) -> bool: ...
+
+    def size(self, path: Path) -> int:
+        """Bytes de un archivo o de todo lo que hay dentro de una carpeta."""
+
+    def free_bytes(self, path: Path) -> int:
+        """Espacio libre en el disco donde estaría `path` (aunque aún no exista)."""
+
+    def make_dir(self, path: Path) -> None: ...
+
+    def copy(self, src: Path, dst: Path) -> None: ...
+
+    def move(self, src: Path, dst: Path) -> None: ...
+
+    def remove_tree(self, path: Path) -> None: ...
+
+    def list_files(self, folder: Path) -> list[Path]:
+        """Archivos (no carpetas) que hay directamente en `folder`; [] si no existe."""
+
+
+class Archive(Protocol):
+    """Un archivo comprimido (`.zip`): empaquetar y desempaquetar con nombres relativos con «/»."""
+
+    def pack(self, dest: Path, entries: list[tuple[Path, str]]) -> Path:
+        """Crea `dest` con cada (archivo, nombre dentro del paquete); no deja un archivo a medias si falla."""
+
+    def names(self, src: Path) -> list[str]: ...
+
+    def unpack(self, src: Path, folder: Path) -> None:
+        """Extrae todo en `folder` (que se crea) sin salirse nunca de él."""
