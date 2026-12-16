@@ -51,8 +51,11 @@ class SettingsWindow(QDialog):
         for key, title, w in overlay_pages:
             self._page(key, title, w, indent=True)
         self._separator()
-        click.setWindowFlags(Qt.Widget); click.btn_close.hide(); click.setMinimumWidth(560)
-        self._page("clic", "Clic", click, indent=False, max_width=720)
+        click.setWindowFlags(Qt.Widget); click.btn_close.hide(); click.setMinimumWidth(0)
+        for lay in (click.layout(), click.grid_lay, click.editor.layout()):
+            lay.setContentsMargins(0, 0, 0, 0)               # que todo el contenido empiece en el mismo borde que el título de la página
+        click.editor.layout().setSpacing(10); click.layout().setSpacing(20); click.lbl_sel.setIndent(0)
+        self._page("clic", "Clic", click, indent=False, max_width=600)
         bar = QWidget(); bl = QVBoxLayout(bar); bl.setContentsMargins(0, 0, 0, 0)
         row = QHBoxLayout(); row.addWidget(QLabel("Cuándo se ve:")); row.addWidget(bar_combo); row.addStretch(1)
         bl.addLayout(row); bl.addStretch(1)
