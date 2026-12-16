@@ -16,6 +16,7 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   «Cancelar» de Práctica y el de la barra superior. El informe de depuración dice qué tarea hay en marcha.
 
 ### Cambiado
+- **Línea de tiempo: el zoom sin texto.** Se quita la palabra «Zoom» y el deslizador lleva un «−» y un «+» a los extremos (alejar y acercar), como en los editores de vídeo.
 - **Cancelar de verdad:** el análisis, el render a otra velocidad y los paquetes se detienen al cancelar y no dejan ficheros a medias ni caché. El render a otra velocidad
   muestra un porcentaje real (con el audio y la unión al final). El análisis que había no cambia al cancelar.
 - **Exportar e importar paquetes** pasan a hacerse en segundo plano (antes congelaban la ventana), con progreso por bytes.

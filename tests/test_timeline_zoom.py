@@ -56,6 +56,18 @@ def test_slider_follows_and_drives_the_zoom(tmp_path):
     w.close()
 
 
+def test_minus_and_plus_buttons_zoom_out_and_in_and_there_is_no_zoom_text(tmp_path):
+    from PySide6.QtWidgets import QLabel
+    w = make_window(tmp_path); tl = w.timeline; r = w.zoom_row
+    assert [l.text() for l in r.findChildren(QLabel)] == []                   # sin la palabra «Zoom»: los controles hablan solos
+    assert r.btn_out.text() == "−" and r.btn_in.text() == "+" and "⌘" in r.btn_in.toolTip()
+    tl.zoom_fit(); far = tl.window
+    r.btn_in.click(); near = tl.window
+    assert near < far                                                          # «+» acerca
+    r.btn_out.click(); assert abs(tl.window - far) < 1e-6 or tl.window > near  # «−» aleja
+    w.close()
+
+
 def test_detail_follows_the_bar_width_and_hides_what_does_not_fit(tmp_path):
     w = make_window(tmp_path); tl = w.timeline; tl.resize(1200, 196)
     tl._set_window(6.0, 0.0)
