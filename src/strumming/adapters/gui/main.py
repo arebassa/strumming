@@ -18,7 +18,7 @@ from PySide6.QtCore import QEvent, QObject, QPoint, QSettings, QSize, QStringLis
 from PySide6.QtGui import QActionGroup, QColor, QPalette, QAction, QFont, QKeySequence, QShortcut
 from PySide6.QtMultimedia import QAudio, QAudioOutput, QMediaPlayer, QSoundEffect
 from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication, QTextEdit, QFrame, QGridLayout, QSizePolicy, QLayout, QScrollArea, QSplitter, QButtonGroup, QCheckBox, QComboBox, QCompleter, QLineEdit, QDoubleSpinBox, QFileDialog,
-                               QHBoxLayout, QLabel, QListView, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QProgressBar, QDialog,
+                               QHBoxLayout, QLabel, QListView, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QDialog,
                                QMenu, QPushButton, QScrollBar, QSlider, QSpinBox, QToolButton, QToolTip, QVBoxLayout, QWidget)
 
 from . import diagnostics, icloud, icons
@@ -1640,21 +1640,16 @@ class MainWindow(QMainWindow):
         self.status.setText(f"Caché vaciada ({n} archivos)")
 
     # ---------- estado ----------
-    def _busy(self, msg, title: Optional[str] = None, blocking: bool = False, cancel=None):
-        """Empieza una tarea larga. Con `title` el progreso se ve sobre el vídeo (PRD 0014); sin él, en la barra del panel (lo que aún no se ha migrado)."""
+    def _busy(self, msg, title: str, blocking: bool = False, cancel=None):
+        """Empieza una tarea larga: el mensaje del pie y su progreso sobre el vídeo (PRD 0014)."""
         self.status.setText(msg)
-        if title:
-            self.progress.setVisible(False)
-            self.tasks.begin(title, blocking, cancel)
-        else:
-            self.progress.setVisible(True); self.progress.setRange(0, 100); self.progress.setValue(0)
+        self.tasks.begin(title, blocking, cancel)
         for w in (self.btn_analyze, self.btn_reanalyze, self.btn_apply, self.btn_roi):
             w.setEnabled(False)
 
     def _idle(self):
         self._worker = None
         self.tasks.end()
-        self.progress.setVisible(False)
         for w in (self.btn_analyze, self.btn_reanalyze, self.btn_apply, self.btn_roi):
             w.setEnabled(True)
 

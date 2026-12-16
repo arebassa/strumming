@@ -12,9 +12,10 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 ### Añadido
 - **El progreso de las tareas largas se ve sobre el vídeo.** Al crear el vídeo recortado, el vídeo se pausa y se oscurece, y sale un anillo con el porcentaje real, el
   nombre de la tarea, la fase y «Cancelar». Solo aparece si la tarea tarda más de unos 0,4 s. El botón «Cancelar» del recorte pasa del panel a este overlay.
-  (Las demás tareas se irán pasando: stems y paquetes.) El informe de depuración dice qué tarea hay en marcha.
+  Lo mismo con los stems de Práctica y los paquetes: salen como píldora y la barra y el «Cancelar» propios del panel de Práctica desaparecen. El informe de depuración dice qué tarea hay en marcha.
 
 ### Cambiado
+- **Exportar e importar paquetes** pasan a hacerse en segundo plano (antes congelaban la ventana), con progreso por bytes y «Cancelar» (no deja ni el `.zip` ni la carpeta a medias).
 - **Analizar y exportar el vídeo** muestran su progreso como una píldora discreta arriba a la derecha del vídeo (anillo, %, fase y «✕»), sin bloquear el vídeo ni la línea de
   tiempo. Cancelar el análisis lo detiene de verdad (el análisis que había no cambia). El botón de cancelar de la barra superior desaparece: ahora se cancela desde la píldora.
 - **Renderizar a otra velocidad** muestra un porcentaje real (lo que dice ffmpeg, con el audio y la unión al final), sale en el overlay del vídeo y se puede **cancelar**: para el

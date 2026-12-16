@@ -308,3 +308,29 @@ def test_silence_threshold_in_advanced_decides_which_stems_are_shown(tmp_path):
     sel = w.practice.export_selection()
     assert sel and Path("b.wav") not in sel[0]
     w.close()
+
+
+def test_preparing_the_audio_shows_the_pill_with_the_real_percent_and_cancel_stops_it(tmp_path, monkeypatch):
+    import threading
+    import time
+    from strumming.adapters.gui import practice as practice_mod
+    w, svc = make(tmp_path, cached=False, installed=True)
+    started = threading.Event()
+    svc.stems = type("S", (), {"cached": lambda s, v: None,
+                               "run": lambda s, video, progress, cancel: (progress("Separando", 0.5), started.set(), cancel.wait(5), (_ for _ in ()).throw(__import__("strumming.application.errors", fromlist=["Cancelled"]).Cancelled()))[-1]})()
+    monkeypatch.setattr(w.tasks, "DELAY_MS", 0)
+    w.set_workmode("practica")
+    w.practice._separate(install=False)
+    started.wait(5)
+    end = time.time() + 3
+    while not (w.tasks.overlay.isVisibleTo(w.vv.viewport()) and w.tasks.overlay.fraction) and time.time() < end:
+        QApplication.processEvents(); time.sleep(0.01)
+    ov = w.tasks.overlay
+    assert not ov.blocking and ov.percent_text() == "50 %" and "audio" in ov.title        # píldora, aunque el vídeo esté oculto en Práctica
+    assert not hasattr(w.practice_panel, "prep_bar") and not hasattr(w.practice_panel, "btn_cancel")     # sin barra ni «Cancelar» propios
+    ov.btn_cancel_small.click()
+    end = time.time() + 5
+    while w.practice._worker is not None and time.time() < end:
+        QApplication.processEvents(); time.sleep(0.01)
+    assert w.practice._worker is None and not w.tasks.active
+    w.close()

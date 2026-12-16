@@ -1,6 +1,6 @@
 # Fases (tracer bullets) del PRD 0014 — Progreso de las tareas largas
 
-Estado a 2026-12-16: en curso en la rama `progreso` (de la 1 a la 4 hechas).
+Estado a 2026-12-16: implementadas en la rama `progreso` y probadas sin pantalla; el overlay no se ha visto en la app real.
 Padre: `docs/prd/0014-progreso-de-tareas-largas.md`. Vocabulario: `CONTEXT.md` (Tarea larga). Archivo local (`README.md`).
 HITL = necesita que una persona lo juzgue; se deja implementado pero **sin validar a ojo** hasta que lo vea.
 
@@ -10,7 +10,7 @@ HITL = necesita que una persona lo juzgue; se deja implementado pero **sin valid
 | 2 | Overlay bloqueante con el recorte como primera tarea | HITL | — | 1–8, 11, 12, 14 (parcial), 15, 16, 18 | Hecha y probada. **Sin validar a ojo** |
 | 3 | Render lento: porcentaje real, cancelar y overlay bloqueante | AFK | 2 | 3, 6, 7, 13, 14 | Hecha y probada (ffmpeg real) |
 | 4 | Píldora discreta: análisis (con cancelar de verdad) y exportar el vídeo | HITL | 2 | 5, 6, 9, 10, 14 | Hecha y probada. **Sin validar a ojo** |
-| 5 | Píldora en stems y paquetes | AFK | 4 | 9, 10, 14 | Pendiente |
+| 5 | Píldora en stems y paquetes | AFK | 4 | 9, 10, 14 | Hecha y probada |
 
 ---
 
@@ -97,7 +97,7 @@ pasa a poder cancelarse de verdad (comprueba la cancelación entre fotogramas).
 `docs/prd/0014-progreso-de-tareas-largas.md`
 
 ### What to build
-Preparar los stems de Práctica y exportar o importar un paquete usan la píldora, y se quitan las barras propias (la del panel de Práctica incluida). El pie queda solo para mensajes.
+Preparar los stems de Práctica y exportar o importar un paquete usan la píldora, y se quitan las barras propias (la del panel de Práctica incluida). El pie queda solo para mensajes. Los paquetes, que se hacían en el hilo principal y sin avance, pasan a un trabajo en segundo plano con progreso por bytes y cancelación.
 
 ### Acceptance criteria
 - [ ] Los stems y los paquetes muestran la píldora con su % (o girando si no hay dato) y «Cancelar» funciona.

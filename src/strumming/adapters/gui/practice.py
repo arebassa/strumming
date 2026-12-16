@@ -43,7 +43,7 @@ class PracticeController(QObject):
         p.stemChanged.connect(self._stem_changed); p.soloRequested.connect(self._solo)
         p.speedChanged.connect(self._speed_edited); p.planChanged.connect(self._plan_changed)
         p.startRamp.connect(self.start_ramp); p.skipStep.connect(self._skip); p.restartRamp.connect(self._restart)
-        p.prepareRequested.connect(self.prepare); p.cancelRequested.connect(self._cancel)
+        p.prepareRequested.connect(self.prepare)
         p.silenceChanged.connect(self._silence_changed); p.videoToggled.connect(self.set_show_video); p.countInToggled.connect(self._count_in_toggled)
 
     # lo que la ventana y las pruebas consultan, delegado en la sesión
@@ -182,14 +182,16 @@ class PracticeController(QObject):
         if self._worker is not None or not self.win.video:
             return
         self.panel.set_message("Preparando…", busy=True)
+        self.win.tasks.begin("Preparando el audio", False, cancel=self._cancel)
         w = StemsWorker(self.win.video, install, self._services(), self)
-        w.progress.connect(self.panel.set_progress)
+        w.progress.connect(lambda text, frac: (self.panel.set_progress(text, frac), self.win.tasks.progress(text, frac)))
         w.done.connect(self._separated); w.failed.connect(self._separation_failed); w.cancelled.connect(self._separation_cancelled)
         w.finished.connect(self._worker_finished)
         self._worker = w
         w.start()
 
     def _worker_finished(self):
+        self.win.tasks.end()
         w, self._worker = self._worker, None
         if w is not None:
             w.deleteLater()
@@ -212,6 +214,7 @@ class PracticeController(QObject):
         if wait and not w.wait(15000):
             w.terminate(); w.wait(2000)
         self._worker = None
+        self.win.tasks.end()
 
     def _separated(self, stems) -> None:
         if self.entered and self.win.video:

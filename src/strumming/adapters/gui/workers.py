@@ -135,3 +135,32 @@ class TrimWorker(QThread):
         except Exception as e:
             if not self._cancel.is_set():
                 self.failed.emit(str(e))
+
+
+class PackageWorker(QThread):
+    """Exportar o importar un paquete en segundo plano: `job(progress, cancel)` hace el trabajo y devuelve su resultado."""
+    progress = Signal(str, float)
+    done = Signal(object)
+    failed = Signal(str)
+    cancelled = Signal()
+
+    def __init__(self, job, phase: str, parent=None):
+        super().__init__(parent)
+        self.job, self.phase = job, phase
+        self._cancel = threading.Event()
+
+    def cancel(self):
+        self._cancel.set()
+
+    def run(self):
+        from ...application.errors import Cancelled
+        try:
+            out = self.job(lambda f: self.progress.emit(self.phase, f), self._cancel)
+            if self._cancel.is_set():
+                self.cancelled.emit()
+            else:
+                self.done.emit(out)
+        except Cancelled:
+            self.cancelled.emit()
+        except Exception as e:
+            self.failed.emit(str(e))

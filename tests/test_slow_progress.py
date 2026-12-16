@@ -61,7 +61,7 @@ def test_the_window_renders_with_the_blocking_overlay_and_cancel_frees_it(tmp_pa
         QApplication.processEvents(); time.sleep(0.01)
     ov = w.tasks.overlay
     assert ov.blocking and ov.percent_text() == "30 %" and "Renderizando a 60 %" in ov.title
-    assert not w.progress.isVisibleTo(w)                                     # la barra indeterminada del panel ya no se usa
+    assert not hasattr(w, "progress")                                        # la barra indeterminada del panel ya no existe
     ov.btn_cancel.click()
     assert w._worker is None and not w.tasks.active and "cancelado" in w.status.text()
     end = time.time() + 5

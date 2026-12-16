@@ -114,7 +114,7 @@ def test_cancel_in_the_overlay_calls_the_task_cancel_and_the_report_says_what_is
 
 def test_idle_ends_the_task_even_when_it_failed(win):
     win._busy("Algo…", "Tarea", blocking=True)
-    assert win.tasks.active and not win.progress.isVisibleTo(win)            # con título, la barra antigua no se usa
+    assert win.tasks.active
     win._idle()
     assert not win.tasks.active
 
@@ -143,7 +143,6 @@ def test_analysis_shows_the_pill_keeps_the_video_usable_and_cancel_really_stops_
         QApplication.processEvents(); time.sleep(0.01)
     ov = win.tasks.overlay
     assert not ov.blocking and ov.percent_text() in ("20 %", "30 %") and paused == []         # píldora: no se pausa el vídeo
-    assert not win.progress.isVisibleTo(win)
     ov.btn_cancel_small.click()
     assert stopped.wait(5)                                                   # el cálculo se detuvo de verdad
     assert win._worker is None and not win.tasks.active and "cancelado" in win.status.text() and win.analysis is kept

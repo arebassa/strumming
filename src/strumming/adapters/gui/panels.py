@@ -7,7 +7,7 @@ from __future__ import annotations
 from PySide6.QtCore import QSize, QStringListModel, Qt, QTimer, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (QCheckBox, QCompleter, QComboBox, QDoubleSpinBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
-                               QListView, QMenu, QProgressBar, QPushButton, QSizePolicy, QSlider, QSpinBox, QToolButton, QVBoxLayout,
+                               QListView, QMenu, QPushButton, QSizePolicy, QSlider, QSpinBox, QToolButton, QVBoxLayout,
                                QWidget)
 
 from ...domain import chords as chordlib
@@ -26,7 +26,7 @@ class Panel(QWidget):
 
 class SpeedPanel(Panel):
     """Sección «Velocidad»: modo, casilla en %, ajustes gruesos, aplicar y vaciar caché."""
-    EXPOSED = ("mode", "speed", "speed_steps", "btn_apply", "btn_clear", "progress")
+    EXPOSED = ("mode", "speed", "speed_steps", "btn_apply", "btn_clear")
 
     def __init__(self):
         super().__init__()
@@ -37,7 +37,6 @@ class SpeedPanel(Panel):
         self.speed.setToolTip("Velocidad en %. Escribe un valor o usa ↑ ↓ (de 1 en 1)")
         self.btn_apply = QPushButton("Aplicar velocidad")
         self.btn_clear = QPushButton("Vaciar caché")
-        self.progress = QProgressBar(); self.progress.setVisible(False)
         lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(8)
         lay.addWidget(self.mode)
         step = QHBoxLayout(); step.setSpacing(4); step.addStretch(1)
@@ -51,7 +50,7 @@ class SpeedPanel(Panel):
             step.addWidget(b); self.speed_steps.append(b)
         step.addStretch(1)
         lay.addLayout(step)
-        lay.addLayout(hbox(self.btn_apply, self.btn_clear)); lay.addWidget(self.progress)
+        lay.addLayout(hbox(self.btn_apply, self.btn_clear))
 
 
 class AnalysisPanel(Panel):

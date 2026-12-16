@@ -14,6 +14,7 @@ from ...application.errors import ProjectError
 from ...domain.projects import VIDEO_EXTS, default_root
 from . import finder
 from .settings_dialog import SettingsDialog
+from .workers import PackageWorker
 
 
 class CreateProjectDialog(QDialog):
@@ -77,6 +78,7 @@ class ProjectsController:
 
     def __init__(self, win):
         self.win = win
+        self._pkg_worker = None
         bootstrap.set_projects_root(self.root())
 
     # ---------- carpeta de proyectos ----------
@@ -175,13 +177,33 @@ class ProjectsController:
         path, _ = QFileDialog.getSaveFileName(w, "Guardar el paquete", str(default), "Paquete (*.zip)")
         if not path:
             return
-        try:
-            out = svc.package.export(w.video, Path(path if path.lower().endswith(".zip") else path + ".zip"), dlg.include_video)
-        except ProjectError as e:
-            QMessageBox.warning(w, "Strumming", str(e))
-            return
-        w.status.setText(f"Paquete guardado en {out.name}")
+        video, dest, include = w.video, Path(path if path.lower().endswith(".zip") else path + ".zip"), dlg.include_video
+        self._run_package("Exportando el paquete", "Comprimiendo…",
+                          lambda progress, cancel: svc.package.export(video, dest, include, progress, cancel), self._exported)
+
+    def _exported(self, out: Path) -> None:
+        self.win.status.setText(f"Paquete guardado en {out.name}")
         finder.reveal(out)
+
+    # ---------- trabajo en segundo plano de los paquetes (el progreso sale sobre el vídeo) ----------
+    def _run_package(self, title: str, phase: str, job, on_done) -> None:
+        w = self.win
+        if self._pkg_worker is not None:
+            w.status.setText("Ya hay un paquete en marcha.")
+            return
+        worker = PackageWorker(job, phase, w)
+        w.tasks.begin(title, False, cancel=worker.cancel)
+        worker.progress.connect(lambda m, f: (w.status.setText(m), w.tasks.progress(m, f)))
+        worker.done.connect(lambda out: (self._package_finished(), on_done(out)))
+        worker.failed.connect(lambda msg: (self._package_finished(), QMessageBox.warning(w, "Strumming", msg)))
+        worker.cancelled.connect(lambda: (self._package_finished(), w.status.setText("Cancelado.")))
+        worker.finished.connect(worker.deleteLater)
+        self._pkg_worker = worker
+        worker.start()
+
+    def _package_finished(self) -> None:
+        self._pkg_worker = None
+        self.win.tasks.end()
 
     def ask_existing(self, folder: Path) -> Optional[str]:
         """Ya tienes esa canción: 'importar' (como copia numerada), 'abrir' (la existente) o None (cancelar)."""
@@ -225,8 +247,17 @@ class ProjectsController:
                     else:
                         w.status.setText(f"«{existing.name}» no tiene vídeo: ponlo en su carpeta con el nombre de la canción.")
                     return
-            got = svc.package.import_package(Path(src), root)
-            video = got.video
+        except ProjectError as e:
+            QMessageBox.warning(w, "Strumming", str(e))
+            return
+        self._run_package("Importando el proyecto", "Descomprimiendo…",
+                          lambda progress, cancel: svc.package.import_package(Path(src), root, progress, cancel), self._imported)
+
+    def _imported(self, got) -> None:
+        w = self.win
+        svc = bootstrap.services()
+        video = got.video
+        try:
             if video is None:
                 answer = self.ask_video(got.stem)
                 if answer is not None:

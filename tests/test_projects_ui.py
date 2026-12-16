@@ -1,5 +1,6 @@
 """Proyectos en la interfaz (PRD 0012), sin pantalla: Ajustes, «Crear proyecto», versiones anteriores, paquetes y la letra."""
 import os
+import time
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from pathlib import Path
@@ -210,6 +211,15 @@ def test_package_dialog_shows_size_with_and_without_video():
     assert d.include_video and "MB" in d.lbl_size.text()
 
 
+def wait_package(w, seconds=5):
+    """Los paquetes se hacen en segundo plano: espera a que acabe el trabajo y a que se atienda su resultado."""
+    end = time.time() + seconds
+    while w.projects._pkg_worker is not None and time.time() < end:
+        QApplication.processEvents(); time.sleep(0.01)
+    QApplication.processEvents()
+    assert w.projects._pkg_worker is None
+
+
 def test_export_and_import_package_roundtrip_asks_for_the_video(env, monkeypatch):
     w = env["w"]
     new = make_versions(env)
@@ -218,6 +228,7 @@ def test_export_and_import_package_roundtrip_asks_for_the_video(env, monkeypatch
     monkeypatch.setattr("strumming.adapters.gui.package_ui.PackageExportDialog.exec", lambda self: QDialog.Accepted)
     monkeypatch.setattr(finder.QProcess, "startDetached", lambda *a: None)
     w.projects.export_package()
+    wait_package(w)
     assert out.exists() and "Paquete guardado" in w.status.text()
     # importar en otra carpeta de proyectos: el paquete no trae el vídeo, se pide
     other_root = env["tmp"] / "Otros"
@@ -225,6 +236,7 @@ def test_export_and_import_package_roundtrip_asks_for_the_video(env, monkeypatch
     monkeypatch.setattr("strumming.adapters.gui.projects.QFileDialog.getOpenFileName", lambda *a, **k: (str(out), ""))
     monkeypatch.setattr(w.projects, "ask_video", lambda stem: (new, False))
     w.projects.import_package()
+    wait_package(w)
     got = other_root / "Quan" / "Quan.mp4"
     assert env["opened"] == [got] and got.exists() and "importado" in w.status.text()
 
@@ -238,6 +250,7 @@ def test_import_without_a_video_leaves_the_project_and_says_so(env, monkeypatch)
     monkeypatch.setattr("strumming.adapters.gui.projects.QFileDialog.getOpenFileName", lambda *a, **k: (str(out), ""))
     monkeypatch.setattr(w.projects, "ask_video", lambda stem: None)
     w.projects.import_package()
+    wait_package(w)
     assert env["opened"] == [] and (env["tmp"] / "Otros" / "Quan" / "Quan.strum.json").exists() and "sin vídeo" in w.status.text()
 
 
@@ -249,12 +262,15 @@ def test_import_of_a_song_you_already_have_offers_copy_open_or_cancel(env, monke
     monkeypatch.setattr("strumming.adapters.gui.projects.QFileDialog.getOpenFileName", lambda *a, **k: (str(out), ""))
     monkeypatch.setattr(w.projects, "ask_existing", lambda folder: None)
     w.projects.import_package()
+    wait_package(w)
     assert not (env["root"] / "Quan 2").exists() and env["opened"] == []             # cancelar no hace nada
     monkeypatch.setattr(w.projects, "ask_existing", lambda folder: "abrir")
     w.projects.import_package()
+    wait_package(w)
     assert env["opened"] == [new] and not (env["root"] / "Quan 2").exists()          # abre la existente
     monkeypatch.setattr(w.projects, "ask_existing", lambda folder: "importar")
     w.projects.import_package()
+    wait_package(w)
     assert (env["root"] / "Quan 2" / "Quan.mp4").exists() and new.exists()          # copia numerada, sin pisar
 
 
@@ -267,6 +283,7 @@ def test_importing_something_that_is_not_a_package_warns(env, monkeypatch, tmp_p
     monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: warned.append(a[2]))
     monkeypatch.setattr("strumming.adapters.gui.projects.QFileDialog.getOpenFileName", lambda *a, **k: (str(bad), ""))
     env["w"].projects.import_package()
+    wait_package(env["w"])
     assert warned and "no es un paquete" in warned[0]
 
 
@@ -291,3 +308,32 @@ def test_debug_report_tells_if_the_video_is_in_a_project(env):
 def test_size_text():
     assert finder.size_text(0) == "0 KB" and finder.size_text(1500) == "2 KB"
     assert finder.size_text(412_000_000) == "412 MB" and finder.size_text(2_500_000_000) == "2,5 GB"
+
+
+def test_packages_show_the_pill_and_cancel_leaves_nothing(env, monkeypatch):
+    import threading
+    w = env["w"]
+    new = make_versions(env)
+    out = env["tmp"] / "Cancel.zip"
+    monkeypatch.setattr("strumming.adapters.gui.projects.QFileDialog.getSaveFileName", lambda *a, **k: (str(out), ""))
+    monkeypatch.setattr("strumming.adapters.gui.package_ui.PackageExportDialog.exec", lambda self: QDialog.Accepted)
+    monkeypatch.setattr(w.tasks, "DELAY_MS", 0)
+    started = threading.Event()
+    real = bs.services().package.archive.pack
+
+    def slow_pack(dest, entries, progress=None, cancel=None):
+        progress(0.4); started.set()
+        while not cancel.is_set():
+            time.sleep(0.01)
+        return real(dest, entries, progress, cancel)                           # ya cancelado: para y no deja nada
+    monkeypatch.setattr(bs.services().package.archive, "pack", slow_pack)
+    w.projects.export_package()
+    started.wait(5)
+    end = time.time() + 3
+    while not (w.tasks.overlay.isVisibleTo(w.vv.viewport()) and w.tasks.overlay.fraction) and time.time() < end:
+        QApplication.processEvents(); time.sleep(0.01)
+    ov = w.tasks.overlay
+    assert not ov.blocking and ov.percent_text() == "40 %" and "paquete" in ov.title
+    ov.btn_cancel_small.click()
+    wait_package(w)
+    assert not out.exists() and not (env["tmp"] / "Cancel.zip.part").exists() and "Cancelado" in w.status.text() and not w.tasks.active

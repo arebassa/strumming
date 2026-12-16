@@ -255,10 +255,13 @@ class ProjectFiles(Protocol):
 class Archive(Protocol):
     """Un archivo comprimido (`.zip`): empaquetar y desempaquetar con nombres relativos con «/»."""
 
-    def pack(self, dest: Path, entries: list[tuple[Path, str]]) -> Path:
-        """Crea `dest` con cada (archivo, nombre dentro del paquete); no deja un archivo a medias si falla."""
+    def pack(self, dest: Path, entries: list[tuple[Path, str]], progress: Optional[Callable[[float], None]] = None,
+             cancel: Optional[threading.Event] = None) -> Path:
+        """Crea `dest` con cada (archivo, nombre dentro del paquete); no deja un archivo a medias si falla o se cancela (`Cancelled`).
+        `progress` recibe el avance (0 a 1) por bytes."""
 
     def names(self, src: Path) -> list[str]: ...
 
-    def unpack(self, src: Path, folder: Path) -> None:
-        """Extrae todo en `folder` (que se crea) sin salirse nunca de él."""
+    def unpack(self, src: Path, folder: Path, progress: Optional[Callable[[float], None]] = None,
+               cancel: Optional[threading.Event] = None) -> None:
+        """Extrae todo en `folder` (que se crea) sin salirse nunca de él. `progress` (0 a 1, por bytes); con `cancel` activado lanza `Cancelled`."""

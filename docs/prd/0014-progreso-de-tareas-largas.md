@@ -1,6 +1,6 @@
 # PRD: Ver el progreso de las tareas largas sobre el vídeo
 
-Estado: pendiente de implementar (rama `progreso`, 2026-12-16). Archivo local, igual que los PRD anteriores. Vocabulario: `CONTEXT.md` (**Tarea larga**). Diseño cerrado en una
+Estado: implementado en la rama `progreso` (2026-12-16), sin validar a ojo. Archivo local, igual que los PRD anteriores. Vocabulario: `CONTEXT.md` (**Tarea larga**). Diseño cerrado en una
 sesión de preguntas. Sin ADR: es una capa de interfaz que se puede quitar sin coste.
 
 ## Problem Statement
