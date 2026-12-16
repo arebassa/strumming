@@ -332,13 +332,17 @@ class NowPanel(Panel):
 class TransportStrip(QFrame):
     """Franja bajo el vídeo: reproducir y saltos, tiempo, posición | repetición y clic | volumen | línea de tiempo."""
     skipRequested = Signal(float)
+    startRequested = Signal()
+    jumpChanged = Signal(float)
+    JUMPS = (0.25, 0.5, 1.0, 2.0, 5.0, 10.0)               # tamaños de salto que se pueden elegir (s)
     speedPillClicked = Signal()
-    EXPOSED = ("btn_play", "skip_buttons", "lbl_time", "speed_pill", "pos_slider", "btn_repeat", "repeat_dots", "chk_metro",
+    EXPOSED = ("btn_play", "btn_home", "btn_back", "btn_fwd", "lbl_time", "speed_pill", "pos_slider", "btn_repeat", "repeat_dots", "chk_metro",
                "btn_click_cfg", "vol", "chk_mute", "btn_timeline", "lbl_vol")
 
-    def __init__(self, volume: int = 100, muted: bool = False):
+    def __init__(self, volume: int = 100, muted: bool = False, jump: float = 1.0):
         super().__init__()
         self.setObjectName("strip")
+        self.jump = jump if jump in self.JUMPS else 1.0
         self.btn_play = QPushButton(); self.btn_play.setObjectName("round"); self.btn_play.setFixedSize(36, 36)
         self.btn_play.setIconSize(QSize(18, 18)); self.btn_play.setCursor(Qt.PointingHandCursor); self.btn_play.setFocusPolicy(Qt.NoFocus)
         self.btn_play.setIcon(icons.icon("play", "#ffffff"))
@@ -359,22 +363,50 @@ class TransportStrip(QFrame):
         self.speed_pill = QToolButton(); self.speed_pill.setObjectName("speedpill"); self.speed_pill.setCursor(Qt.PointingHandCursor)
         self.speed_pill.setFocusPolicy(Qt.NoFocus); self.speed_pill.clicked.connect(self.speedPillClicked)
         lr = QHBoxLayout(self); lr.setContentsMargins(12, 6, 12, 6); lr.setSpacing(10)
-        self.skip_buttons = {}
-        for secs in (-5.0, -1.0, -0.5, None, 0.5, 1.0, 5.0):
-            if secs is None:
-                lr.addWidget(self.btn_play); continue
-            lab = f"{abs(secs):g}".replace(".", ",")
-            b = QToolButton(); b.setObjectName("skip"); b.setText(("−" if secs < 0 else "+") + lab)
-            b.setCursor(Qt.PointingHandCursor); b.setFocusPolicy(Qt.NoFocus)
-            b.setToolTip(f"{'Retroceder' if secs < 0 else 'Avanzar'} {lab} s")
-            b.clicked.connect(lambda _=False, d=secs: self.skipRequested.emit(d))
-            lr.addWidget(b); self.skip_buttons[secs] = b
+        self.btn_home = icon_button("to_start", "Ir al principio del vídeo (o del bucle)")
+        self.btn_back = self._jump_button("rewind", -1); self.btn_fwd = self._jump_button("forward", 1)
+        self._refresh_jump()
+        lr.addWidget(self.btn_home); lr.addWidget(self.btn_back); lr.addWidget(self.btn_play); lr.addWidget(self.btn_fwd)
+        self.btn_home.clicked.connect(lambda: self.startRequested.emit())
         lr.addWidget(self.lbl_time); lr.addWidget(self.speed_pill); lr.addWidget(self.pos_slider, 1)
         sep = QFrame(); sep.setObjectName("vsep"); sep.setFixedHeight(22)
         lr.addWidget(self.btn_repeat); lr.addWidget(self.repeat_dots); lr.addWidget(self.chk_metro); lr.addWidget(self.btn_click_cfg)
         lr.addWidget(sep)
         vi = QLabel(); vi.setPixmap(icons.icon("volume").pixmap(18, 18))
         lr.addWidget(vi); lr.addWidget(self.vol); lr.addWidget(self.chk_mute); lr.addWidget(self.btn_timeline)
+
+    def _jump_button(self, icon: str, sign: int) -> QToolButton:
+        """Retroceder / avanzar: el icono salta; la flechita abre los tamaños de salto (comparten elección)."""
+        b = QToolButton(); b.setObjectName("skip"); b.setIcon(icons.icon(icon, "#d7d9de", 18)); b.setIconSize(QSize(18, 18))
+        b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon); b.setCursor(Qt.PointingHandCursor); b.setFocusPolicy(Qt.NoFocus)
+        b.setPopupMode(QToolButton.MenuButtonPopup)
+        menu = QMenu(b)
+        for secs in self.JUMPS:
+            act = menu.addAction(f"{self._lab(secs)} s"); act.setCheckable(True)
+            act.triggered.connect(lambda _c=False, v=secs: self.set_jump(v))
+        b.setMenu(menu)
+        b.clicked.connect(lambda _=False, sg=sign: self.skipRequested.emit(sg * self.jump))
+        return b
+
+    @staticmethod
+    def _lab(secs: float) -> str:
+        return f"{secs:g}".replace(".", ",")
+
+    def set_jump(self, secs: float) -> None:
+        if secs not in self.JUMPS:
+            return
+        changed = secs != self.jump
+        self.jump = secs
+        self._refresh_jump()
+        if changed:
+            self.jumpChanged.emit(secs)
+
+    def _refresh_jump(self) -> None:
+        lab = self._lab(self.jump)
+        for b, verb in ((self.btn_back, "Retroceder"), (self.btn_fwd, "Avanzar")):
+            b.setText(f"{lab} s"); b.setToolTip(f"{verb} {lab} s (la flecha cambia el tamaño del salto)")
+            for act in b.menu().actions():
+                act.setChecked(act.text() == f"{lab} s")
 
     def exposed(self) -> dict:
         return {n: getattr(self, n) for n in self.EXPOSED}

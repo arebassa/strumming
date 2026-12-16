@@ -9,7 +9,7 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
 FG = "#d7d9de"
 KINDS = {"play", "pause", "undo", "redo", "open", "export", "gear", "metro", "note", "next", "volume", "mute", "eye", "slow",
          "strum", "pin", "tag", "pulse", "loop", "cancel", "panel", "flag", "grid", "back", "hit", "dot", "resnap", "plus", "trash",
-         "repeat", "repeat_off", "repeat_loop", "panel_bottom", "zoom_fit", "zoom_loop", "scissors"}
+         "repeat", "repeat_off", "repeat_loop", "panel_bottom", "zoom_fit", "zoom_loop", "scissors", "to_start", "rewind", "forward"}
 
 
 # ───────────────────────────── iconos dibujados (un único estilo de trazo) ─────────────────────────────
@@ -80,6 +80,15 @@ def icon(kind: str, color: str = FG, size: int = 22) -> QIcon:
         elif kind == "back":
             p.drawLine(QPointF(L + 1, T), QPointF(L + 1, B)); p.setBrush(c)
             p.drawPolygon([QPointF(R, T + 1), QPointF(L + 4, cy), QPointF(R, B - 1)])
+        elif kind == "to_start":
+            p.drawLine(QPointF(L + 1, T), QPointF(L + 1, B)); p.setBrush(c)
+            p.drawPolygon([QPointF(R, T + 1), QPointF(L + 4, cy), QPointF(R, B - 1)])
+        elif kind in ("rewind", "forward"):
+            sgn = 1 if kind == "rewind" else -1
+            p.setBrush(c)
+            for off in (-3.6, 3.6):
+                x = cx + off
+                p.drawPolygon([QPointF(x + sgn * 3.4, T + 2), QPointF(x - sgn * 3.4, cy), QPointF(x + sgn * 3.4, B - 2)])
         elif kind == "hit":
             p.drawLine(QPointF(cx, T), QPointF(cx, B - 3))
             p.drawLine(QPointF(cx, B - 3), QPointF(cx - 3.5, B - 6.5)); p.drawLine(QPointF(cx, B - 3), QPointF(cx + 3.5, B - 6.5))

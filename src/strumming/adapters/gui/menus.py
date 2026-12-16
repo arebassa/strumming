@@ -126,6 +126,7 @@ def build_menu(win) -> None:
 
     m = mb.addMenu("Reproducción")
     add(m, "Reproducir / Pausa", win.toggle_play, "Space")
+    add(m, "Ir al principio", lambda *_: win._start_key(), "Home")
     add(m, "Rasgueo anterior", lambda *_: win.step_strum(-1), "Left")
     add(m, "Rasgueo siguiente", lambda *_: win.step_strum(1), "Right")
     m.addSeparator()

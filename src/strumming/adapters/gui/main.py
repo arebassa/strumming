@@ -152,7 +152,8 @@ class MainWindow(QMainWindow):
 
         # --- controles: cada panel construye los suyos (panels.py); aquí solo se conectan a la ventana ---
         self.top = TopBar(WORK_MODES, self.overlay_cfg)
-        self.transport = TransportStrip(int(self.settings.value("volume", 100)), self.settings.value("muted", False, type=bool))
+        self.transport = TransportStrip(int(self.settings.value("volume", 100)), self.settings.value("muted", False, type=bool),
+                                        float(self.settings.value("jump", 1.0)))
         self.speed_panel, self.analysis_panel, self.grid_panel = SpeedPanel(), AnalysisPanel(), GridPanel()
         self.block_panel, self.bars_panel, self.pattern = BlockEditPanel(), BarsPanel(), PatternLabel()
         self.mark_panel = MarkPanel(self.settings.value("snap_chords", True, type=bool))
@@ -281,6 +282,8 @@ class MainWindow(QMainWindow):
         # transporte
         self.btn_play.clicked.connect(self.toggle_play)
         self.transport.skipRequested.connect(self.skip)
+        self.transport.startRequested.connect(self.go_start)
+        self.transport.jumpChanged.connect(lambda v: self.settings.setValue("jump", v))
         self.transport.speedPillClicked.connect(lambda: self.set_workmode("ralentizar"))
         self.pos_slider.sliderPressed.connect(lambda: setattr(self, "_seeking", True))
         self.pos_slider.sliderReleased.connect(self._slider_released)
@@ -1477,6 +1480,17 @@ class MainWindow(QMainWindow):
             return
         self.skip(d)
 
+    def go_start(self):
+        """Al principio del bucle si hay uno marcado, y si no al principio del vídeo."""
+        if not (self.video or self.analysis):
+            return
+        self.seek_orig(self.timeline.loop[0] if self.timeline.loop else 0.0)
+
+    def _start_key(self):
+        if isinstance(QApplication.focusWidget(), (QLineEdit, QAbstractSpinBox, QTextEdit, QComboBox)):
+            return                                       # Inicio en un campo de texto mueve el cursor, no el vídeo
+        self.go_start()
+
     def skip(self, d: float):
         """Salta `d` segundos (negativo = atrás) del vídeo original, sin salirse de [0, duración]."""
         if not (self.video or self.analysis):
@@ -1517,9 +1531,7 @@ class MainWindow(QMainWindow):
                        "Fija el inicio de la canción")
         self.btn_unnamed.setText("Siguiente sin asignar")
         self._bind_tip(self.btn_unnamed, A["Nombrar: ir al siguiente sin asignar"], "Ir al siguiente tramo sin acorde asignado")
-        for secs, b in self.skip_buttons.items():
-            lab = f"{abs(secs):g}".replace(".", ",")
-            self._bind_tip(b, A[f"{'Retroceder' if secs < 0 else 'Avanzar'} {lab} s"], f"{'Retroceder' if secs < 0 else 'Avanzar'} {lab} s")
+        self._bind_tip(self.btn_home, A["Ir al principio"], "Ir al principio del vídeo (o del bucle)")
         self._update_history_buttons()
 
     def step_strum(self, d):

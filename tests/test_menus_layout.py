@@ -187,7 +187,7 @@ def test_tooltips_show_the_shortcut_of_their_action(tmp_path):
     assert tip(w.btn_mark).endswith("(C)")
     assert tip(w.btn_panel).endswith("(⌥⌘P)") and tip(w.mode_buttons["marcar"]).endswith("(⌘4)")
     assert "(⌘U)" in w.btn_unnamed.toolTip() and "⌘U" not in w.btn_unnamed.text()
-    assert tip(w.skip_buttons[-5.0]) == "Retroceder 5 s (⇧←)" and tip(w.skip_buttons[0.5]) == "Avanzar 0,5 s (⌥⇧→)"
+    assert tip(w.btn_home).endswith("(Home)") and w.btn_back.toolTip().startswith("Retroceder 1 s")
     assert tip(w.btn_undo_icon).startswith("Nada que deshacer") and tip(w.btn_undo_icon).endswith("(⌘Z)")
     w._select_segment(0, False); w.set_workmode("marcar"); w.orig_pos = lambda: 5.0; w._mark_chord()
     assert tip(w.btn_undo_icon).startswith("Deshacer: ") and tip(w.btn_undo_icon).endswith("(⌘Z)")   # el atajo sobrevive al texto dinámico
@@ -195,28 +195,45 @@ def test_tooltips_show_the_shortcut_of_their_action(tmp_path):
     w.close()
 
 
-def test_skip_buttons_and_shortcuts_move_the_playhead(tmp_path):
+def test_jump_buttons_use_the_chosen_size_and_shortcuts_keep_their_own_sizes(tmp_path):
     w = make_window(tmp_path)
-    assert list(w.skip_buttons) == [-5.0, -1.0, -0.5, 0.5, 1.0, 5.0]
     strip = w.btn_play.parent()
-    assert all(b.parent() is strip for b in w.skip_buttons.values())
-    xs = [b.geometry().x() for b in w.skip_buttons.values()]
-    assert xs[:3] == sorted(xs[:3]) and xs[3:] == sorted(xs[3:]) and max(xs[:3]) < w.btn_play.geometry().x() < min(xs[3:])
-    assert [b.text() for b in w.skip_buttons.values()] == ["−5", "−1", "−0,5", "+0,5", "+1", "+5"]
+    assert all(b.parent() is strip for b in (w.btn_home, w.btn_back, w.btn_fwd))
+    assert w.btn_home.geometry().x() < w.btn_back.geometry().x() < w.btn_play.geometry().x() < w.btn_fwd.geometry().x()
+    assert w.transport.JUMPS == (0.25, 0.5, 1.0, 2.0, 5.0, 10.0) and w.transport.jump == 1.0
+    assert w.btn_back.text() == "1 s" and w.btn_fwd.text() == "1 s"
     pos = {"t": 10.0}
     seen = []
     w.orig_pos = lambda: pos["t"]
     w.seek_orig = lambda t: seen.append(round(t, 3))
-    for secs, b in w.skip_buttons.items():
-        b.click()
-    assert seen == [5.0, 9.0, 9.5, 10.5, 11.0, 15.0]
+    w.btn_back.click(); w.btn_fwd.click()
+    assert seen == [9.0, 11.0]
+    for b in (w.btn_back, w.btn_fwd):                                        # el menú de la flechita elige el tamaño; lo comparten los dos botones
+        assert [a.text() for a in b.menu().actions()] == ["0,25 s", "0,5 s", "1 s", "2 s", "5 s", "10 s"]
+    w.btn_back.menu().actions()[4].trigger()                                 # 5 s
+    assert w.transport.jump == 5.0 and w.btn_fwd.text() == "5 s" and "Avanzar 5 s" in w.btn_fwd.toolTip()
+    assert [a.isChecked() for a in w.btn_fwd.menu().actions()] == [False, False, False, False, True, False]
+    seen.clear(); w.btn_back.click(); w.btn_fwd.click()
+    assert seen == [5.0, 15.0]
+    assert float(w.settings.value("jump")) == 5.0                            # se recuerda
     act = {a.text(): a for a in all_actions(w)}
-    act["Avanzar 1 s"].trigger(); act["Retroceder 0,5 s"].trigger()
-    assert seen[-2:] == [11.0, 9.5]
-    pos["t"] = 2.0; seen.clear(); w.skip_buttons[-5.0].click()
+    seen.clear(); act["Avanzar 1 s"].trigger(); act["Retroceder 0,5 s"].trigger()   # los atajos de teclado conservan sus tamaños
+    assert seen == [11.0, 9.5]
+    pos["t"] = 2.0; seen.clear(); w.btn_back.click()
     assert seen == [0.0]                                                    # no baja de 0
-    pos["t"] = 14.0; seen.clear(); w.skip_buttons[5.0].click()
+    pos["t"] = 14.0; seen.clear(); w.btn_fwd.click()
     assert seen == [w.duration]                                             # ni pasa del final
+    w.close()
+
+
+def test_go_to_start_goes_to_the_loop_start_if_any_else_to_the_beginning(tmp_path):
+    w = make_window(tmp_path)
+    seen = []
+    w.seek_orig = lambda t: seen.append(t)
+    w.btn_home.click(); assert seen == [0.0]
+    w.timeline.loop = (4.0, 8.0); w.btn_home.click(); assert seen[-1] == 4.0
+    act = {a.text(): a for a in all_actions(w)}
+    act["Ir al principio"].trigger(); assert seen[-1] == 4.0 and act["Ir al principio"].shortcut().toString() == "Home"
     w.close()
 
 
@@ -231,7 +248,7 @@ def test_skip_shortcuts_do_not_fire_while_typing_but_the_buttons_do(tmp_path, mo
     for name in ("Avanzar 1 s", "Retroceder 5 s", "Avanzar 0,5 s"):
         act[name].trigger()                                             # el atajo, con el foco en el cuadro de texto
     assert seen == []
-    w.skip_buttons[1.0].click()                                         # el botón sí: no depende del foco
+    w.btn_fwd.click()                                                   # el botón sí: no depende del foco
     assert len(seen) == 1
     focus["w"] = w.vv; act["Avanzar 1 s"].trigger()                     # fuera del texto, el atajo vuelve a actuar
     assert len(seen) == 2
