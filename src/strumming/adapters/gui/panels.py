@@ -404,7 +404,7 @@ class TransportStrip(QFrame):
     def _refresh_jump(self) -> None:
         lab = self._lab(self.jump)
         for b, verb in ((self.btn_back, "Retroceder"), (self.btn_fwd, "Avanzar")):
-            b.setText(f"{lab} s"); b.setToolTip(f"{verb} {lab} s (la flecha cambia el tamaño del salto)")
+            b.setText(f"{lab} s"); b.setToolTip(f"{verb} {lab} s")
             for act in b.menu().actions():
                 act.setChecked(act.text() == f"{lab} s")
 
