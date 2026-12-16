@@ -112,6 +112,7 @@ class ClickDialog(QDialog):
         self.btn_close = QPushButton("Cerrar"); self.btn_close.setDefault(True); self.btn_close.clicked.connect(self.accept)
         foot.addWidget(self.btn_reset); foot.addWidget(self.btn_default); foot.addStretch(1); foot.addWidget(self.btn_close)
         root.addLayout(foot)
+        root.addStretch(1)                                  # el espacio que sobre queda abajo, no repartido entre las tarjetas
         self.cmb_sound.currentIndexChanged.connect(self._sound_changed)
         self.spin_vol.valueChanged.connect(self._volume_changed)
         self.btn_try.clicked.connect(lambda: self.previewRequested.emit(self.s.cells[self.sel].sound, self.s.cells[self.sel].volume))

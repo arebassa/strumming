@@ -14,14 +14,14 @@ class SettingsWindow(QDialog):
     def __init__(self, overlay: QDialog, click: QDialog, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Ajustes")
-        self.tabs = QTabWidget(); self.tabs.setDocumentMode(True)
+        self.tabs = QTabWidget()
         for key, dlg, label in (("superposicion", overlay, "Superposición"), ("clic", click, "Clic")):
             dlg.setWindowFlags(Qt.Widget)                # un diálogo dentro de una pestaña deja de ser una ventana
             dlg.btn_close.hide()
             self.tabs.addTab(dlg, label)
         self.btn_close = QPushButton("Cerrar"); self.btn_close.setDefault(True); self.btn_close.clicked.connect(self.accept)
-        foot = QHBoxLayout(); foot.setContentsMargins(16, 0, 16, 12); foot.addStretch(1); foot.addWidget(self.btn_close)
-        lay = QVBoxLayout(self); lay.setContentsMargins(0, 8, 0, 0); lay.setSpacing(4)
+        foot = QHBoxLayout(); foot.setContentsMargins(0, 0, 4, 12); foot.addStretch(1); foot.addWidget(self.btn_close)
+        lay = QVBoxLayout(self); lay.setContentsMargins(12, 12, 12, 0); lay.setSpacing(8)
         lay.addWidget(self.tabs, 1); lay.addLayout(foot)
 
     def show_tab(self, key: str) -> None:
