@@ -301,3 +301,23 @@ def test_the_toolbar_is_not_shown_while_there_is_no_video():
     h = VideoView(OverlayConfig(toolbar="hover")); h.resize(800, 500); h.show()
     QTest.mouseMove(h.viewport(), QPoint(100, 100))
     assert not h.bar.isVisibleTo(h)
+
+
+def test_dragging_in_an_empty_part_of_the_timeline_moves_the_playhead_back_and_forth(tmp_path):
+    """Pulsar en un hueco de la línea de tiempo y arrastrar mueve la línea de reproducción con el ratón, hacia delante y hacia atrás."""
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+    from strumming.adapters.gui.timeline import Timeline
+    QApplication.instance() or QApplication([])
+    tl = Timeline(); tl.resize(1000, 140); tl.set_data(100.0, [], None); tl.view.start, tl.view.window = 0.0, 100.0
+    seeks = []
+    tl.seekRequested.connect(seeks.append)
+    y = 60
+    QTest.mousePress(tl, Qt.LeftButton, Qt.NoModifier, QPoint(int(tl._x(20)), y))
+    QTest.mouseMove(tl, QPoint(int(tl._x(50)), y))
+    QTest.mouseMove(tl, QPoint(int(tl._x(35)), y))                        # y hacia atrás
+    QTest.mouseRelease(tl, Qt.LeftButton, Qt.NoModifier, QPoint(int(tl._x(35)), y))
+    assert [round(t) for t in seeks] == [20, 50, 35] and tl._drag is None
+    QTest.mouseMove(tl, QPoint(int(tl._x(80)), y))                        # soltado el ratón, ya no arrastra
+    assert [round(t) for t in seeks] == [20, 50, 35]

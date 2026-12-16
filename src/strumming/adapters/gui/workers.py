@@ -88,3 +88,30 @@ class StemsWorker(QThread):
             self.cancelled.emit()
         except Exception as e:
             self.failed.emit(str(e))
+
+
+class TrimWorker(QThread):
+    """Genera el vídeo recortado (ver `application/trim_video.py`)."""
+    progress = Signal(str, float)
+    done = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, video, kept, services, parent=None):
+        super().__init__(parent)
+        self.video, self.kept, self.services = video, kept, services
+        self._cancel = threading.Event()
+
+    def cancel(self):
+        self._cancel.set()
+
+    def run(self):
+        from ...application.errors import Cancelled
+        try:
+            out = self.services.trim.run(self.video, self.kept, progress=lambda f, m: self.progress.emit(m, f), cancel=self._cancel)
+            if not self._cancel.is_set():
+                self.done.emit(out)
+        except Cancelled:
+            pass
+        except Exception as e:
+            if not self._cancel.is_set():
+                self.failed.emit(str(e))

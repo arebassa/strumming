@@ -9,7 +9,7 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
 FG = "#d7d9de"
 KINDS = {"play", "pause", "undo", "redo", "open", "export", "gear", "metro", "note", "next", "volume", "mute", "eye", "slow",
          "strum", "pin", "tag", "pulse", "loop", "cancel", "panel", "flag", "grid", "back", "hit", "dot", "resnap", "plus", "trash",
-         "repeat", "repeat_off", "repeat_loop", "panel_bottom", "zoom_fit", "zoom_loop"}
+         "repeat", "repeat_off", "repeat_loop", "panel_bottom", "zoom_fit", "zoom_loop", "scissors"}
 
 
 # ───────────────────────────── iconos dibujados (un único estilo de trazo) ─────────────────────────────
@@ -91,6 +91,9 @@ def icon(kind: str, color: str = FG, size: int = 22) -> QIcon:
             p.drawLine(QPointF(R - 1, T + 1), QPointF(R - 1, T + 5.5)); p.drawLine(QPointF(R - 1, T + 1), QPointF(R - 5.5, T + 1.5))
         elif kind == "plus":
             p.drawLine(QPointF(cx, T + 1), QPointF(cx, B - 1)); p.drawLine(QPointF(L + 1, cy), QPointF(R - 1, cy))
+        elif kind == "scissors":
+            p.drawEllipse(QPointF(L + 3.2, B - 2.6), 2.5, 2.5); p.drawEllipse(QPointF(R - 3.2, B - 2.6), 2.5, 2.5)
+            p.drawLine(QPointF(L + 4.8, B - 4.6), QPointF(R - 0.5, T + 0.5)); p.drawLine(QPointF(R - 4.8, B - 4.6), QPointF(L + 0.5, T + 0.5))
         elif kind == "trash":
             p.drawLine(QPointF(L, T + 3), QPointF(R, T + 3)); p.drawLine(QPointF(cx - 2.5, T + 3), QPointF(cx - 2.5, T + 1))
             p.drawLine(QPointF(cx - 2.5, T + 1), QPointF(cx + 2.5, T + 1)); p.drawLine(QPointF(cx + 2.5, T + 1), QPointF(cx + 2.5, T + 3))

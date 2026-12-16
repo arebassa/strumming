@@ -158,6 +158,13 @@ def _analysis(win) -> dict:
             "acordes_respecto_a_los_pulsos": chords}
 
 
+def _cuts(win) -> dict:
+    c = win.cutter.cuts
+    return {"modo": win.workmode, "hay_segmentos": c is not None, "pendientes": bool(c and c.pending),
+            "segmentos": [{"inicio": round(s.start, 3), "fin": round(s.end, 3), "eliminado": s.removed} for s in c.segments] if c else [],
+            "reproduciendo": win.player.playbackState().name, "posición_s": round(win.orig_pos(), 3)}
+
+
 def _history(win) -> dict:
     h = win.history
     return {"deshacer": [e[0] for e in h.undo_stack], "rehacer": [e[0] for e in h.redo_stack]}
@@ -170,7 +177,7 @@ def _settings(win) -> dict:
 
 def collect(win) -> dict:
     return {"entorno": _safe(_environment), "vídeo_abierto": _safe(lambda: _video(win)), "interfaz": _safe(lambda: _ui(win)),
-            "análisis": _safe(lambda: _analysis(win)), "historial": _safe(lambda: _history(win)),
+            "análisis": _safe(lambda: _analysis(win)), "recorte": _safe(lambda: _cuts(win)), "historial": _safe(lambda: _history(win)),
             "ajustes": _safe(lambda: _settings(win)), "registro": LOG.as_list()}
 
 

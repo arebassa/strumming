@@ -6,7 +6,7 @@ from typing import Optional
 import numpy as np
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPen
+from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QMenu, QToolTip, QWidget
 from ...domain import chords as chordlib
 
@@ -18,6 +18,7 @@ from .sections_panel import section_color
 HIT = 10  # px de tolerancia para agarrar un rasgueo
 ROW_H = 26   # alto de la fila de acordes
 SEC_H = 18   # alto de la franja de secciones (solo si hay secciones)
+CUT_H = 24   # alto de la franja de segmentos del recorte (solo en el modo «Recortar»)
 
 
 class Timeline(QWidget):
@@ -31,6 +32,8 @@ class Timeline(QWidget):
     chordsEdited = Signal()
     chordSelected = Signal(int)         # índice (ordenado) del cambio pulsado
     startChanged = Signal(float)        # el usuario arrastró la bandera de inicio de la canción
+    cutMenuRequested = Signal(object)   # QPoint global: clic derecho en la franja del recorte (ya elegido lo que hay debajo)
+    cutSelected = Signal()              # el usuario eligió un segmento o una división de la franja del recorte
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -40,6 +43,8 @@ class Timeline(QWidget):
         self.view = Viewport()     # ventana visible y zoom (lógica pura)
         self.sections: list = []   # (inicio, fin, nombre, color) de cada sección, en segundos
         self.cur_section = -1
+        self.cuts = None            # `CutList` del recorte (solo se enseña en el modo «Recortar»)
+        self.cut_sel = None         # ('seg', i) o ('div', i): lo elegido en la franja del recorte
         self.gt = GridTime()       # cuadrícula con el tiempo real de cada posición (lógica pura)
         self.strums: list[Strum] = []
         self.grid: Optional[Grid] = None
@@ -94,9 +99,27 @@ class Timeline(QWidget):
             self.cur_section = i
             self.update()
 
+    def set_cuts(self, cuts) -> None:
+        """Enseña (o quita, con None) la franja de segmentos del recorte."""
+        self.cuts, self.cut_sel = cuts, None
+        self.update()
+
+    def select_cut(self, sel) -> None:
+        self.cut_sel = sel
+        self.update()
+
     def _top(self) -> float:
-        """Alto reservado arriba para la franja de secciones."""
-        return SEC_H if self.sections else 0
+        """Alto reservado arriba para las franjas del recorte y de las secciones."""
+        return (CUT_H if self.cuts is not None else 0) + (SEC_H if self.sections else 0)
+
+    def _cut_at(self, x):
+        """Lo que hay bajo `x` en la franja del recorte: la división más cercana (a 8 px) o el segmento."""
+        if not self.cuts or not self.cuts.segments:
+            return None
+        for d, t in enumerate(self.cuts.divisions()):
+            if abs(self._x(t) - x) <= 8:
+                return ("div", d)
+        return ("seg", self.cuts.index_at(max(0.0, min(self._t(x), self.duration))))
 
     def _on_flag(self, x, y) -> bool:
         return y - self._top() < 22 and abs(self._x(self._flag_t()) - x) <= 14
@@ -282,9 +305,12 @@ class Timeline(QWidget):
         dark = bg.lightness() < 128
         p.fillRect(self.rect(), bg)
         w, top = self.width(), self._top()
-        if top:
+        if self.cuts is not None:
+            self._paint_cuts(p, w, fg, dark)
+            p.translate(0, CUT_H)                                   # el resto se dibuja bajo las franjas
+        if self.sections:
             self._paint_sections(p, w, fg, dark)
-            p.translate(0, top)                                     # el resto se dibuja bajo la franja
+            p.translate(0, SEC_H)
         h = self.height() - top
         row_top = self._row_top() - top if self.show_chords else h - 24
         mid = (34 + row_top) / 2                                   # los rasgueos ocupan el hueco entre las etiquetas y la banda de acordes
@@ -397,6 +423,37 @@ class Timeline(QWidget):
         p.setPen(col)
         p.drawText(QRectF(x - 124, 0, 120, 12), Qt.AlignRight | Qt.AlignVCenter, "Inicio" if fixed else "inicio automático")
 
+    def _paint_cuts(self, p, w, fg, dark):
+        """Segmentos del recorte: los conservados en azul; los eliminados en gris, rayados y tachados; las divisiones, elegibles."""
+        f = QFont(self.font()); f.setPointSize(9); f.setBold(True); p.setFont(f)
+        sel = self.cut_sel
+        for i, sg in enumerate(self.cuts.segments):
+            x0, x1 = self._x(sg.start), self._x(sg.end)
+            if x1 < 0 or x0 > w:
+                continue
+            r = QRectF(max(x0, 0) + 0.5, 2, max(min(x1, w) - max(x0, 0) - 1, 1), CUT_H - 5)
+            chosen = sel == ("seg", i)
+            if sg.removed:
+                p.setPen(Qt.NoPen); p.setBrush(QColor(130, 130, 130, 90)); p.drawRoundedRect(r, 4, 4)
+                p.setBrush(QBrush(QColor(150, 150, 150, 120), Qt.BDiagPattern)); p.drawRoundedRect(r, 4, 4)
+                p.setPen(QPen(QColor(160, 160, 160), 1.2)); p.drawLine(QPointF(r.left() + 3, r.center().y()), QPointF(r.right() - 3, r.center().y()))
+            else:
+                c = QColor(79, 140, 255)
+                fill = QColor(c); fill.setAlpha(190 if chosen else 105)
+                p.setPen(Qt.NoPen); p.setBrush(fill); p.drawRoundedRect(r, 4, 4)
+            if chosen:
+                p.setBrush(Qt.NoBrush); p.setPen(QPen(QColor(255, 204, 0), 2.2)); p.drawRoundedRect(r, 4, 4)       # borde amarillo, como en iMovie
+            if r.width() >= 60:
+                p.setPen(QColor(170, 170, 170) if sg.removed else (QColor("white") if dark or chosen else fg))
+                label = ("Eliminado · " if sg.removed else "") + f"{sg.length:.1f} s".replace(".", ",")
+                p.drawText(r.adjusted(6, 0, -3, 0), Qt.AlignVCenter | Qt.AlignLeft, p.fontMetrics().elidedText(label, Qt.ElideRight, int(r.width() - 9)))
+        for d, t in enumerate(self.cuts.divisions()):
+            x = self._x(t)
+            if -2 <= x <= w + 2:
+                on = sel == ("div", d)
+                p.setPen(QPen(QColor(255, 200, 0) if on else (QColor(255, 255, 255, 210) if dark else QColor(30, 30, 30, 210)), 3 if on else 1.5))
+                p.drawLine(QPointF(x, 0), QPointF(x, CUT_H - 1))
+
     def _paint_sections(self, p, w, fg, dark):
         f = QFont(self.font()); f.setPointSize(9); f.setBold(True); p.setFont(f)
         for i, (t0, t1, name, slot) in enumerate(self.sections):
@@ -442,6 +499,19 @@ class Timeline(QWidget):
         self.setFocus()
         t = self._t(e.position().x())
         y = e.position().y()
+        if self.cuts is not None and y < CUT_H:                       # franja del recorte: elegir un segmento o una división
+            if e.button() == Qt.RightButton:                          # clic derecho: lo elige y pide su menú
+                self.cut_sel = self._cut_at(e.position().x())
+                self.cutSelected.emit()
+                self.update()
+                self.cutMenuRequested.emit(e.globalPosition().toPoint())
+                return
+            if e.button() == Qt.LeftButton:
+                self.cut_sel = self._cut_at(e.position().x())
+                self.cutSelected.emit()
+                self._start_seek(t)
+                self.update()
+            return
         if e.button() == Qt.LeftButton and not (e.modifiers() & Qt.ShiftModifier) and self._on_flag(e.position().x(), y):
             self._start_drag = max(0.0, min(t, self.duration))
             self._drag = ("start", None)
@@ -465,8 +535,7 @@ class Timeline(QWidget):
                 elif self.edit_chords:
                     self.add_chord_at(t)
                 else:
-                    self.follow = True
-                    self.seekRequested.emit(max(0.0, min(t, self.duration)))
+                    self._start_seek(t)
             return
         if e.button() == Qt.RightButton:
             i = self._hit(e.position().x())
@@ -484,8 +553,13 @@ class Timeline(QWidget):
         if i >= 0:
             self._drag = ("strum", i)
         else:
-            self.follow = True
-            self.seekRequested.emit(max(0.0, min(t, self.duration)))
+            self._start_seek(t)
+
+    def _start_seek(self, t: float) -> None:
+        """Clic en un hueco: la línea de reproducción va ahí, y mientras se mantiene pulsado la línea sigue al ratón (hacia delante y hacia atrás)."""
+        self.follow = True
+        self._drag = ("seek", None)
+        self.seekRequested.emit(max(0.0, min(t, self.duration)))
 
     MANUAL_TIP = "✎ Rasgueo corregido o añadido a mano. Se conserva al reanalizar con «Reanalizar»."
 
@@ -504,6 +578,9 @@ class Timeline(QWidget):
             return
         t = max(0.0, min(self._t(e.position().x()), self.duration))
         kind, v = self._drag
+        if kind == "seek":
+            self.seekRequested.emit(t)
+            return
         if kind == "loop":
             self.loop = (min(v, t), max(v, t))
         elif kind == "chord":
@@ -525,6 +602,8 @@ class Timeline(QWidget):
             return
         kind, v = self._drag
         self._drag = None
+        if kind == "seek":
+            return
         if kind == "loop":
             a, b = self.loop
             self.loop = (a, b) if b - a > 0.15 else None
@@ -548,7 +627,7 @@ class Timeline(QWidget):
         self.update()
 
     def mouseDoubleClickEvent(self, e):
-        if e.button() != Qt.LeftButton:
+        if e.button() != Qt.LeftButton or self.cuts is not None:        # en el modo «Recortar» no se añaden rasgueos
             return
         t = max(0.0, min(self._t(e.position().x()), self.duration))
         self.strums.append(Strum(t, SONORO, None, manual=True))

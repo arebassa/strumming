@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import tempfile
 import threading
 from pathlib import Path
 from typing import Callable, Optional
@@ -66,6 +67,54 @@ class FFmpeg:
                             "-movflags", "+faststart", "-shortest", str(out)], check=True)
         finally:
             lst.unlink(missing_ok=True)
+
+    # ------------------------------------------------------------------ VideoTrimmer
+    def trim(self, video: Path, part: Path, kept: list, info: VideoInfo, progress: Callable[[float, str], None],
+             cancel: Optional[threading.Event]) -> None:
+        """Recorta cada rango (imagen y audio) y los une en una sola pasada de codificación: corte exacto al fotograma y sincronía conservada."""
+        n = len(kept)
+        parts, labels = [], ""
+        for i, (a, b) in enumerate(kept):
+            parts.append(f"[0:v:0]trim=start={a:.6f}:end={b:.6f},setpts=PTS-STARTPTS[v{i}]")
+            labels += f"[v{i}]"
+            if info.has_audio:
+                parts.append(f"[0:a:0]atrim=start={a:.6f}:end={b:.6f},asetpts=PTS-STARTPTS[a{i}]")
+                labels += f"[a{i}]"
+        parts.append(f"{labels}concat=n={n}:v=1:a={1 if info.has_audio else 0}[vc]" + ("[a]" if info.has_audio else ""))
+        parts.append(f"[vc]fps={info.fps},format=yuv420p[v]")
+        tags = []
+        for flag, val in (("-color_primaries", info.primaries), ("-color_trc", info.trc), ("-colorspace", info.space)):
+            if val and val != "unknown":
+                tags += [flag, val]
+        total = sum(b - a for a, b in kept)
+        cmd = ["ffmpeg", "-y", "-v", "error", "-i", str(video), "-filter_complex", ";".join(parts), "-map", "[v]",
+               *(["-map", "[a]"] if info.has_audio else []),
+               "-c:v", "libx264", "-preset", Q.export_preset(Q.DEFAULT), "-crf", "14", "-pix_fmt", "yuv420p", *tags,
+               *(["-c:a", "aac", "-b:a", "256k"] if info.has_audio else []),
+               "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", str(part)]
+        part.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryFile(mode="w+") as log:
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=log, text=True)
+            progress(0.0, "Generando el vídeo recortado…")
+            try:
+                for line in proc.stdout:
+                    if cancel is not None and cancel.is_set():
+                        raise Cancelled()
+                    if line.startswith("out_time_us="):
+                        try:
+                            progress(min(int(line.split("=")[1]) / 1e6 / total, 0.99), "Generando el vídeo recortado…")
+                        except ValueError:
+                            pass
+                rc = proc.wait()
+            except BaseException:
+                proc.kill(); proc.wait()
+                part.unlink(missing_ok=True)
+                raise
+            if rc != 0:
+                log.seek(0)
+                err = log.read()[-800:]
+                part.unlink(missing_ok=True)
+                raise RuntimeError("ffmpeg no pudo recortar el vídeo:\n" + err)
 
     # ------------------------------------------------------------------ VideoComposer
     def compose(self, job: ExportJob, render: Optional[Callable[[int, float], Optional[bytes]]],
