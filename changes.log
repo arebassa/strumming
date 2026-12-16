@@ -9,6 +9,9 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+
+## [0.6.0] - 2026-12-16
+
 ### Añadido
 - **Proyectos.** Una carpeta por canción con su vídeo y su análisis, dentro de una carpeta de proyectos (por defecto `~/Documents/Strumming`).
   Al abrir un vídeo nuevo (fuera de un proyecto y sin `.strum.json` al lado) la app ofrece crear el proyecto: copia el vídeo por defecto, o lo mueve;
@@ -27,7 +30,6 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ### Eliminado
 - El fichero `.strum.json.bak` que se dejaba junto al análisis: las versiones anteriores lo sustituyen.
-
 
 ## [0.5.2] - 2026-12-16
 
