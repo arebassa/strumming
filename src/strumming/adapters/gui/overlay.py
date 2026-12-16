@@ -414,6 +414,7 @@ class VideoView(QGraphicsView):
     """Vídeo con el metrónomo visual encima (un widget de vídeo nativo no admite dibujar sobre él)."""
     doubleClicked = Signal()
     clicked = Signal()
+    resized = Signal()               # el área del vídeo ha cambiado de tamaño (el progreso de las tareas largas se recoloca)
     overlayMoved = Signal()          # se acaba de arrastrar el metrónomo o los acordes (ya está en `cfg`)
     GRAB = 10                        # px de margen alrededor del recuadro para cogerlo
 
@@ -460,6 +461,7 @@ class VideoView(QGraphicsView):
         super().resizeEvent(e)
         self._fit()
         self._place_bar()
+        self.resized.emit()
 
     def _place_bar(self):
         self.bar.adjustSize()

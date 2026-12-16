@@ -50,6 +50,7 @@ from .lyrics_export import LyricsExportController
 from .projects import ProjectsController
 from .recorte import BLOCKED as CUTS_BLOCKED, CutsController
 from .recorte_panel import RecortePanel
+from .tasks import TaskProgress
 from .export_controller import ExportController
 from .overlay import ANCHORS, OverlayConfig, OverlayDialog, SpeedInfo, VideoView, speed_pct
 from .shortcuts import ShortcutsDialog, tip_with_key
@@ -175,6 +176,7 @@ class MainWindow(QMainWindow):
         self.segs_panel.where_of, self.segs_panel.fmt = self._where, self._fmt
         self._wire_controls()
         self.sections = SectionsController(self)        # secciones de la canción: guardar, navegar, editar
+        self.tasks = TaskProgress(self)                 # el progreso de las tareas largas sobre el vídeo (PRD 0014)
         self.cutter = CutsController(self)              # el recorte del vídeo (modo «Recortar»)
         self.lyrics = LyricsController(self)            # la letra de la canción y «Pegar acordes»
         self.practice = PracticeController(self)        # el modo Práctica: audio propio, mezclador y subida de velocidad
@@ -1622,14 +1624,20 @@ class MainWindow(QMainWindow):
         self.status.setText(f"Caché vaciada ({n} archivos)")
 
     # ---------- estado ----------
-    def _busy(self, msg):
+    def _busy(self, msg, title: Optional[str] = None, blocking: bool = False, cancel=None):
+        """Empieza una tarea larga. Con `title` el progreso se ve sobre el vídeo (PRD 0014); sin él, en la barra del panel (lo que aún no se ha migrado)."""
         self.status.setText(msg)
-        self.progress.setVisible(True); self.progress.setRange(0, 100); self.progress.setValue(0)
+        if title:
+            self.progress.setVisible(False)
+            self.tasks.begin(title, blocking, cancel)
+        else:
+            self.progress.setVisible(True); self.progress.setRange(0, 100); self.progress.setValue(0)
         for w in (self.btn_analyze, self.btn_reanalyze, self.btn_apply, self.btn_roi):
             w.setEnabled(False)
 
     def _idle(self):
         self._worker = None
+        self.tasks.end()
         self.progress.setVisible(False)
         for w in (self.btn_analyze, self.btn_reanalyze, self.btn_apply, self.btn_roi):
             w.setEnabled(True)

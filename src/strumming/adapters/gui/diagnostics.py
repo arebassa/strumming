@@ -177,7 +177,7 @@ def _settings(win) -> dict:
 
 def collect(win) -> dict:
     return {"entorno": _safe(_environment), "vídeo_abierto": _safe(lambda: _video(win)), "interfaz": _safe(lambda: _ui(win)),
-            "análisis": _safe(lambda: _analysis(win)), "recorte": _safe(lambda: _cuts(win)), "historial": _safe(lambda: _history(win)),
+            "análisis": _safe(lambda: _analysis(win)), "recorte": _safe(lambda: _cuts(win)), "tarea_larga": _safe(win.tasks.info), "historial": _safe(lambda: _history(win)),
             "ajustes": _safe(lambda: _settings(win)), "registro": LOG.as_list()}
 
 
