@@ -9,6 +9,9 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+
+## [0.8.0] - 2026-12-17
+
 ### Añadido
 - **El progreso de todas las tareas largas se ve igual, sobre el vídeo.** Analizar, renderizar a otra velocidad, crear el vídeo recortado, exportar el vídeo,
   preparar el audio de Práctica y exportar o importar un paquete: el vídeo se pausa y se oscurece, y sale un anillo con el porcentaje real, el nombre de la tarea, la
@@ -49,7 +52,6 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 - **Al terminar la reproducción, el vídeo vuelve al primer fotograma** en pausa, en vez de quedarse la pantalla en negro.
 - **El fotograma ya no desaparece al cambiar de vídeo.** Tras terminar el render lento, volver al 100 %, entrar o salir de Práctica o abrir otro vídeo, la imagen se
   quedaba en negro hasta darle al play. Ahora el reproductor queda en pausa mostrando el fotograma de la posición en que estabas.
-
 
 ## [0.7.0] - 2026-12-16
 

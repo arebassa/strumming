@@ -1,2 +1,2 @@
 """Strumming: aprende canciones de guitarra con el vídeo."""
-__version__ = "0.7.0"          # única fuente de la versión: ver changes.log y packaging/bump_version.py
+__version__ = "0.8.0"          # única fuente de la versión: ver changes.log y packaging/bump_version.py
