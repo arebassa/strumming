@@ -51,6 +51,7 @@ class Timeline(QWidget):
         self.quantized = False
         self.playhead = 0.0
         self._loop: Optional[tuple[float, float]] = None
+        self._strum_moved = False
         self._drag = None          # ("strum", idx) | ("loop", t0)
         self.chords: list[Chord] = []
         self.show_chords = False   # dibujar la fila «Acordes»
@@ -65,6 +66,7 @@ class Timeline(QWidget):
 
     # ---- la ventana vive en `view`; estos atajos mantienen la API de siempre ----
     MIN_WINDOW = Viewport.MIN_WINDOW
+    edit_strums = True                      # solo en el modo Rasgueos se pueden mover, añadir o corregir rasgueos; en los demás la línea de tiempo es solo para mirar y navegar
     DRAG_MIN_PX = 4                         # distancia mínima del ratón para que pulsar un acorde cuente como arrastrarlo
     LEVEL_PX = Viewport.LEVEL_PX
     ARROW_FULL_PX, ARROW_TICK_PX = Viewport.ARROW_FULL_PX, Viewport.ARROW_TICK_PX
@@ -401,9 +403,9 @@ class Timeline(QWidget):
         p.drawLine(QPointF(px, 0), QPointF(px, h))
         p.setPen(fg); p.setFont(small)
         if h >= self.HELP_MIN_H:
+            edit = "doble clic: añadir · arrastrar flecha: mover · clic dcho.: editar · " if self.edit_strums else ""
             p.drawText(QPointF(6, h - 6),
-                       "clic: ir · Mayús+arrastrar: bucle · doble clic: añadir · arrastrar flecha: mover · "
-                       "clic dcho.: editar · rueda o ⌘+ ⌘−: zoom · Mayús+rueda o barra: desplazar")
+                       f"clic: ir · Mayús+arrastrar: bucle · {edit}rueda o ⌘+ ⌘−: zoom · Mayús+rueda o barra: desplazar")
 
     def _paint_start_flag(self, p, h):
         t = self._flag_t()
@@ -539,7 +541,7 @@ class Timeline(QWidget):
             return
         if e.button() == Qt.RightButton:
             i = self._hit(e.position().x())
-            if i >= 0:
+            if i >= 0 and self.edit_strums:
                 self._menu(i, e.globalPosition().toPoint())
             return
         if e.button() != Qt.LeftButton:
@@ -550,7 +552,9 @@ class Timeline(QWidget):
             self.update()
             return
         i = self._hit(e.position().x())
-        if i >= 0:
+        if i >= 0 and self.edit_strums:
+            self._strum_moved = False
+            self._press_pos = e.position()         # un clic con temblor no es un arrastre (ver DRAG_MIN_PX)
             self._drag = ("strum", i)
         else:
             self._start_seek(t)
@@ -593,6 +597,10 @@ class Timeline(QWidget):
         elif kind == "start":
             self._start_drag = t
         else:
+            if not self._strum_moved:
+                if (e.position() - self._press_pos).manhattanLength() < self.DRAG_MIN_PX:
+                    return                          # pulsar sobre una flecha no la mueve ni la marca como corregida a mano
+                self._strum_moved = True
             self.strums[v].time = t
             self.strums[v].manual = True
         self.update()
@@ -620,14 +628,14 @@ class Timeline(QWidget):
         elif kind == "start":
             t, self._start_drag = self._start_drag, None
             self.startChanged.emit(t)
-        else:
+        elif self._strum_moved:
             self.strums.sort(key=lambda s: s.time)
             self._refresh_slots()
             self.strumsEdited.emit()
         self.update()
 
     def mouseDoubleClickEvent(self, e):
-        if e.button() != Qt.LeftButton or self.cuts is not None:        # en el modo «Recortar» no se añaden rasgueos
+        if e.button() != Qt.LeftButton or self.cuts is not None or not self.edit_strums:        # solo se añaden rasgueos en el modo Rasgueos
             return
         t = max(0.0, min(self._t(e.position().x()), self.duration))
         self.strums.append(Strum(t, SONORO, None, manual=True))

@@ -24,6 +24,8 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   calidad», «Simple» y «Por el audio», las fases dicen «Ralentizando el vídeo y estirando el audio…» y los errores empiezan por «No se pudo…».
 
 ### Corregido
+- **Los rasgueos ya no se modifican por un clic sin querer.** Pulsar sobre una flecha con un poco de temblor la desplazaba y le ponía la marca ✎ («corregido a mano») sin que lo notaras.
+  Ahora hace falta arrastrar de verdad (más de 4 px) y, además, los rasgueos solo se mueven, añaden (doble clic) o corrigen (clic derecho) en el modo Rasgueos; en los demás, un clic sobre una flecha solo lleva allí la reproducción.
 - **El panel de Rasgueos ya no se corta al cargar un análisis.** La causa era el «Patrón dominante»: con 4 pulsos × 4 subdivisiones son 16 casillas en letra de ancho fijo, más ancho que el panel,
   y estiraba todo el contenido (los otros modos no tienen ese contenido). Ahora el patrón se parte en dos bloques (medio compás cada uno).
 - **Botonera sobre el vídeo rediseñada.** Solo iconos: interruptores de metrónomo, acordes, velocidad y sección (se reflejan en la barra superior), «la canción empieza aquí» (solo en Rasgueos) y ajustes.

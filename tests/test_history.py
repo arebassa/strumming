@@ -157,3 +157,36 @@ def test_edit_history_works_without_any_interface():
     assert h.undo(a) == "añadir" and a.chords == [] and h.redo_label == "añadir"
     assert h.redo(a) == "añadir" and [c.name for c in a.chords] == ["G"] and h.undo(a) and h.undo(a) is None
     h.depth = 1; a.chords.append(Chord(3.0, "C")); assert not h.record(a, "dentro de otra acción")
+
+
+def test_pressing_on_an_arrow_never_moves_it_or_marks_it_as_manual_but_a_real_drag_does(tmp_path):
+    """Un clic con un poco de temblor sobre una flecha la desplazaba y le ponía la marca ✎ sin que el usuario lo supiera."""
+    from PySide6.QtCore import QPointF
+    w = make_window(tmp_path); tl = w.timeline
+    tl.start, tl.window = 0.0, 16.0
+    s0 = state(w)
+    i = 5; t0 = tl.strums[i].time; x = tl._x(t0)
+    QTest.mousePress(tl, Qt.LeftButton, Qt.NoModifier, QPoint(int(x), 30))
+    QTest.mouseMove(tl, QPoint(int(x) + 2, 31))                              # temblor de 2 px
+    QTest.mouseRelease(tl, Qt.LeftButton, Qt.NoModifier, QPoint(int(x) + 2, 31))
+    assert state(w) == s0 and not w._undo and not tl.strums[i].manual and tl.strums[i].time == t0
+    QTest.mousePress(tl, Qt.LeftButton, Qt.NoModifier, QPoint(int(x), 30))
+    QTest.mouseMove(tl, QPoint(int(x) + 25, 30))                             # un arrastre de verdad sí lo mueve
+    QTest.mouseRelease(tl, Qt.LeftButton, Qt.NoModifier, QPoint(int(x) + 25, 30))
+    assert any(s.manual for s in tl.strums) and len(w._undo) == 1
+
+
+def test_strums_are_only_editable_in_the_rasgueos_mode(tmp_path):
+    w = make_window(tmp_path); tl = w.timeline
+    tl.start, tl.window = 0.0, 16.0
+    n, s0 = len(w.analysis.strums), state(w)
+    for mode in ("ver", "ralentizar", "marcar", "nombrar", "letra"):
+        w.set_workmode(mode)
+        assert not tl.edit_strums, mode
+        x = tl._x(tl.strums[5].time)
+        QTest.mousePress(tl, Qt.LeftButton, Qt.NoModifier, QPoint(int(x), 30))
+        QTest.mouseMove(tl, QPoint(int(x) + 40, 30)); QTest.mouseRelease(tl, Qt.LeftButton, Qt.NoModifier, QPoint(int(x) + 40, 30))
+        QTest.mouseDClick(tl, Qt.LeftButton, Qt.NoModifier, QPoint(int(tl._x(12.3)), 30))
+        assert len(w.analysis.strums) == n and state(w) == s0 and not w._undo, mode          # ni arrastrar ni doble clic tocan los rasgueos
+    w.set_workmode("rasgueos"); assert tl.edit_strums
+    w.close()

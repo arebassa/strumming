@@ -431,6 +431,7 @@ class MainWindow(QMainWindow):
         k = self.workmode
         self.timeline.show_chords = k in ("marcar", "nombrar") or bool(self.timeline.chords)
         self.timeline.edit_chords = k == "marcar"
+        self.timeline.edit_strums = k == "rasgueos"                  # los rasgueos solo se editan en Rasgueos: así un clic o un doble clic de más en otro modo no los toca
         self.timeline.update()
 
     def _video_double_click(self):
