@@ -49,7 +49,7 @@ class SettingsWindow(QDialog):
             self._page(key, title, w, indent=True)
         self._separator()
         click.setWindowFlags(Qt.Widget); click.btn_close.hide(); click.setMinimumWidth(560)
-        self._page("clic", "Clic", click, indent=False)
+        self._page("clic", "Clic", click, indent=False, max_width=None)
         bar = QWidget(); bl = QVBoxLayout(bar); bl.setContentsMargins(0, 0, 0, 0)
         row = QHBoxLayout(); row.addWidget(QLabel("Cuándo se ve:")); row.addWidget(bar_combo); row.addStretch(1)
         bl.addLayout(row); bl.addStretch(1)
@@ -78,7 +78,7 @@ class SettingsWindow(QDialog):
         holder = QWidget(); hl = QVBoxLayout(holder); hl.setContentsMargins(18, 10, 18, 10); hl.addWidget(line)
         self.side.setItemWidget(it, holder)
 
-    def _page(self, key: str, title: str, content: QWidget, indent: bool, hint: Optional[str] = None) -> None:
+    def _page(self, key: str, title: str, content: QWidget, indent: bool, hint: Optional[str] = None, max_width: Optional[int] = 640) -> None:
         it = QListWidgetItem(("      " if indent else "") + title)               # la sangría distingue las páginas de un grupo de las sueltas
         it.setSizeHint(QSize(0, PAGE_ROW)); self.side.addItem(it)
         row = self.side.row(it)
@@ -86,10 +86,14 @@ class SettingsWindow(QDialog):
         self.keys.append(key); self.titles[key] = title
         head = QLabel(title); head.setObjectName("pageTitle")
         page = QWidget(); pl = QVBoxLayout(page); pl.setContentsMargins(28, 22, 28, 12); pl.setSpacing(6)
-        pl.addWidget(head)
+        pl.addWidget(head); pl.addSpacing(10)
         if hint:
             h = QLabel(hint); h.setObjectName("pageHint"); h.setWordWrap(True); pl.addWidget(h)
-        pl.addWidget(content); content.show(); pl.addStretch(1)
+        if max_width:
+            content.setMaximumWidth(max_width)                         # un formulario a todo el ancho aleja cada control de su texto
+        row = QHBoxLayout(); row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(content, 1, Qt.AlignTop); row.addStretch(1 if max_width else 0)      # el contenido ocupa hasta su ancho máximo, pegado a la izquierda
+        pl.addLayout(row); content.show(); pl.addStretch(1)
         sa = QScrollArea(); sa.setObjectName("settingspage"); sa.setWidgetResizable(True); sa.setWidget(page)
         sa.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)           # si un compás tiene muchos huecos, la página se desplaza en vez de cortarse
         self.stack.addWidget(sa)

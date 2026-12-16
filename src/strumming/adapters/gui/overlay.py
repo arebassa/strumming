@@ -671,13 +671,13 @@ class OverlayDialog(QDialog):
             return b
 
         def caption(text):
-            l = QLabel(text.upper()); l.setStyleSheet("color:#8d919b;font-size:11px;font-weight:600;letter-spacing:1px;")
-            l.setContentsMargins(0, 14, 0, 2)                    # aire entre bloques: el título pertenece al bloque de debajo
+            l = QLabel(text.upper()); l.setStyleSheet("color:#8d919b;font-size:11px;font-weight:600;letter-spacing:1px;border-bottom:1px solid #383a42;padding-bottom:5px;")
+            l.setContentsMargins(0, 0, 0, 0)
             return l
 
         def card(el: Element) -> QFrame:
             f = QFrame(); f.setObjectName("section")
-            v = QVBoxLayout(f); v.setContentsMargins(14, 12, 14, 14); v.setSpacing(8)
+            v = QVBoxLayout(f); v.setContentsMargins(14, 12, 14, 14); v.setSpacing(10)
             t = QLabel(el.title.upper()); t.setObjectName("sectionTitle"); v.addWidget(t)
             show = checkbox(el.enabled, f"Mostrar {el.title.lower()}")
             if el.enabled == "enabled":
@@ -685,8 +685,8 @@ class OverlayDialog(QDialog):
             else:
                 self.chk[el.enabled] = show
             v.addWidget(show)
-            v.addWidget(caption("Posición"))
-            grid = QGridLayout(); grid.setSpacing(2)
+            v.addSpacing(6); v.addWidget(caption("Posición"))
+            grid = QGridLayout(); grid.setSpacing(4)
             group = QButtonGroup(self); group.setExclusive(True)
             for i, (name, arrow, text) in enumerate(zip(ANCHORS, ANCHOR_ARROWS, ANCHOR_NAMES)):
                 b = QPushButton(arrow); b.setCheckable(True); b.setFixedSize(36, 28); b.setToolTip(text)
@@ -698,7 +698,7 @@ class OverlayDialog(QDialog):
             self.free_hint[el.key] = hint
             row = QHBoxLayout(); row.setSpacing(12); row.addWidget(gw); row.addWidget(hint, 1)
             v.addLayout(row)
-            v.addWidget(caption("Aspecto"))
+            v.addSpacing(10); v.addWidget(caption("Aspecto"))
             for name, text, lo, hi in (("size", "Tamaño", 30, 400), ("opacity", "Opacidad", 10, 100), ("margin", "Margen", 0, 15)):
                 field = el.prefix + name
                 sl = self._slider(lo, hi); sl.valueChanged.connect(self._changed)
@@ -711,13 +711,13 @@ class OverlayDialog(QDialog):
             tr = QHBoxLayout(); tr.addWidget(bgc, 1); tr.addWidget(QLabel("Texto:")); tr.addWidget(color_button(el.prefix + "text_color"))
             v.addLayout(tr)
             if el.flash:
-                v.addWidget(caption("Destello"))
+                v.addSpacing(10); v.addWidget(caption("Destello"))
                 fl = QHBoxLayout(); c = checkbox(el.flash, el.flash_text); self.chk[el.flash] = c
                 fl.addWidget(c, 1); fl.addWidget(color_button(el.flash_color))
                 v.addLayout(fl)
             if el.details:
-                v.addWidget(caption("Qué se ve"))
-            dg = QGridLayout(); dg.setHorizontalSpacing(24); dg.setVerticalSpacing(2)
+                v.addSpacing(10); v.addWidget(caption("Qué se ve"))
+            dg = QGridLayout(); dg.setHorizontalSpacing(24); dg.setVerticalSpacing(8)
             for i, (field, text) in enumerate(el.details):
                 c = checkbox(field, text); self.chk[field] = c; dg.addWidget(c, i // 2, i % 2)
             v.addLayout(dg)
@@ -755,6 +755,7 @@ class OverlayDialog(QDialog):
             title = self.tabs.tabText(0); w = self.tabs.widget(0); self.tabs.removeTab(0)
             for t in w.findChildren(QLabel, "sectionTitle"):
                 t.hide()                                         # el título ya es el de la página
+            w.layout().setContentsMargins(0, 0, 0, 0)            # el contenido empieza en el mismo borde que el título de la página
             pages.append((el.key, title, w))
         self.hide()
         return pages, self.cmb_bar, self.btn_reset
