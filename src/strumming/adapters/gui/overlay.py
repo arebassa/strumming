@@ -738,8 +738,8 @@ class OverlayDialog(QDialog):
         lay.addWidget(cards); lay.addLayout(br)
         row = QHBoxLayout()
         reset = QPushButton("Restablecer"); reset.clicked.connect(self._reset)
-        close = QPushButton("Cerrar"); close.clicked.connect(self.accept)
-        row.addWidget(reset); row.addStretch(); row.addWidget(close)
+        self.btn_close = QPushButton("Cerrar"); self.btn_close.clicked.connect(self.accept)
+        row.addWidget(reset); row.addStretch(); row.addWidget(self.btn_close)
         lay.addLayout(row)
 
         self._clicked_anchor = None

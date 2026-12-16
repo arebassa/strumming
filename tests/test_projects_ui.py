@@ -40,7 +40,7 @@ def song(n=3):
 def test_settings_action_is_cmd_comma_and_shows_the_default_folder_without_creating_it(tmp_path):
     QApplication.instance() or QApplication([])
     w = MainWindow()
-    act = w._acts["Ajustes…"]
+    act = w._acts["Preferencias…"]
     assert act.shortcut() == QKeySequence(QKeySequence.Preferences)
     w.settings.remove(w.projects.ROOT_KEY)
     assert w.projects.root() == Path.home() / "Documents" / "Strumming"

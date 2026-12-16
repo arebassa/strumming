@@ -65,7 +65,7 @@ def build_menu(win) -> None:
             act.setToolTip(eng.tip); egrp.addAction(act); win.engine_actions[(kind, eng.name)] = act
         win.engine_actions[(kind, bootstrap.selected(kind))].setChecked(True)
     m.addSeparator()
-    add(m, "Ajustes…", win.projects.open_settings, QKeySequence.Preferences, role=QAction.PreferencesRole)     # Cmd+, ; en macOS va al menú de la app
+    add(m, "Preferencias…", win.projects.open_settings, QKeySequence.Preferences, role=QAction.PreferencesRole)     # Cmd+, ; en macOS va al menú de la app
     m.addSeparator()
     add(m, "Cerrar ventana", win.close, "Ctrl+W")
     # en macOS va al menú de la aplicación, con su ⌘Q de siempre; cierra las ventanas (y sus tareas) antes de salir

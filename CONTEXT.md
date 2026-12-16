@@ -77,6 +77,14 @@ _Avoid_: Slot
 Lo que se dibuja encima del vídeo: el metrónomo visual (compás y pulso), el cuadro de acordes (con su destello y el acorde siguiente, o todos los acordes del compás con el actual destacado) y la etiqueta de velocidad (p. ej. «60 %», solo cuando no es la normal). Se ve en pantalla y en el vídeo exportado, con el mismo dibujo. Los tres elementos tienen los mismos ajustes (mostrar, posición, aspecto y detalles; el destello, salvo la velocidad), cada uno los suyos; se arrastran con el ratón sobre el vídeo.
 _Avoid_: Capa, overlay, HUD
 
+**Ajustes**:
+La ventana del engranaje de la barra superior, con una pestaña por cosa configurable de la canción que se está trabajando: la superposición y el clic. Una sola ventana; las entradas de menú «Ajustes de la superposición…» y «Ajustes del clic…» la abren en su pestaña.
+_Avoid_: Opciones, configuración, Preferencias (otra cosa)
+
+**Preferencias**:
+Lo que vale para toda la aplicación y no para una canción: por ahora, la carpeta donde se guardan los proyectos. Se abren con «Preferencias…» (⌘,), desde el menú de la aplicación; no tienen botón en la barra.
+_Avoid_: Ajustes (son los de la canción y la superposición)
+
 **Pasada**:
 Una vuelta completa sobre el vídeo con un solo objetivo (verlo, verlo despacio, marcar cambios de acorde, nombrar acordes). Cada pasada produce datos que la siguiente aprovecha; no hay orden ni número fijos.
 _Avoid_: Capa, iteración, fase

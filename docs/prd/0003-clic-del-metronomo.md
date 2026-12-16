@@ -13,7 +13,7 @@ Un diálogo propio, «Ajustes del clic», donde configuro el **clic** de cada ca
 ## User Stories
 
 1. Como guitarrista, quiero abrir un diálogo «Ajustes del clic» desde el menú Reproducción, para configurar el metrónomo sonoro sin buscar entre los ajustes de la superposición.
-2. Como guitarrista, quiero abrir ese mismo diálogo desde el botón de ajustes del clic (ahora en la barra superior, junto a los de la superposición), para llegar a él donde activo y desactivo el clic.
+2. Como guitarrista, quiero abrir ese mismo diálogo desde el engranaje «Ajustes» de la barra superior (pestaña «Clic» de una ventana única con la superposición; el botón del clic ya no tiene clic derecho), para llegar a él donde activo y desactivo el clic.
 3. Como guitarrista, quiero que el clic siga teniendo su botón de activar/desactivar en la barra superior (ya no en la franja de reproducción), para encenderlo y apagarlo al instante sin abrir el diálogo.
 4. Como guitarrista, quiero ver los huecos de un compás como una rejilla de casillas con las subdivisiones agrupadas bajo cada pulso, para leer el patrón del clic de un vistazo.
 5. Como guitarrista, quiero que cada casilla muestre su sonido y su volumen, para distinguir un hueco fuerte de uno suave sin abrirlo.

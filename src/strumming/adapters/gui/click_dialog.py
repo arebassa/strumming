@@ -109,8 +109,8 @@ class ClickDialog(QDialog):
         self.btn_reset = QPushButton("Restablecer"); self.btn_reset.setToolTip("Vuelve a la preferencia global (los ajustes predeterminados)")
         self.btn_default = QPushButton("Usar como predeterminado")
         self.btn_default.setToolTip("Guarda lo que ves como preferencia global: la usarán las canciones que no tengan ajustes propios")
-        close = QPushButton("Cerrar"); close.setDefault(True); close.clicked.connect(self.accept)
-        foot.addWidget(self.btn_reset); foot.addWidget(self.btn_default); foot.addStretch(1); foot.addWidget(close)
+        self.btn_close = QPushButton("Cerrar"); self.btn_close.setDefault(True); self.btn_close.clicked.connect(self.accept)
+        foot.addWidget(self.btn_reset); foot.addWidget(self.btn_default); foot.addStretch(1); foot.addWidget(self.btn_close)
         root.addLayout(foot)
         self.cmb_sound.currentIndexChanged.connect(self._sound_changed)
         self.spin_vol.valueChanged.connect(self._volume_changed)
@@ -122,8 +122,10 @@ class ClickDialog(QDialog):
         self.set_settings(self.s)
 
     # ---- contenido ----
-    def set_settings(self, s: ClickSettings, keep: bool = True):
-        """Muestra `s` (p. ej. tras «Restablecer»). Reconstruye la rejilla si cambió su forma."""
+    def set_settings(self, s: ClickSettings, keep: bool = True, has_grid: Optional[bool] = None):
+        """Muestra `s` (p. ej. tras «Restablecer»). Reconstruye la rejilla si cambió su forma; `has_grid` cambia si la canción tiene cuadrícula."""
+        if has_grid is not None:
+            self.has_grid = has_grid
         self.s = s.copy()
         self.sel = min(self.sel, len(self.s.cells) - 1) if keep else 0
         self._build()

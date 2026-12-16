@@ -1,3 +1,4 @@
+from PySide6.QtCore import Qt
 """Ajustes del clic en la interfaz: diálogo, guardado por canción, preferencia global, historial, reproducción y exportación."""
 import json
 
@@ -137,10 +138,15 @@ def test_entry_points_menu_and_bar(tmp_path, monkeypatch):
     w = make_window(tmp_path)
     acts = {a.text(): a for m in w.menuBar().findChildren(type(w.menuBar().addMenu("x"))) for a in m.actions()}
     assert "Ajustes del clic…" in acts and "Clic (metrónomo sonoro)" in acts
-    opened = []
-    monkeypatch.setattr(ClickDialog, "exec", lambda self: opened.append(self) or 0)
-    acts["Ajustes del clic…"].trigger(); w.btn_click_cfg.click()
-    assert len(opened) == 2 and opened[0].has_grid
+    w.show()
+    acts["Ajustes del clic…"].trigger()
+    win = w._settings_win
+    assert win.isVisible() and win.tabs.currentIndex() == 1 and w._click_dlg.has_grid           # el atajo del menú abre Ajustes en la pestaña Clic
+    w.btn_settings.click()
+    assert w._settings_win is win and win.tabs.currentIndex() == 0                               # el engranaje: la misma ventana, en Superposición
+    acts["Ajustes de la superposición…"].trigger(); assert win.tabs.currentIndex() == 0
+    assert w.chk_metro.contextMenuPolicy() != Qt.CustomContextMenu                               # el clic derecho del botón del clic ya no abre ajustes
+    win.close()
     assert acts["Clic (metrónomo sonoro)"].isChecked() == w.chk_metro.isChecked()
     w.close()
 
@@ -155,3 +161,17 @@ def test_export_dialog_offers_the_click_only_with_a_grid(tone_video):
     d.chk_click.setChecked(True); assert d.click
     d2 = ExportDialog(tone_video, 100, None, OverlayConfig(), False, False, QSettings(), has_click=False)
     assert not d2.chk_click.isEnabled() and not d2.click
+
+
+def test_settings_window_has_two_tabs_and_follows_the_open_song(tmp_path):
+    w = make_window(tmp_path); w.show()
+    w.open_settings_window()
+    win = w._settings_win
+    assert win.windowTitle() == "Ajustes" and [win.tabs.tabText(i) for i in range(win.tabs.count())] == ["Superposición", "Clic"]
+    assert not win.isModal() and not w._overlay_dlg.btn_close.isVisibleTo(win) and not w._click_dlg.btn_close.isVisibleTo(win)   # un solo «Cerrar»
+    win.show_tab("clic")
+    assert w._click_dlg.has_grid
+    from strumming.domain.models import Analysis
+    w.set_analysis(Analysis(str(w.video), 16.0, 30.0, []))                                       # otra canción, sin rasgueos ni cuadrícula
+    assert not w._click_dlg.has_grid                                                             # la pestaña del clic enseña la suya
+    win.close(); w.close()

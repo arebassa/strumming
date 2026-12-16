@@ -1,4 +1,4 @@
-"""Ventana «Ajustes…» (Cmd+,): por ahora, la carpeta donde se guardan los proyectos."""
+"""Ventana «Preferencias…» (Cmd+,): lo de toda la aplicación; por ahora, la carpeta donde se guardan los proyectos. (Los «Ajustes» del engranaje son otra ventana: superposición y clic.)"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -14,7 +14,7 @@ class SettingsDialog(QDialog):
 
     def __init__(self, get_root: Callable[[], Path], set_root: Callable[[Path], object], parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Ajustes")
+        self.setWindowTitle("Preferencias")
         self._get, self._set = get_root, set_root
         head = QLabel("CARPETA DE PROYECTOS"); head.setObjectName("sect")
         self.edit = QLineEdit(); self.edit.setReadOnly(True)

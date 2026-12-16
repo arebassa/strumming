@@ -52,6 +52,7 @@ from .recorte import BLOCKED as CUTS_BLOCKED, CutsController
 from .recorte_panel import RecortePanel
 from .tasks import TaskProgress
 from .export_controller import ExportController
+from .settings_window import SettingsWindow
 from .overlay import OverlayConfig, OverlayDialog, SpeedInfo, VideoView, speed_pct
 from .shortcuts import ShortcutsDialog, tip_with_key
 from .tables import RowItem, RowTable, SegTable
@@ -129,6 +130,8 @@ class MainWindow(QMainWindow):
         self.vv.overlayMoved.connect(lambda: self._overlay_changed())
         self.player.setVideoOutput(self.vv.video_item)
         self._overlay_dlg = None
+        self._click_dlg = None
+        self._settings_win = None
         self.vv.doubleClicked.connect(self._video_double_click)
         self.vv.clicked.connect(self._video_click)
         bar = self.vv.bar
@@ -281,7 +284,7 @@ class MainWindow(QMainWindow):
         self.chk_overlay.toggled.connect(self._overlay_toggled)
         self.chk_chords_hud.toggled.connect(self._chord_hud_toggled)
         self.chk_next.toggled.connect(self._chord_next_toggled)
-        self.btn_overlay.clicked.connect(self.open_overlay_settings)
+        self.btn_settings.clicked.connect(lambda: self.open_settings_window())
         self.btn_export.clicked.connect(self.export_dialog)
         self.btn_panel.toggled.connect(self._set_inspector)
         self.btn_timeline.toggled.connect(self._set_timeline)
@@ -296,8 +299,6 @@ class MainWindow(QMainWindow):
         self.vol.valueChanged.connect(self._volume_changed)
         self.chk_mute.toggled.connect(self._volume_changed)
         self.btn_repeat.clicked.connect(self._click_repeat)
-        self.btn_click_cfg.clicked.connect(self.open_click_settings)
-        self.chk_metro.customContextMenuRequested.connect(lambda *_: self.open_click_settings())
         # velocidad y análisis
         self.mode.currentIndexChanged.connect(self._mode_changed)
         self.speed.valueChanged.connect(self._speed_label)
@@ -867,19 +868,45 @@ class MainWindow(QMainWindow):
             if flag == name and btn.isChecked() != on:
                 btn.blockSignals(True); btn.setChecked(on); btn.blockSignals(False)
 
-    def open_overlay_settings(self):
-        if self._overlay_dlg is None:
+    def _ensure_settings_window(self) -> SettingsWindow:
+        """La ventana «Ajustes» (superposición y clic en pestañas): una sola, creada la primera vez."""
+        if self._settings_win is None:
+            a = self.analysis
             self._overlay_dlg = OverlayDialog(self.vv, self)
-            self._overlay_dlg.finished.connect(lambda _: self.chk_overlay.setChecked(self.overlay_cfg.enabled))
+            self._click_dlg = ClickDialog(self._click_settings() or ClickSettings.default(), has_grid=bool(a and a.grid), parent=self)
             self._overlay_dlg.chk_enabled.toggled.connect(self.chk_overlay.setChecked)
             self._overlay_dlg.chk["chord_next"].toggled.connect(self._sync_next_checkbox)
-        self._overlay_dlg.show(); self._overlay_dlg.raise_()
+            d = self._click_dlg
+            d.edited.connect(self._click_edited)
+            d.previewRequested.connect(self._play_sound)
+            d.resetRequested.connect(lambda: (self._click_reset(), self._sync_click_tab()))
+            d.defaultRequested.connect(self._click_make_default)
+            self._settings_win = SettingsWindow(self._overlay_dlg, d, self)
+            self._settings_win.finished.connect(lambda _: self.chk_overlay.setChecked(self.overlay_cfg.enabled))
+            self._settings_win.tabs.currentChanged.connect(lambda _: self._sync_click_tab())
+        return self._settings_win
+
+    def _sync_click_tab(self) -> None:
+        """Los ajustes del clic son de la canción abierta: la pestaña se pone al día al abrirla y al cambiar de canción."""
+        if self._click_dlg is not None:
+            a = self.analysis
+            self._click_dlg.set_settings(self._click_settings() or ClickSettings.default(), has_grid=bool(a and a.grid))
+
+    def open_settings_window(self, tab: str = "superposicion") -> None:
+        win = self._ensure_settings_window()
+        self._sync_click_tab()
+        win.show_tab(tab)
+        win.show(); win.raise_()
+
+    def open_overlay_settings(self):
+        self.open_settings_window("superposicion")
 
     def open_overlay_settings_modal(self):
         """Los mismos ajustes, pero esperando a que se cierren: para abrirlos desde el diálogo de exportar, que es modal y bloquearía una ventana normal."""
-        self.open_overlay_settings()
-        self._overlay_dlg.hide()
-        self._overlay_dlg.exec()
+        win = self._ensure_settings_window()
+        self._sync_click_tab(); win.show_tab("superposicion")
+        win.hide()
+        win.exec()
 
     # ---------- clic (metrónomo sonoro) ----------
     @property
@@ -913,15 +940,7 @@ class MainWindow(QMainWindow):
                                      song_start=self._song_start(), t0=t0, t1=a.duration if t1 is None else t1)
 
     def open_click_settings(self):
-        a = self.analysis
-        s = self._click_settings()
-        dlg = ClickDialog(s or ClickSettings.default(), has_grid=bool(a and a.grid), parent=self)
-        dlg.edited.connect(self._click_edited)
-        dlg.previewRequested.connect(self._play_sound)
-        dlg.resetRequested.connect(lambda: (self._click_reset(), dlg.set_settings(self._click_settings() or ClickSettings.default())))
-        dlg.defaultRequested.connect(self._click_make_default)
-        self._click_dlg = dlg
-        dlg.exec()
+        self.open_settings_window("clic")
 
     def _click_edited(self, s: ClickSettings):
         if self.analysis is None:
@@ -1210,6 +1229,8 @@ class MainWindow(QMainWindow):
     def set_analysis(self, a: Analysis, keep_history: bool = False):
         self.analysis = a
         bootstrap.services().songs.complete_grid(a, self.video)
+        if self._settings_win is not None and self._settings_win.isVisible():
+            self._sync_click_tab()                                  # otra canción: la pestaña del clic enseña la suya
         self._load_grid_widgets()
         self.timeline.set_data(a.duration, a.strums, a.grid)
         self.timeline.set_chords(a.chords)
