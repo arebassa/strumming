@@ -45,6 +45,14 @@ _Avoid_: Sección, segmento
 Intervalo de compases consecutivos con un nombre que pone la persona (Intro, Verso, Estribillo…). Se crea a mano a partir de un bucle, cuyos extremos se redondean al compás más cercano, y por eso exige cuadrícula. Cada aparición es una sección distinta: el nombre se puede repetir (varios «Estribillo»), no puede cruzarse con otra y puede haber huecos sin sección. Se puede ir a su inicio, saltar a la anterior o la siguiente y convertirla en bucle. Va anclada a compases, no a segundos: si cambia la cuadrícula, se mueve con ella.
 _Avoid_: Parte, segmento, bloque, tramo de acorde
 
+**Proyecto**:
+Carpeta de una canción que reúne su vídeo y su análisis (el `.strum.json`). Viven todos dentro de la carpeta de proyectos que se elige en los ajustes. Al abrir un vídeo nuevo —fuera de esa carpeta y sin análisis al lado— la app ofrece crear el proyecto, copiando el vídeo (por defecto) o moviéndolo; si el usuario elige «Abrir sin proyecto» el vídeo se abre como siempre, con su análisis al lado. Un vídeo que ya está en un proyecto, o que ya tiene análisis al lado, se abre sin preguntar.
+_Avoid_: Biblioteca, carpeta de canción
+
+**Versión anterior**:
+Copia de seguridad del análisis de una canción que la app guarda sola mientras se edita (como mucho una cada 2 minutos, y siempre que un cambio haría perder trabajo; se conservan las últimas 60) o justo antes de restaurar otra. Se pueden ver, restaurar (la versión actual se guarda antes, así que restaurar se puede deshacer) y borrar. En un proyecto viven dentro de su carpeta; empiezan de cero al crearlo.
+_Avoid_: Backup, copia de seguridad, historial (el historial es deshacer/rehacer)
+
 **Letra**:
 Texto libre de la canción que se escribe en el panel «Letra» y se guarda con ella. Es una sola área para toda la canción y es ChordPro tal cual: lo que hay escrito es lo que se exporta. Lleva su cabecera (`{title}`, `{time}`, `{tempo}`) como texto normal, creada una vez al abrir el área y que la app nunca reescribe. Los acordes de una sección se añaden con «Pegar acordes» (en línea o como rejilla), que solo inserta y nunca sustituye lo escrito. Esos acordes se calculan por compás: cada cambio se redondea al pulso más cercano (uno que cae en el primer medio pulso del compás cuenta como en el pulso 1), un acorde que dura menos de un pulso no aparece y, si dos cambios caen en el mismo pulso, gana el último; `N.C.` es un compás sin acorde y `?` uno cuyo acorde aún no tiene nombre. Exige cuadrícula.
 _Avoid_: Cifrado, karaoke, subtítulos
