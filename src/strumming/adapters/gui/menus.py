@@ -88,6 +88,7 @@ def build_menu(win) -> None:
     act_del = add(m, "Eliminar el segmento o quitar la división", win.cutter.delete_key, "Delete")
     act_del.setShortcuts([QKeySequence("Delete"), QKeySequence("Backspace")])           # en el Mac, la tecla «borrar» es Retroceso
     win.mode_only["recortar"].append(act_del)
+    win.mode_only["recortar"].append(add(m, "Quitar todos los cortes", win.cutter.discard))
     m.addSeparator()
     add(m, "La canción empieza aquí", win._set_first, "I")
     add(m, "Inicio automático de la canción", win._unanchor)

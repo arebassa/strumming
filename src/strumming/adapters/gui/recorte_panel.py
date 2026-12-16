@@ -1,56 +1,47 @@
-"""Panel «Recortar»: dividir el vídeo, eliminar o restaurar el segmento elegido y aplicar los recortes.
+"""Barra de herramientas del modo «Recortar», encima de la línea de tiempo: dividir, eliminar o restaurar el segmento elegido, cuánto durará el
+resultado y «Crear vídeo». Sin textos explicativos: los nombres salen al pasar el ratón.
 
 Es una vista: no conoce el vídeo ni los segmentos; la ventana (`recorte.py`) le da el estado con `show_state(...)` y recibe sus señales.
-Unir segmentos no tiene botón: se hace con el clic derecho sobre la franja o con Supr sobre una división."""
+Unir segmentos y quitar todos los cortes no tienen botón: están en el clic derecho de la franja, en Supr y en el menú Edición."""
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton
 
-from .panels import Panel
-from .widgets import hbox
+from .widgets import icon_button
 
 REMOVE, RESTORE = "Eliminar segmento", "Restaurar segmento"
 
 
-class RecortePanel(Panel):
-    EXPOSED = ("btn_split", "btn_remove", "btn_apply", "btn_discard", "btn_cancel", "lbl_selection", "lbl_summary", "hint")
+class RecortePanel(QFrame):
+    EXPOSED = ("btn_split", "btn_remove", "btn_apply", "btn_cancel", "lbl_summary")
     splitRequested = Signal()
     toggleRequested = Signal()           # eliminar el segmento elegido, o restaurarlo si ya está eliminado
     applyRequested = Signal()
-    discardRequested = Signal()
     cancelRequested = Signal()
 
     def __init__(self):
         super().__init__()
-        self.btn_split = QPushButton("✂ Dividir aquí")
-        self.btn_split.setToolTip("Divide el vídeo donde está el cursor de reproducción (Ctrl+B)")
-        self.btn_remove = QPushButton(REMOVE); self.btn_remove.setToolTip("Elimina el segmento elegido; se puede restaurar (Supr)")
-        self.lbl_selection = QLabel(""); self.lbl_selection.setWordWrap(True)
-        self.lbl_summary = QLabel(""); self.lbl_summary.setWordWrap(True)
-        self.hint = QLabel(""); self.hint.setObjectName("hint"); self.hint.setWordWrap(True)
-        self.btn_apply = QPushButton("Crear vídeo recortado"); self.btn_apply.setToolTip("Genera un vídeo nuevo con lo que queda (sin los segmentos eliminados); el original no se toca")
-        self.btn_discard = QPushButton("Volver al vídeo entero"); self.btn_discard.setToolTip("Deshace todos los cortes (divisiones y segmentos eliminados) sin generar nada")
+        self.btn_split = icon_button("scissors", "Dividir en el cursor (Ctrl+B)")
+        self.btn_remove = icon_button("trash", REMOVE + " (Supr)")
+        self.lbl_summary = QLabel(""); self.lbl_summary.setObjectName("muted")
+        self.btn_apply = QPushButton("Crear vídeo"); self.btn_apply.setDefault(True)
         self.btn_cancel = QPushButton("Cancelar"); self.btn_cancel.setVisible(False)
         for sig, b in ((self.splitRequested, self.btn_split), (self.toggleRequested, self.btn_remove), (self.applyRequested, self.btn_apply),
-                       (self.discardRequested, self.btn_discard), (self.cancelRequested, self.btn_cancel)):
-            b.clicked.connect(sig)
-        lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(8)
-        intro = QLabel("Divide el vídeo en el cursor y elimina lo que sobra. Clic derecho sobre un segmento o una división de la franja azul: más opciones (unir…).")
-        intro.setObjectName("hint"); intro.setWordWrap(True)
-        lay.addWidget(intro)
-        lay.addLayout(hbox(self.btn_split, self.btn_remove, stretch=None))
-        lay.addWidget(self.lbl_selection)
-        lay.addWidget(self.lbl_summary)
-        lay.addLayout(hbox(self.btn_apply, self.btn_discard, self.btn_cancel))
-        lay.addWidget(self.hint)
+                       (self.cancelRequested, self.btn_cancel)):
+            b.clicked.connect(lambda _=False, sig=sig: sig.emit())
+        lay = QHBoxLayout(self); lay.setContentsMargins(10, 4, 10, 4); lay.setSpacing(6)
+        lay.addWidget(self.btn_split); lay.addWidget(self.btn_remove); lay.addStretch(1)
+        lay.addWidget(self.lbl_summary); lay.addWidget(self.btn_apply); lay.addWidget(self.btn_cancel)
 
-    def show_state(self, *, selection: str, summary: str, hint: str, can_split: bool, can_toggle: bool, removed: bool,
-                   can_apply: bool, can_discard: bool, generating: bool) -> None:
-        self.lbl_selection.setText(selection); self.lbl_summary.setText(summary); self.hint.setText(hint)
+    def exposed(self) -> dict:
+        return {n: getattr(self, n) for n in self.EXPOSED}
+
+    def show_state(self, *, summary: str, can_split: bool, can_toggle: bool, removed: bool, can_apply: bool, generating: bool) -> None:
+        self.lbl_summary.setText(summary)
         self.btn_split.setEnabled(can_split and not generating)
-        self.btn_remove.setText(RESTORE if removed else REMOVE)
-        self.btn_remove.setToolTip("Recupera el segmento eliminado" if removed else "Elimina el segmento elegido; se puede restaurar (Supr)")
+        tip = (RESTORE if removed else REMOVE) + " (Supr)"
+        self.btn_remove.setToolTip(tip); self.btn_remove.setAccessibleName(RESTORE if removed else REMOVE)
         self.btn_remove.setEnabled(can_toggle and not generating)
-        self.btn_apply.setEnabled(can_apply and not generating); self.btn_discard.setEnabled(can_discard and not generating)
-        self.btn_apply.setVisible(not generating); self.btn_discard.setVisible(not generating); self.btn_cancel.setVisible(generating)
+        self.btn_apply.setVisible(can_apply and not generating)          # «Crear vídeo» solo aparece cuando hay algo eliminado
+        self.btn_cancel.setVisible(generating)

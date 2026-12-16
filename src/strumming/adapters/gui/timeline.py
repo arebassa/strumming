@@ -442,7 +442,7 @@ class Timeline(QWidget):
                 fill = QColor(c); fill.setAlpha(190 if chosen else 105)
                 p.setPen(Qt.NoPen); p.setBrush(fill); p.drawRoundedRect(r, 4, 4)
             if chosen:
-                p.setBrush(Qt.NoBrush); p.setPen(QPen(QColor(255, 255, 255) if dark else QColor(20, 20, 20), 1.5)); p.drawRoundedRect(r, 4, 4)
+                p.setBrush(Qt.NoBrush); p.setPen(QPen(QColor(255, 204, 0), 2.2)); p.drawRoundedRect(r, 4, 4)       # borde amarillo, como en iMovie
             if r.width() >= 60:
                 p.setPen(QColor(170, 170, 170) if sg.removed else (QColor("white") if dark or chosen else fg))
                 label = ("Eliminado · " if sg.removed else "") + f"{sg.length:.1f} s".replace(".", ",")

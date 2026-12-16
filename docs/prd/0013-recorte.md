@@ -1,7 +1,7 @@
 # PRD: Recortar el vídeo antes de trabajar con él
 
 Estado: implementado en la rama `recorte` (2026-12-16), sin validar a ojo. Archivo local, igual que los PRD anteriores. Vocabulario: `CONTEXT.md` (**Recorte**,
-Proyecto). Diseño cerrado en una sesión de preguntas. Sin ADR: se puede revertir sin coste (es un modo aparte que genera un vídeo nuevo).
+Proyecto). Diseño cerrado en una sesión de preguntas; la interfaz se simplificó después de probarla (ver «Interfaz»). Sin ADR: se puede revertir sin coste (es un modo aparte que genera un vídeo nuevo).
 
 ## Problem Statement
 
@@ -10,9 +10,9 @@ tengo que salir de la app y usar iMovie u otra herramienta, y volver a importar 
 
 ## Solution
 
-Un modo de trabajo **«Recortar»** (antes de «Ralentizar»). Divido el vídeo en el cursor de reproducción (botón «Dividir» o Ctrl+B) y elimino los segmentos
-que sobran (botón o Supr). Un segmento eliminado se ve en gris y tachado y se puede restaurar; una división se puede quitar para volver a unir dos
-segmentos. Mientras haya segmentos eliminados sin aplicar, la app no trabaja con ese vídeo (solo se puede recortar). «Crear vídeo recortado» genera un vídeo
+Un modo de trabajo **«Recortar»** (antes de «Ralentizar»). Divido el vídeo en el cursor de reproducción (icono ✂ o Ctrl+B) y elimino los segmentos
+que sobran (icono 🗑 o Supr). Un segmento eliminado se ve en gris y tachado y se puede restaurar; una división se puede quitar para volver a unir dos
+segmentos. Mientras haya segmentos eliminados sin aplicar, la app no trabaja con ese vídeo (solo se puede recortar). «Crear vídeo» genera un vídeo
 nuevo, recodificado con corte exacto y calidad alta, junto al original y con el nombre «<vídeo> recortado», y la app pasa a trabajar con él, que
 empieza de cero. El original nunca se toca ni se borra.
 
@@ -21,19 +21,19 @@ empieza de cero. El original nunca se toca ni se borra.
 1. Como guitarrista, quiero un modo «Recortar» antes de «Ralentizar», para preparar el vídeo antes de analizarlo.
 2. Como guitarrista, quiero dividir el vídeo donde está el cursor con un botón o con Ctrl+B, para separar lo que quiero quitar.
 3. Como guitarrista, quiero ver los segmentos en la línea de tiempo y elegir uno con un clic, para saber qué voy a quitar.
-4. Como guitarrista, quiero eliminar el segmento elegido con un botón o con Supr, para quitar el principio, el final o un trozo del medio.
+4. Como guitarrista, quiero eliminar el segmento elegido con el icono de la papelera o con Supr, para quitar el principio, el final o un trozo del medio.
 5. Como guitarrista, quiero que un segmento eliminado se vea en gris y tachado y poder restaurarlo, para no perder nada por error.
-6. Como guitarrista, quiero quitar una división (unir dos segmentos contiguos) seleccionándola y con Supr o su botón, aunque haya hecho más cosas después.
+6. Como guitarrista, quiero quitar una división (unir dos segmentos contiguos) con Supr sobre la división elegida o con el clic derecho (también «Unir con el anterior/siguiente» sobre un segmento), sin botones propios, aunque haya hecho más cosas después.
 7. Como guitarrista, quiero que unir solo funcione entre dos segmentos en el mismo estado, para no recuperar o perder un trozo sin querer.
 8. Como guitarrista, quiero que dividir donde ya hay una división no haga nada y la app lo diga, para que pulsarlo dos veces sin querer no ensucie nada.
 9. Como guitarrista, quiero que no se creen segmentos de menos de medio segundo, para no tener trozos imposibles de ver o seleccionar.
 10. Como guitarrista, quiero deshacer y rehacer los cortes con Ctrl+Z y Ctrl+Mayús+Z dentro del modo «Recortar».
-11. Como guitarrista, quiero un resumen («Quedan 2:31 de 3:20 · 2 segmentos eliminados»), para saber cuánto durará el resultado.
+11. Como guitarrista, quiero ver junto a la barra cuánto durará el resultado («Quedan 2:31 de 3:20»), para saber cuánto durará el resultado.
 12. Como guitarrista, quiero que mientras haya recortes sin aplicar los demás modos queden bloqueados con una explicación, para no analizar un vídeo que voy a cambiar.
 13. Como guitarrista, quiero que también quede bloqueada la exportación del vídeo con la superposición hasta aplicar o descartar.
-14. Como guitarrista, quiero «Volver al vídeo entero» para volver al vídeo entero.
+14. Como guitarrista, quiero «Quitar todos los cortes» (menú Edición) para volver al vídeo entero; para deshacer cortes sueltos están Ctrl+Z y Ctrl+Mayús+Z.
 15. Como guitarrista, quiero que la app me avise («Hay recortes sin aplicar») si intento salir o abrir otro vídeo con segmentos eliminados.
-16. Como guitarrista, quiero «Crear vídeo recortado» para generar el vídeo nuevo con lo que queda, con barra de progreso y botón de cancelar.
+16. Como guitarrista, quiero «Crear vídeo» para generar el vídeo nuevo con lo que queda, tras un diálogo corto que dice el nombre y dónde se guarda, con barra de progreso y botón de cancelar.
 17. Como guitarrista, quiero que el corte sea exacto al fotograma y que el audio quede sincronizado, aunque la unión sea en medio del vídeo.
 18. Como guitarrista, quiero calidad alta (sin pérdida apreciable), y conservar el audio con calidad alta.
 19. Como guitarrista, quiero que el vídeo nuevo se llame «<vídeo> recortado» (y «recortado 2»… si ya existe) y quede junto al original.
@@ -42,7 +42,8 @@ empieza de cero. El original nunca se toca ni se borra.
 22. Como guitarrista, quiero que, si el original está en un proyecto, el recortado quede en el mismo proyecto; y si no, que se abra por el diálogo «Crear proyecto».
 23. Como guitarrista, quiero poder recortar también un vídeo que ya tiene análisis, con un aviso de que el recortado empieza de cero y el análisis del original no se toca.
 24. Como guitarrista, quiero que cancelar la generación no deje ficheros a medias.
-25. Como guitarrista, quiero que «Crear vídeo recortado» esté desactivado si no hay nada eliminado o no queda nada que conservar.
+25. Como guitarrista, quiero que «Crear vídeo» solo aparezca cuando hay algo eliminado y quede algo que conservar.
+26. Como guitarrista, quiero que la interfaz sea como la de los editores de vídeo (iMovie…): pocos iconos, sin párrafos de explicación (los nombres salen al pasar el ratón), y el segmento elegido con un borde amarillo bien visible.
 
 ## Implementation Decisions
 
@@ -54,8 +55,11 @@ empieza de cero. El original nunca se toca ni se borra.
 - **Adaptador ffmpeg:** recorta cada rango (imagen y audio) y los concatena en una sola pasada de codificación: H.264 (calidad alta, preajuste según la
   calidad elegida), AAC 256 k, mismo contenedor si es `.mov`/`.mp4`/`.m4v` (si no, `.mp4`), etiquetas de color conservadas y `faststart`. El progreso sale de
   la salida de progreso de ffmpeg.
-- **Interfaz:** modo «Recortar» (atajo Ctrl+8; el resto de atajos no cambian) con su panel (Dividir, Eliminar/Restaurar, Quitar división, resumen, Aplicar,
-  Descartar). La franja de segmentos se dibuja en la línea de tiempo: segmentos con clic para elegir, divisiones elegibles, los eliminados en gris y tachados.
+- **Interfaz:** modo «Recortar» (atajo Ctrl+8; el resto de atajos no cambian) **sin panel lateral**: una barra de herramientas encima de la línea de tiempo con
+  dos iconos (✂ dividir, 🗑 eliminar o restaurar según el segmento elegido), a la derecha cuánto durará el resultado y el botón «Crear vídeo» (solo
+  visible cuando hay algo eliminado; mientras genera se cambia por «Cancelar»). Nada de textos explicativos: solo tooltips. Unir segmentos y «Quitar todos
+  los cortes» no tienen botón: están en el clic derecho de la franja, en Supr sobre una división y en el menú Edición. Antes de generar, un diálogo corto dice
+  el nombre del vídeo nuevo y dónde queda (y que empieza sin análisis, si el original lo tenía). Al elegirse, el segmento lleva un borde amarillo. La franja de segmentos se dibuja en la línea de tiempo: segmentos con clic para elegir, divisiones elegibles, los eliminados en gris y tachados.
   Atajos Ctrl+B, Supr, Ctrl+Z / Ctrl+Mayús+Z (dentro del modo). Un trabajo en segundo plano genera el vídeo.
 - **Bloqueo:** con segmentos eliminados, el resto de modos y «Exportar vídeo…» se desactivan; abrir otro vídeo o salir pregunta antes. Los cortes no se guardan.
 - **Resultado:** el vídeo nuevo se abre como un vídeo elegido por la persona (si el original estaba en un proyecto queda en su carpeta y se abre sin más; si no,
@@ -69,7 +73,7 @@ empieza de cero. El original nunca se toca ni se borra.
   rangos conservados con fusión de contiguos, deshacer/rehacer, nombres numerados.
 - **Adaptador/aplicación (ffmpeg real con un vídeo sintético):** la duración resultante coincide con lo conservado, audio e imagen sincronizados, fallo y cancelación
   no dejan ficheros; el original no cambia.
-- **Ventana (sin pantalla):** dividir/eliminar/restaurar/unir con botones y atajos, resumen, bloqueo de modos y de exportar, avisos al salir y al abrir otro vídeo,
+- **Ventana (sin pantalla):** dividir/eliminar/restaurar con la barra y atajos, unir con el menú del clic derecho, resumen, bloqueo de modos y de exportar, avisos al salir y al abrir otro vídeo,
   aplicar abre el vídeo nuevo, panel sin análisis usa la duración del vídeo.
 - Antecedentes: `tests/test_export.py`, `tests/test_sections_ui.py`, `tests/test_projects_ui.py`, `tests/test_architecture.py`.
 

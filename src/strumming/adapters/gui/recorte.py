@@ -5,6 +5,7 @@ Las reglas (mínimo de segmento, unir, rangos que se conservan, deshacer) están
 línea de tiempo y el panel. Las preguntas (`confirm_discard`, `confirm_fresh_start`) se pueden sustituir en las pruebas."""
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Optional
 
 from PySide6.QtCore import QObject
@@ -13,6 +14,7 @@ from PySide6.QtWidgets import QMenu, QMessageBox
 
 from ... import bootstrap
 from ...domain.cuts import CutList
+from . import finder
 from .modes import DEFAULT_MODE
 from .recorte_panel import REMOVE, RESTORE
 from .workers import TrimWorker
@@ -28,7 +30,7 @@ class CutsController(QObject):
         self.cuts: Optional[CutList] = None
         self.worker: Optional[TrimWorker] = None
         p = self.panel
-        p.splitRequested.connect(self.split); p.toggleRequested.connect(self.toggle); p.applyRequested.connect(self.apply); p.discardRequested.connect(self.discard)
+        p.splitRequested.connect(self.split); p.toggleRequested.connect(self.toggle); p.applyRequested.connect(self.apply)
         p.cancelRequested.connect(self.cancel)
 
     # ------------------------------------------------------------------ estado
@@ -91,9 +93,16 @@ class CutsController(QObject):
                                  QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         return r == QMessageBox.Yes
 
-    def confirm_fresh_start(self) -> bool:
-        return QMessageBox.question(self.win, "Strumming", "Este vídeo ya tiene análisis. El vídeo recortado empezará sin análisis; el de este vídeo no se toca.\n\n"
-                                    "¿Generar el vídeo recortado?", QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) == QMessageBox.Yes
+    def confirm_create(self, out: Path, has_analysis: bool) -> bool:
+        """Diálogo corto antes de generar: el nombre y dónde se guarda (y, si el vídeo ya tenía análisis, que el nuevo empieza sin él)."""
+        text = f"Se creará «{out.name}» en {finder.pretty(out.parent)}.\nEl original no se toca."
+        if has_analysis:
+            text += "\n\nEl vídeo recortado empieza sin análisis; el análisis de este vídeo no se toca."
+        box = QMessageBox(QMessageBox.Question, "Crear vídeo recortado", text, parent=self.win)
+        ok = box.addButton("Crear vídeo", QMessageBox.AcceptRole); box.addButton("Cancelar", QMessageBox.RejectRole)
+        box.setDefaultButton(ok)
+        box.exec()
+        return box.clickedButton() is ok
 
     JUMP_EPS = 0.02          # s: el salto cae un poco dentro del segmento conservado (el reproductor redondea a milisegundos)
 
@@ -257,34 +266,16 @@ class CutsController(QObject):
         seg_sel = c is not None and sel is not None and sel[0] == "seg" and sel[1] < len(c.segments)
         div_sel = c is not None and sel is not None and sel[0] == "div" and sel[1] < len(c.segments) - 1
         removed = bool(seg_sel and c.segments[sel[1]].removed)
-        if seg_sel:
-            sg = c.segments[sel[1]]
-            selection = f"Segmento {sel[1] + 1} de {len(c.segments)} · {w._fmt(sg.start)} – {w._fmt(sg.end)}" + (" · eliminado" if sg.removed else "")
-        elif div_sel:
-            selection = f"División en {w._fmt(c.divisions()[sel[1]])} · Supr la quita (o clic derecho)"
-        else:
-            selection = "Elige un segmento o una división en la franja de arriba de la línea de tiempo." if c is not None else "Abre un vídeo para recortarlo."
         if c is None:
             summary = ""
         elif c.pending:
-            summary = f"Quedarán {w._fmt(c.kept_duration())} de {w._fmt(c.duration)} · {c.removed_count()} segmento(s) eliminado(s)"
+            summary = f"Quedan {w._fmt(c.kept_duration())} de {w._fmt(c.duration)}"
         else:
-            summary = f"Duración: {w._fmt(c.duration)} · nada eliminado"
-        self.panel.show_state(
-            selection=selection, summary=summary, hint=self._apply_hint(), can_split=c is not None, can_toggle=seg_sel, removed=removed,
-            can_apply=c is not None and c.can_apply(), can_discard=c is not None and (c.pending or len(c.segments) > 1), generating=generating)
+            summary = w._fmt(c.duration)
+        self.panel.show_state(summary=summary, can_split=c is not None, can_toggle=seg_sel, removed=removed,
+                              can_apply=c is not None and c.can_apply(), generating=generating)
         self.apply_lock()
         w._update_history_buttons()
-
-    def _apply_hint(self) -> str:
-        """Qué hará «Crear vídeo recortado» (o por qué aún no se puede), en una frase."""
-        w, c = self.win, self.cuts
-        if c is None or w.video is None or self.worker is not None:
-            return ""
-        if not c.pending:
-            return "Elimina algún segmento para poder crear el vídeo recortado."
-        name = bootstrap.services().trim.output_path(w.video).name
-        return f"Creará «{name}» junto al original (que no se toca) y lo abrirá."
 
     def apply_lock(self) -> None:
         """Con recortes sin aplicar, los demás modos y exportar el vídeo se desactivan (la ventana lo vuelve a comprobar en `set_workmode`)."""
@@ -304,7 +295,8 @@ class CutsController(QObject):
         w, c = self.win, self.cuts
         if c is None or not c.can_apply() or self.worker is not None or w.video is None or w._worker is not None:
             return
-        if (w.analysis is not None or bootstrap.services().projects.has_sidecar(w.video)) and not self.confirm_fresh_start():
+        has_analysis = w.analysis is not None or bootstrap.services().projects.has_sidecar(w.video)
+        if not self.confirm_create(bootstrap.services().trim.output_path(w.video), has_analysis):
             return
         worker = TrimWorker(w.video, c.kept(), bootstrap.services())
         worker.progress.connect(lambda m, f: (w.status.setText(m), w.progress.setValue(int(f * 100))))

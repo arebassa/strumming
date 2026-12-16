@@ -199,7 +199,6 @@ class MainWindow(QMainWindow):
 
         insp = QVBoxLayout(); insp.setContentsMargins(10, 8, 10, 8); insp.setSpacing(8)
         for f, stretch in (sec("Ahora", self.now_panel, "ver"),
-                           sec("Recortar", self.recorte_panel, "recortar"),
                            sec("Velocidad", self.speed_panel, "ralentizar"),
                            sec("Análisis", self.analysis_panel, "rasgueos"),
                            sec("Cuadrícula e inicio", self.grid_panel, "rasgueos"),
@@ -233,7 +232,7 @@ class MainWindow(QMainWindow):
         self.status.setContentsMargins(10, 0, 10, 4)
         root = QVBoxLayout(); root.setContentsMargins(0, 0, 0, 0); root.setSpacing(0)
         root.addWidget(self.top); root.addWidget(self.split, 1); root.addWidget(self.transport); root.addWidget(self.grip)
-        root.addWidget(self.timeline); root.addWidget(self.zoom_row); root.addWidget(self.status)
+        root.addWidget(self.recorte_panel); root.addWidget(self.timeline); root.addWidget(self.zoom_row); root.addWidget(self.status)
         c = QWidget(); c.setLayout(root); self.setCentralWidget(c)
         _vis = self.settings.value("inspector_visible", True)
         self.btn_panel.setChecked(_vis not in (False, "false", "0", 0))
@@ -401,6 +400,7 @@ class MainWindow(QMainWindow):
                     a_.setEnabled(key in scope.split("+"))
         if key != "recortar":
             self.settings.setValue("workmode", key)                 # la app no arranca en «Recortar»
+        self.inspector.setVisible(key != "recortar" and self.btn_panel.isChecked())      # «Recortar» no tiene panel: todo está en la línea de tiempo
         for w, modes in self._panels.items():
             w.setVisible(key in modes)
         self.btn_insert.setVisible(key == "nombrar")                 # en Marcar, el botón ● ya hace lo mismo
@@ -416,6 +416,7 @@ class MainWindow(QMainWindow):
             self._update_overlay()
         if hasattr(self, "cutter"):
             self.cutter.enter() if key == "recortar" else self.cutter.leave()
+        self._update_recorte_bar()
         if key == "practica":
             self.practice.enter()
         elif self.practice.entered:
@@ -805,6 +806,11 @@ class MainWindow(QMainWindow):
             if w_ is not None and w_.isChecked() != on:
                 w_.blockSignals(True); w_.setChecked(on); w_.blockSignals(False)
         self.settings.setValue("timeline_visible", on)
+        self._update_recorte_bar()
+
+    def _update_recorte_bar(self):
+        """La barra de «Recortar» va encima de la línea de tiempo y solo se ve en ese modo."""
+        self.recorte_panel.setVisible(self.workmode == "recortar" and self.timeline.isVisibleTo(self))
 
     def _overlay_toggled(self, on):
         self._set_overlay_flag("enabled", on)
