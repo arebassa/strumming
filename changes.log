@@ -23,6 +23,7 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   calidad», «Simple» y «Por el audio», las fases dicen «Ralentizando el vídeo y estirando el audio…» y los errores empiezan por «No se pudo…».
 
 ### Corregido
+- **Al abrir un vídeo con análisis guardado, el pie seguía diciendo «Abre un vídeo para empezar.»** Ahora dice «Cargando el vídeo…» y luego se queda vacío.
 - **El menú lateral ya no se corta.** Todos los menús laterales tienen ahora un ancho fijo que enseña todos sus controles: el de la sección más ancha de cualquier modo, medido
   con las fuentes de tu pantalla (mínimo 430 px), igual en todos los modos. El asa que separaba el visor del panel ya no se arrastra.
 - **Al terminar la reproducción, el vídeo vuelve al primer fotograma** en pausa, en vez de quedarse la pantalla en negro.

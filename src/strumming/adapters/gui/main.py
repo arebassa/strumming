@@ -1117,6 +1117,7 @@ class MainWindow(QMainWindow):
         self.speed.setValue(100)
         self.set_media(self.video)
         self._load_watch.start()
+        self.status.setText(self.LOADING)                           # también con análisis guardado: si no, seguía el «Abre un vídeo para empezar.» del arranque
         self.setWindowTitle(f"Strumming — {self.video.name}")
         a = bootstrap.services().songs.open(self.video)
         if a:

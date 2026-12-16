@@ -78,3 +78,22 @@ def test_status_says_loading_then_reports_player_errors_and_stalls(tmp_path, mon
     w.status.setText(w.LOADING); w._on_duration(212011)
     assert w.status.text() == w.OPENED
     w.close()
+
+
+def test_opening_a_video_with_a_saved_analysis_clears_the_start_message(tone_video, tmp_path):
+    """Con análisis guardado el pie seguía diciendo «Abre un vídeo para empezar.» aunque ya hubiera un vídeo."""
+    import shutil, time
+    from strumming.domain.models import SONORO, DOWN, Analysis, Grid, Strum
+    QApplication.instance() or QApplication([])
+    v = tmp_path / "v.mp4"; shutil.copyfile(tone_video, v)
+    w = MainWindow(); w.resize(1000, 800); w.show()
+    assert w.status.text() == "Abre un vídeo para empezar."
+    from strumming import bootstrap
+    bootstrap.services().repository.save(Analysis(str(v), 4.0, 30.0, [Strum(1.0, SONORO, DOWN)], grid=Grid(120.0, 4, 0.0, 2)), v)
+    assert bootstrap.services().songs.open(v) is not None                    # de verdad hay análisis guardado: es el camino que fallaba
+    w.open_video(v)
+    end = time.time() + 5
+    while w.status.text() in ("Abre un vídeo para empezar.", w.LOADING) and time.time() < end:
+        QApplication.processEvents(); time.sleep(0.02)
+    assert "Abre un vídeo" not in w.status.text() and w.status.text() != w.LOADING
+    w.close()
