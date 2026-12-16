@@ -7,7 +7,7 @@ from typing import Optional
 
 from PySide6.QtCore import QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import (QCheckBox, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QSlider, QSpinBox, QVBoxLayout,
+from PySide6.QtWidgets import (QCheckBox, QFrame, QHBoxLayout, QLabel, QPushButton, QSlider, QSpinBox, QVBoxLayout,
                                QWidget)
 
 from ...domain.practice import CLICK, MixState, SILENCE_DB, SILENCE_RANGE, STEM_ORDER, StairPlan, present_stems, stem_label
@@ -102,7 +102,6 @@ class PracticePanel(Panel):
     skipStep = Signal()
     restartRamp = Signal()
     prepareRequested = Signal()
-    cancelRequested = Signal()
     videoToggled = Signal(bool)
     countInToggled = Signal(bool)
     silenceChanged = Signal(int)
@@ -116,10 +115,9 @@ class PracticePanel(Panel):
         # --- preparación (separar el audio): se ve mientras no hay stems ---
         self.prep = QFrame(); pv = QVBoxLayout(self.prep); pv.setContentsMargins(0, 0, 0, 0); pv.setSpacing(6)
         self.prep_text = QLabel(""); self.prep_text.setWordWrap(True)
-        self.prep_bar = QProgressBar(); self.prep_bar.setRange(0, 100); self.prep_bar.setVisible(False)
-        self.btn_prepare = QPushButton("Preparar el audio"); self.btn_cancel = QPushButton("Cancelar"); self.btn_cancel.setVisible(False)
-        pv.addWidget(self.prep_text); pv.addWidget(self.prep_bar); pv.addLayout(hbox(self.btn_prepare, self.btn_cancel))
-        self.btn_prepare.clicked.connect(self.prepareRequested); self.btn_cancel.clicked.connect(self.cancelRequested)
+        self.btn_prepare = QPushButton("Preparar el audio")
+        pv.addWidget(self.prep_text); pv.addLayout(hbox(self.btn_prepare))
+        self.btn_prepare.clicked.connect(self.prepareRequested)
         root.addWidget(self.prep)
 
         # --- cuerpo: mezclador, velocidad, plan, opciones ---
@@ -212,12 +210,10 @@ class PracticePanel(Panel):
         self.btn_prepare.setVisible(button is not None and not busy)
         if button:
             self.btn_prepare.setText(button)
-        self.btn_cancel.setVisible(busy)
-        self.prep_bar.setVisible(busy)
 
     def set_progress(self, text: str, frac: float) -> None:
+        """La fase actual (el porcentaje y «Cancelar» salen sobre el vídeo)."""
         self.prep_text.setText(text)
-        self.prep_bar.setValue(int(max(0.0, min(1.0, frac)) * 100))
 
     def set_stems(self, names: list[str], mix: MixState) -> None:
         while self.mixer.count():

@@ -232,3 +232,24 @@ def test_import_refuses_what_is_not_a_package_and_unsafe_names(env):
     assert not (env["tmp"] / "fuera.txt").exists() and not (env["root"] / "A").exists()
     with pytest.raises(ProjectError):
         env["package"].import_package(env["tmp"] / "no-existe.zip", env["root"])
+
+
+# ---------- progreso y cancelación de los paquetes (PRD 0014) ----------
+def test_zip_archive_reports_progress_by_bytes_and_cancel_leaves_nothing(tmp_path):
+    import threading
+    from strumming.adapters.project_files import ZipArchive, CHUNK
+    from strumming.application.errors import Cancelled
+    big = tmp_path / "big.bin"; big.write_bytes(b"a" * (CHUNK * 3 + 5))
+    small = tmp_path / "s.txt"; small.write_text("hola")
+    seen = []
+    out = ZipArchive().pack(tmp_path / "p.zip", [(small, "s.txt"), (big, "big.bin")], progress=seen.append)
+    assert out.exists() and seen == sorted(seen) and seen[-1] == 1.0 and len(seen) >= 4       # avanza por trozos, no de golpe
+    ev = threading.Event(); ev.set()
+    with pytest.raises(Cancelled):
+        ZipArchive().pack(tmp_path / "c.zip", [(big, "big.bin")], cancel=ev)
+    assert not (tmp_path / "c.zip").exists() and not (tmp_path / "c.zip.part").exists()
+    seen.clear()
+    ZipArchive().unpack(out, tmp_path / "un", progress=seen.append)
+    assert (tmp_path / "un" / "big.bin").stat().st_size == big.stat().st_size and seen[-1] == 1.0
+    with pytest.raises(Cancelled):
+        ZipArchive().unpack(out, tmp_path / "un2", cancel=ev)

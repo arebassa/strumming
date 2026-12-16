@@ -254,16 +254,23 @@ def test_overlay_toolbar_and_double_click():
     # botonera
     w.overlay_cfg.toolbar = "always"; w.vv.refresh_bar()
     assert w.vv.bar.isVisible()
-    s0 = w.overlay_cfg.size
-    w.vv.bar.sizeStep.emit(1)
-    assert w.overlay_cfg.size == s0 + 10
-    a0 = w.overlay_cfg.anchor
-    w.vv.bar.nextAnchor.emit()
-    assert w.overlay_cfg.anchor != a0
+    bar = w.vv.bar
+    bar.toggles["enabled"].click()                                        # interruptor del metrónomo en la botonera
+    assert not w.overlay_cfg.enabled and not w.chk_overlay.isChecked()    # y la barra superior lo refleja
+    bar.toggles["enabled"].click(); assert w.overlay_cfg.enabled and w.chk_overlay.isChecked()
+    for flag in ("chord_enabled", "speed_enabled", "show_section"):
+        was = getattr(w.overlay_cfg, flag)
+        bar.toggles[flag].click(); assert getattr(w.overlay_cfg, flag) == (not was), flag
+        bar.toggles[flag].click(); assert getattr(w.overlay_cfg, flag) == was, flag
+    w.chk_chords_hud.setChecked(False); assert not bar.toggles["chord_enabled"].isChecked()   # y al revés: desde arriba se refleja en la botonera
+    w.chk_chords_hud.setChecked(True)
+    w.set_workmode("rasgueos"); assert bar.btn_mark.isVisibleTo(bar)
     f0 = w.analysis.grid.first_beat
-    w.vv.bar.shiftStart.emit(1)
-    assert w.analysis.grid.first_beat > f0
-    w.vv.bar.toggleHud.emit()
-    assert not w.overlay_cfg.enabled
+    w.orig_pos = lambda: f0 + 1.0
+    bar.btn_mark.click()
+    assert abs(w.analysis.grid.first_beat - (f0 + 1.0)) < 1e-9             # «la canción empieza aquí»
+    w.set_workmode("ver"); assert not bar.btn_mark.isVisibleTo(bar)        # fuera de Rasgueos no aparece
+    texts = [b.text() for b in bar.findChildren(__import__("PySide6.QtWidgets", fromlist=["x"]).QPushButton)]
+    assert not any(texts), texts                                           # solo iconos: ningún emoji ni texto suelto
     w.overlay_cfg.toolbar = "never"; w.vv.refresh_bar()
     assert not w.vv.bar.isVisible()

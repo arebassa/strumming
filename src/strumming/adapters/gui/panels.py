@@ -7,7 +7,7 @@ from __future__ import annotations
 from PySide6.QtCore import QSize, QStringListModel, Qt, QTimer, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (QCheckBox, QCompleter, QComboBox, QDoubleSpinBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
-                               QListView, QMenu, QProgressBar, QPushButton, QSizePolicy, QSlider, QSpinBox, QToolButton, QVBoxLayout,
+                               QListView, QMenu, QPushButton, QSizePolicy, QSlider, QSpinBox, QToolButton, QVBoxLayout,
                                QWidget)
 
 from ...domain import chords as chordlib
@@ -26,7 +26,7 @@ class Panel(QWidget):
 
 class SpeedPanel(Panel):
     """Sección «Velocidad»: modo, casilla en %, ajustes gruesos, aplicar y vaciar caché."""
-    EXPOSED = ("mode", "speed", "speed_steps", "btn_apply", "btn_clear", "progress")
+    EXPOSED = ("mode", "speed", "speed_steps", "btn_apply", "btn_clear")
 
     def __init__(self):
         super().__init__()
@@ -37,7 +37,6 @@ class SpeedPanel(Panel):
         self.speed.setToolTip("Velocidad en %. Escribe un valor o usa ↑ ↓ (de 1 en 1)")
         self.btn_apply = QPushButton("Aplicar velocidad")
         self.btn_clear = QPushButton("Vaciar caché")
-        self.progress = QProgressBar(); self.progress.setVisible(False)
         lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(8)
         lay.addWidget(self.mode)
         step = QHBoxLayout(); step.setSpacing(4); step.addStretch(1)
@@ -51,7 +50,7 @@ class SpeedPanel(Panel):
             step.addWidget(b); self.speed_steps.append(b)
         step.addStretch(1)
         lay.addLayout(step)
-        lay.addLayout(hbox(self.btn_apply, self.btn_clear)); lay.addWidget(self.progress)
+        lay.addLayout(hbox(self.btn_apply, self.btn_clear))
 
 
 class AnalysisPanel(Panel):
@@ -146,6 +145,15 @@ class PatternLabel(QLabel):
         super().__init__("")
         f = QFont("Menlo"); f.setPointSize(13); self.setFont(f)
         self.setTextInteractionFlags(Qt.TextSelectableByMouse)
+
+    def set_pattern(self, top: str, bottom: str, slots: int, per_line: int) -> None:
+        """Patrón en dos líneas alineadas (`slots` casillas); si no cabe en una fila del panel se parte en bloques de `per_line` casillas, uno bajo otro."""
+        if slots <= per_line or slots < 1:
+            self.setText(f"{top}\n{bottom}"); return
+        w = (len(top) + 1) // slots - 1                     # ancho de cada casilla (van separadas por un espacio)
+        step = (w + 1) * per_line
+        blocks = [f"{top[i:i + step - 1]}\n{bottom[i:i + step - 1]}" for i in range(0, len(top), step)]
+        self.setText("\n\n".join(blocks))
 
 
 class MarkPanel(Panel):
@@ -376,7 +384,7 @@ class TopBar(QFrame):
     """Barra superior: abrir, deshacer/rehacer, modos de trabajo, superposición, exportar y mostrar el panel."""
     modeSelected = Signal(str)
     EXPOSED = ("btn_open", "btn_undo_icon", "btn_redo_icon", "mode_group", "mode_buttons", "chk_overlay", "chk_chords_hud",
-               "chk_next", "btn_overlay", "btn_export", "btn_cancel_export", "btn_panel")
+               "chk_next", "btn_overlay", "btn_export", "btn_panel")
 
     def __init__(self, modes, overlay_cfg):
         super().__init__()
@@ -390,7 +398,6 @@ class TopBar(QFrame):
         self.chk_next.setChecked(overlay_cfg.chord_next)
         self.btn_overlay = icon_button("gear", "Ajustes de la superposición: posición, aspecto, colores…")
         self.btn_export = icon_button("export", "Exporta un vídeo con el metrónomo y los acordes dibujados, para practicar en el móvil o el iPad (⌘E)")
-        self.btn_cancel_export = icon_button("cancel", "Cancelar la exportación en curso"); self.btn_cancel_export.setVisible(False)
         self.btn_panel = icon_button("panel", "Mostrar u ocultar el panel de opciones (⌥⌘P)", True)
         from PySide6.QtWidgets import QButtonGroup
         top = QHBoxLayout(self); top.setContentsMargins(10, 0, 12, 0); top.setSpacing(4)
@@ -407,7 +414,7 @@ class TopBar(QFrame):
         top.addWidget(self.chk_overlay); top.addWidget(self.chk_chords_hud); top.addWidget(self.chk_next); top.addWidget(self.btn_overlay)
         sep = QFrame(); sep.setObjectName("vsep"); sep.setFixedHeight(22)
         top.addSpacing(6); top.addWidget(sep); top.addSpacing(6)
-        top.addWidget(self.btn_export); top.addWidget(self.btn_cancel_export)
+        top.addWidget(self.btn_export)
         top.addWidget(self.btn_panel)
 
     def exposed(self) -> dict:

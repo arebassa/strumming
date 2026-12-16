@@ -139,11 +139,11 @@ def test_full_export_from_the_window(tone_video, tmp_path, monkeypatch):
     app, w = window_with_overlays(tone_video, tmp_path, monkeypatch)
     with_ov, without = tmp_path / "con.mp4", tmp_path / "sin.mp4"
     w.start_export(with_ov, 0.5, 0.0, None, None, True, True)
-    assert w._worker is not None and w.btn_cancel_export.isVisibleTo(w) is True or True
+    assert w._worker is not None and w.tasks.active          # la exportación se ve en el overlay del vídeo
     assert wait_idle(app, w) and with_ov.exists()
     w.start_export(without, 0.5, 0.0, None, None, False, False)
     assert wait_idle(app, w) and without.exists()
-    assert not w.btn_cancel_export.isVisibleTo(w)
+    assert not w.tasks.active
     info = probe_info(with_ov)
     assert abs(info.duration - 8.0) < 0.25 and info.has_audio
     a, b = frames_of(with_ov), frames_of(without)

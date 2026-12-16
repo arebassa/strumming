@@ -18,7 +18,7 @@ from PySide6.QtCore import QEvent, QObject, QPoint, QSettings, QSize, QStringLis
 from PySide6.QtGui import QActionGroup, QColor, QPalette, QAction, QFont, QKeySequence, QShortcut
 from PySide6.QtMultimedia import QAudio, QAudioOutput, QMediaPlayer, QSoundEffect
 from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication, QTextEdit, QFrame, QGridLayout, QSizePolicy, QLayout, QScrollArea, QSplitter, QButtonGroup, QCheckBox, QComboBox, QCompleter, QLineEdit, QDoubleSpinBox, QFileDialog,
-                               QHBoxLayout, QLabel, QListView, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QProgressBar, QDialog,
+                               QHBoxLayout, QLabel, QListView, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QDialog,
                                QMenu, QPushButton, QScrollBar, QSlider, QSpinBox, QToolButton, QToolTip, QVBoxLayout, QWidget)
 
 from . import diagnostics, icloud, icons
@@ -50,8 +50,9 @@ from .lyrics_export import LyricsExportController
 from .projects import ProjectsController
 from .recorte import BLOCKED as CUTS_BLOCKED, CutsController
 from .recorte_panel import RecortePanel
+from .tasks import TaskProgress
 from .export_controller import ExportController
-from .overlay import ANCHORS, OverlayConfig, OverlayDialog, SpeedInfo, VideoView, speed_pct
+from .overlay import OverlayConfig, OverlayDialog, SpeedInfo, VideoView, speed_pct
 from .shortcuts import ShortcutsDialog, tip_with_key
 from .tables import RowItem, RowTable, SegTable
 from .timeline import Timeline
@@ -132,10 +133,7 @@ class MainWindow(QMainWindow):
         self.vv.clicked.connect(self._video_click)
         bar = self.vv.bar
         bar.markStart.connect(self._set_first)
-        bar.shiftStart.connect(self._shift_bar_start)
-        bar.sizeStep.connect(self._overlay_size_step)
-        bar.nextAnchor.connect(self._overlay_next_anchor)
-        bar.toggleHud.connect(lambda: self.chk_overlay.setChecked(not self.overlay_cfg.enabled))
+        bar.flagToggled.connect(self._bar_flag)
         bar.openSettings.connect(self.open_overlay_settings)
         self.player.positionChanged.connect(self._on_position)
         self.player.mediaStatusChanged.connect(self._media_status)
@@ -175,6 +173,7 @@ class MainWindow(QMainWindow):
         self.segs_panel.where_of, self.segs_panel.fmt = self._where, self._fmt
         self._wire_controls()
         self.sections = SectionsController(self)        # secciones de la canción: guardar, navegar, editar
+        self.tasks = TaskProgress(self)                 # el progreso de las tareas largas sobre el vídeo (PRD 0014)
         self.cutter = CutsController(self)              # el recorte del vídeo (modo «Recortar»)
         self.lyrics = LyricsController(self)            # la letra de la canción y «Pegar acordes»
         self.practice = PracticeController(self)        # el modo Práctica: audio propio, mezclador y subida de velocidad
@@ -216,10 +215,11 @@ class MainWindow(QMainWindow):
         insp_w = QWidget(); insp_w.setObjectName("inspector"); insp_w.setLayout(insp)
         self.inspector = QScrollArea(); self.inspector.setWidgetResizable(True); self.inspector.setWidget(insp_w)
         self.inspector.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.inspector.setMinimumWidth(360); self.inspector.setMaximumWidth(540)
+        self.inspector.setFixedWidth(self.INSPECTOR_W)             # ancho fijo (luego `_fit_inspector` lo ajusta a las fuentes): enseña siempre todos los controles, se redimensione lo que se redimensione
         self.split = QSplitter(Qt.Horizontal); self.split.addWidget(self.vv); self.split.addWidget(self.inspector)
         self.split.setStretchFactor(0, 1); self.split.setStretchFactor(1, 0); self.split.setSizes([880, 420]); self.split.setHandleWidth(1)
         self.split.setChildrenCollapsible(False)
+        self.split.handle(1).setEnabled(False)                     # el asa no se arrastra: el panel no cambia de ancho
 
         self.grip = ResizeGrip(); self.grip.current_height = self.timeline.height
         self.grip.resized.connect(self._set_timeline_height); self.grip.released.connect(self._save_timeline_height)
@@ -276,7 +276,6 @@ class MainWindow(QMainWindow):
         self.chk_next.toggled.connect(self._chord_next_toggled)
         self.btn_overlay.clicked.connect(self.open_overlay_settings)
         self.btn_export.clicked.connect(self.export_dialog)
-        self.btn_cancel_export.clicked.connect(self._cancel_export)
         self.btn_panel.toggled.connect(self._set_inspector)
         self.btn_timeline.toggled.connect(self._set_timeline)
         # transporte
@@ -408,6 +407,7 @@ class MainWindow(QMainWindow):
         self.inspector.setVisible(key != "recortar" and self.btn_panel.isChecked())      # «Recortar» no tiene panel: todo está en la línea de tiempo
         for w, modes in self._panels.items():
             w.setVisible(key in modes)
+        self.vv.bar.set_mark_visible(key == "rasgueos")             # «la canción empieza aquí» solo tiene sentido al ajustar la cuadrícula
         self.btn_insert.setVisible(key == "nombrar")                 # en Marcar, el botón ● ya hace lo mismo
         if key == "letra" and hasattr(self, "lyrics"):
             self.lyrics.refresh()                                    # al entrar: secciones y acordes tal como están ahora
@@ -780,6 +780,27 @@ class MainWindow(QMainWindow):
     def _chord_info(self, t: float):
         return chord_info(self.analysis, self.timeline.gt, t)
 
+    INSPECTOR_W = 430                  # ancho mínimo del panel lateral; se amplía si con las fuentes de esta pantalla hace falta más (`_fit_inspector`)
+    INSPECTOR_MAX_W = 760
+
+    def _fit_inspector(self) -> None:
+        """Ancho FIJO del panel lateral: el de la sección más ancha de cualquier modo (con las fuentes reales de esta pantalla), para que se vean todos los controles
+        y no cambie al cambiar de modo ni al redimensionar el visor."""
+        need = 0
+        for f in self._panels:
+            for child in [f, *f.findChildren(QWidget)]:
+                child.ensurePolished()
+            need = max(need, f.minimumSizeHint().width())
+        lay = self.inspector.widget().layout().contentsMargins()
+        scrollbar = self.inspector.verticalScrollBar().sizeHint().width()
+        width = max(self.INSPECTOR_W, min(need + lay.left() + lay.right() + scrollbar + 6, self.INSPECTOR_MAX_W))
+        if self.inspector.width() != width or self.inspector.maximumWidth() != width:
+            self.inspector.setFixedWidth(width)
+
+    def showEvent(self, e) -> None:
+        super().showEvent(e)
+        self._fit_inspector()                                   # con la ventana ya visible los estilos y las fuentes son los definitivos
+
     def _set_inspector(self, on=None):
         """Muestra u oculta el panel de opciones (en cualquier modo); la elección se recuerda."""
         on = (not self.inspector.isVisibleTo(self)) if on is None else bool(on)
@@ -822,22 +843,17 @@ class MainWindow(QMainWindow):
 
     def _overlay_changed(self):
         self.overlay_cfg.save(self.settings)
+        self.vv.bar.sync(self.overlay_cfg)
         if self._overlay_dlg is not None:
             self._overlay_dlg._load_into_widgets()
         self.vv.viewport().update()
 
-    def _overlay_size_step(self, d):
-        c = self.overlay_cfg
-        c.size = min(max(c.size + 10 * d, 30), 400)
-        if not c.enabled:
-            c.enabled = True; self.chk_overlay.blockSignals(True); self.chk_overlay.setChecked(True); self.chk_overlay.blockSignals(False)
-        self._overlay_changed()
-
-    def _overlay_next_anchor(self):
-        c = self.overlay_cfg
-        c.anchor = ANCHORS[(ANCHORS.index(c.anchor) + 1) % len(ANCHORS)]
-        c.metro_x = c.metro_y = -1.0
-        self._overlay_changed()
+    def _bar_flag(self, name: str, on: bool):
+        """Un interruptor de la botonera sobre el vídeo: igual que el de la barra superior (que se actualiza con él)."""
+        self._set_overlay_flag(name, on)
+        for flag, btn in (("enabled", self.chk_overlay), ("chord_enabled", self.chk_chords_hud)):
+            if flag == name and btn.isChecked() != on:
+                btn.blockSignals(True); btn.setChecked(on); btn.blockSignals(False)
 
     def open_overlay_settings(self):
         if self._overlay_dlg is None:
@@ -1092,8 +1108,9 @@ class MainWindow(QMainWindow):
         self.cutter.apply_lock()                                    # ya hay vídeo: se activan los modos
         self.media_speed = 1.0
         self.speed.setValue(100)
-        self.player.setSource(QUrl.fromLocalFile(str(self.video)))
+        self.set_media(self.video)
         self._load_watch.start()
+        self.status.setText(self.LOADING)                           # también con análisis guardado: si no, seguía el «Abre un vídeo para empezar.» del arranque
         self.setWindowTitle(f"Strumming — {self.video.name}")
         a = bootstrap.services().songs.open(self.video)
         if a:
@@ -1138,9 +1155,9 @@ class MainWindow(QMainWindow):
     def analyze(self, keep_manual: bool, roi=None):
         if not self.video or self._worker:
             return
-        self._busy("Analizando…")
+        self._busy("Analizando…", "Analizando el vídeo", cancel=lambda: self.cancel_worker("Análisis cancelado."))
         w = AnalyzeWorker(self.video, bootstrap.services(), roi or (self.analysis.roi if (roi is None and False) else roi), quality=self.quality)
-        w.progress.connect(lambda m, f: (self.status.setText(m), self.progress.setValue(int(f * 100))))
+        w.progress.connect(lambda m, f: (self.status.setText(m), self.tasks.progress(m, f)))
         w.done.connect(lambda a: self._analysis_done(a, keep_manual))
         w.failed.connect(self._failed)
         self._worker = w
@@ -1334,7 +1351,10 @@ class MainWindow(QMainWindow):
         slots = quantize(a.strums, a.grid)
         self._fill_bars(slots, a.grid)
         top, bot = format_pattern(dominant_pattern(slots, a.grid), a.grid)
-        self.pattern.setText(f"{top}\n{bot}")
+        g = a.grid
+        per_line = g.subdivisions * max(1, (g.beats_per_bar + 1) // 2) if g.beats_per_bar * g.subdivisions > 8 else g.beats_per_bar * g.subdivisions     # medio compás por bloque: cabe en el panel con cualquier fuente
+        self.pattern.set_pattern(top, bot, g.beats_per_bar * g.subdivisions, per_line)
+        self._fit_inspector()
         self.sections.refresh(); self.lyrics.refresh()
 
     def _fill_bars(self, slots, grid):
@@ -1549,8 +1569,19 @@ class MainWindow(QMainWindow):
         self.repeat_dots.setToolTip("Modo de repetición: sin repetir · repetir todo · bucle")
 
     def _media_status(self, st):
-        if st == QMediaPlayer.EndOfMedia and self.repeat_all and not self.timeline.loop:
+        if st != QMediaPlayer.EndOfMedia:
+            return
+        if self.repeat_all and not self.timeline.loop:
             self.player.setPosition(0); self.player.play()
+        elif not self.practice.active and not self.timeline.loop:
+            self.player.setPosition(0); self.player.pause()          # al acabar, el primer fotograma (con el reproductor detenido Qt deja la pantalla en negro)
+
+    def set_media(self, path, position_ms: int = 0) -> None:
+        """Cambia el vídeo del reproductor y lo deja EN PAUSA en esa posición. Con el reproductor detenido Qt no dibuja ningún fotograma (el vídeo se
+        queda en negro hasta el primer play); en pausa sí dibuja el de la posición pedida. Todo cambio de vídeo pasa por aquí."""
+        self.player.setSource(QUrl.fromLocalFile(str(path)))
+        self.player.setPosition(position_ms)
+        self.player.pause()
 
     # ---------- velocidad ----------
     def _mode_changed(self):
@@ -1561,8 +1592,7 @@ class MainWindow(QMainWindow):
             # volver al original y usar la velocidad en tiempo real
             pos = self.orig_pos()
             self.media_speed = 1.0
-            self.player.setSource(QUrl.fromLocalFile(str(self.video)))
-            self.player.setPosition(int(pos * 1000))
+            self.set_media(self.video, int(pos * 1000))
             self.player.setPlaybackRate(self.speed.value() / 100)
         else:
             self.player.setPlaybackRate(1.0)
@@ -1580,25 +1610,40 @@ class MainWindow(QMainWindow):
         if abs(speed - 1.0) < 1e-6:
             pos = self.orig_pos()
             self.media_speed = 1.0
-            self.player.setSource(QUrl.fromLocalFile(str(self.video)))
-            self.player.setPosition(int(pos * 1000))
+            self.set_media(self.video, int(pos * 1000))
             self._update_speed_ui()
             return
-        self._busy("Renderizando a %d %%…" % self.speed.value())
-        self.progress.setRange(0, 0)  # indeterminado
+        self._busy("Renderizando a %d %%…" % self.speed.value(), f"Renderizando a {self.speed.value()} %",
+                   cancel=lambda: self.cancel_worker("Renderizado cancelado."))
         w = SlowWorker(self.video, speed, bootstrap.services(), quality=self.quality)
-        w.progress.connect(self.status.setText)
+        w.progress.connect(lambda m, f: (self.status.setText(m), self.tasks.progress(m, None if f < 0 else f)))
         w.done.connect(self._slow_done)
         w.failed.connect(self._failed)
         self._worker = w
         w.start()
 
+    def cancel_worker(self, message: str) -> None:
+        """Cancela la tarea larga en curso (la de `_worker`): para de verdad, su resultado se descarta y la ventana queda libre."""
+        w = self._worker
+        if w is None:
+            return
+        if hasattr(w, "cancel"):
+            w.cancel()
+        for sig in (w.done, w.failed, w.progress):
+            try:
+                sig.disconnect()
+            except (RuntimeError, TypeError):
+                pass
+        self._orphans.append(w)
+        w.finished.connect(lambda w=w: self._orphans.remove(w) if w in self._orphans else None)
+        self._idle()
+        self.status.setText(message)
+
     def _slow_done(self, path, speed):
         self._idle()
         pos = self.orig_pos()
         self.media_speed = speed
-        self.player.setSource(QUrl.fromLocalFile(path))
-        self.player.setPosition(int(pos / speed * 1000))
+        self.set_media(path, int(pos / speed * 1000))
         self.status.setText(f"Reproduciendo a {int(speed * 100)} % (tono conservado)")
         self._update_speed_ui()
 
@@ -1618,15 +1663,16 @@ class MainWindow(QMainWindow):
         self.status.setText(f"Caché vaciada ({n} archivos)")
 
     # ---------- estado ----------
-    def _busy(self, msg):
+    def _busy(self, msg, title: str, cancel=None):
+        """Empieza una tarea larga: el mensaje del pie y su progreso sobre el vídeo (PRD 0014)."""
         self.status.setText(msg)
-        self.progress.setVisible(True); self.progress.setRange(0, 100); self.progress.setValue(0)
+        self.tasks.begin(title, cancel)
         for w in (self.btn_analyze, self.btn_reanalyze, self.btn_apply, self.btn_roi):
             w.setEnabled(False)
 
     def _idle(self):
         self._worker = None
-        self.progress.setVisible(False)
+        self.tasks.end()
         for w in (self.btn_analyze, self.btn_reanalyze, self.btn_apply, self.btn_roi):
             w.setEnabled(True)
 

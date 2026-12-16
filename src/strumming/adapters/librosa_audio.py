@@ -48,8 +48,8 @@ class LibrosaTempo:
 
     Sin audio disponible usa `fallback` (por defecto, el método de los rasgueos)."""
     name = "librosa"
-    label = "librosa (beat_track sobre el audio)"
-    tip = "Tempo del audio con librosa; compás 4/4 y corcheas. Útil para comparar con el método de los rasgueos."
+    label = "Por el audio"
+    tip = "Tempo calculado a partir del audio; compás 4/4 y corcheas. Útil para comparar con el método de los rasgueos."
 
     def __init__(self, audio: Optional[LibrosaAudio] = None, fallback=None):
         self.audio = audio or LibrosaAudio()

@@ -36,7 +36,7 @@ def _load():
         return _lib
     path = library_path()
     if path is None:
-        raise RuntimeError("No se encuentra la librería de Rubber Band (brew install rubberband).")
+        raise RuntimeError("Falta un componente de audio necesario para la Práctica.")
     lib = C.CDLL(path)
     P = C.POINTER(C.POINTER(C.c_float))
     lib.rubberband_new.restype = C.c_void_p

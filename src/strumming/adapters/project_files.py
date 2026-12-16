@@ -5,6 +5,10 @@ import shutil
 import zipfile
 from pathlib import Path
 
+from ..application.errors import Cancelled
+
+CHUNK = 1 << 20          # se copia por trozos de 1 MB para poder avisar del avance y cancelar
+
 
 class DiskProjectFiles:
     def exists(self, path):
@@ -48,14 +52,23 @@ class DiskProjectFiles:
 
 
 class ZipArchive:
-    def pack(self, dest, entries):
+    def pack(self, dest, entries, progress=None, cancel=None):
         dest = Path(dest)
         dest.parent.mkdir(parents=True, exist_ok=True)
         part = dest.with_name(dest.name + ".part")
+        total = max(sum(Path(p).stat().st_size for p, _ in entries), 1)
+        done = 0
         try:
             with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as z:
                 for path, name in entries:
-                    z.write(path, name)
+                    info = zipfile.ZipInfo.from_file(path, name); info.compress_type = zipfile.ZIP_DEFLATED
+                    with open(path, "rb") as src, z.open(info, "w", force_zip64=True) as dst:
+                        while chunk := src.read(CHUNK):
+                            if cancel is not None and cancel.is_set():
+                                raise Cancelled()
+                            dst.write(chunk); done += len(chunk)
+                            if progress is not None:
+                                progress(min(done / total, 1.0))
             part.replace(dest)
         finally:
             part.unlink(missing_ok=True)
@@ -65,12 +78,27 @@ class ZipArchive:
         with zipfile.ZipFile(src) as z:
             return [n for n in z.namelist() if not n.endswith("/")]
 
-    def unpack(self, src, folder):
+    def unpack(self, src, folder, progress=None, cancel=None):
         folder = Path(folder).resolve()
         folder.mkdir(parents=True, exist_ok=False)
         with zipfile.ZipFile(src) as z:
-            for info in z.infolist():
+            infos = z.infolist()
+            for info in infos:
                 target = (folder / info.filename).resolve()
                 if folder != target and folder not in target.parents:       # nada fuera de la carpeta del proyecto
                     raise ValueError(f"nombre no válido en el paquete: {info.filename}")
-            z.extractall(folder)
+            total = max(sum(i.file_size for i in infos), 1)
+            done = 0
+            for info in infos:
+                target = folder / info.filename
+                if info.is_dir():
+                    target.mkdir(parents=True, exist_ok=True)
+                    continue
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with z.open(info) as s, open(target, "wb") as d:
+                    while chunk := s.read(CHUNK):
+                        if cancel is not None and cancel.is_set():
+                            raise Cancelled()
+                        d.write(chunk); done += len(chunk)
+                        if progress is not None:
+                            progress(min(done / total, 1.0))

@@ -43,7 +43,7 @@ class PracticeController(QObject):
         p.stemChanged.connect(self._stem_changed); p.soloRequested.connect(self._solo)
         p.speedChanged.connect(self._speed_edited); p.planChanged.connect(self._plan_changed)
         p.startRamp.connect(self.start_ramp); p.skipStep.connect(self._skip); p.restartRamp.connect(self._restart)
-        p.prepareRequested.connect(self.prepare); p.cancelRequested.connect(self._cancel)
+        p.prepareRequested.connect(self.prepare)
         p.silenceChanged.connect(self._silence_changed); p.videoToggled.connect(self.set_show_video); p.countInToggled.connect(self._count_in_toggled)
 
     # lo que la ventana y las pruebas consultan, delegado en la sesión
@@ -121,7 +121,7 @@ class PracticeController(QObject):
             return
         sv = self._services()
         if not sv.live.available():
-            self.panel.set_message("La Práctica necesita Rubber Band en tiempo real: instálalo con «brew install rubberband».")
+            self.panel.set_message("La Práctica necesita un componente de audio que no está instalado en este Mac.")
             return
         if self._worker is not None:
             return
@@ -182,14 +182,16 @@ class PracticeController(QObject):
         if self._worker is not None or not self.win.video:
             return
         self.panel.set_message("Preparando…", busy=True)
+        self.win.tasks.begin("Preparando el audio", cancel=self._cancel)
         w = StemsWorker(self.win.video, install, self._services(), self)
-        w.progress.connect(self.panel.set_progress)
+        w.progress.connect(lambda text, frac: (self.panel.set_progress(text, frac), self.win.tasks.progress(text, frac)))
         w.done.connect(self._separated); w.failed.connect(self._separation_failed); w.cancelled.connect(self._separation_cancelled)
         w.finished.connect(self._worker_finished)
         self._worker = w
         w.start()
 
     def _worker_finished(self):
+        self.win.tasks.end()
         w, self._worker = self._worker, None
         if w is not None:
             w.deleteLater()
@@ -212,6 +214,7 @@ class PracticeController(QObject):
         if wait and not w.wait(15000):
             w.terminate(); w.wait(2000)
         self._worker = None
+        self.win.tasks.end()
 
     def _separated(self, stems) -> None:
         if self.entered and self.win.video:
@@ -251,7 +254,7 @@ class PracticeController(QObject):
         t = w.orig_pos()
         self._saved = {"media_speed": w.media_speed, "source": w.player.source()}
         if w.media_speed != 1.0:             # el vídeo de la Práctica es el original; vuelve al ralentizado al salir
-            w.player.setSource(QUrl.fromLocalFile(str(w.video)))
+            w.set_media(w.video, int(t * 1000))
             w.media_speed = 1.0
         w.player.pause()
         self.active = True
@@ -283,7 +286,7 @@ class PracticeController(QObject):
         w._volume_changed()
         ms = self._saved.get("media_speed", 1.0)
         if ms != 1.0:
-            w.player.setSource(self._saved["source"])
+            w.set_media(self._saved["source"].toLocalFile(), int(t / ms * 1000))
             w.media_speed = ms
         w.player.pause()
         w._mode_changed()                    # velocidad y modo de reproducción de antes

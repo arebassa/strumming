@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import hashlib
 import tempfile
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable, Optional
 
 from ..domain import quality as Q
+from .errors import Cancelled
 from .ports import AudioStretcher, MediaTool, VideoProbe
 
 DEFAULT_CACHE = Path.home() / "Library" / "Caches" / "strumming"
@@ -36,8 +38,12 @@ class SlowVideo:
         return wav_out
 
     def run(self, video: str | Path, speed: float, cache_dir: Optional[Path] = None,
-            progress: Optional[Callable[[str], None]] = None, quality: str = Q.DEFAULT) -> Path:
-        """Devuelve la ruta de un .mp4 a `speed` (0.5 = mitad de velocidad). Si ya existe en caché, se reutiliza."""
+            progress: Optional[Callable[[str], None]] = None, quality: str = Q.DEFAULT,
+            on_fraction: Optional[Callable[[float], None]] = None, cancel: Optional[threading.Event] = None) -> Path:
+        """Devuelve la ruta de un .mp4 a `speed` (0.5 = mitad de velocidad). Si ya existe en caché, se reutiliza.
+
+        `on_fraction` recibe el avance real (0 a 1): el vídeo ocupa hasta el 90 % (lo que dice ffmpeg), esperar al audio, si va más lento, lo deja en 90 %, y unir audio y
+        vídeo termina. Con `cancel` activado se para y no queda nada a medias (la caché solo se escribe al final)."""
         video = Path(video)
         if not (0.1 <= speed <= 4.0):
             raise ValueError("speed debe estar entre 0.1 y 4.0")
@@ -48,6 +54,11 @@ class SlowVideo:
             return out
 
         say = progress or (lambda _m: None)
+        frac = on_fraction or (lambda _f: None)
+
+        def check():
+            if cancel is not None and cancel.is_set():
+                raise Cancelled()
         info = self.probe.info(video)
         fps, audio = info.fps, info.has_audio
         with tempfile.TemporaryDirectory() as tmp:
@@ -63,21 +74,32 @@ class SlowVideo:
             # el audio se estira a la vez que se recodifica el vídeo (no dependen el uno del otro): tarda lo que el más lento
             with ThreadPoolExecutor(1) as ex:
                 job = ex.submit(stretch_audio) if audio else None
-                say(f"Ralentizando vídeo y estirando el audio ({self.stretcher.label})…" if audio else "Ralentizando vídeo…")
+                say("Ralentizando el vídeo y estirando el audio…" if audio else "Ralentizando el vídeo…")
                 # Máxima calidad: fps constante (se repiten fotogramas). Los otros niveles no los repiten: cada fotograma se queda en
                 # pantalla el tiempo que toca (mismos fotogramas e instantes, mitad de trabajo para el codificador).
                 vfr = speed < 1.0 and not Q.slow_duplicates_frames(quality)
-                self.media.encode_slow_video(video, vid_slow, speed=speed, fps=fps, preset=Q.slow_preset(quality), variable_rate=vfr)
-                if job is not None:
-                    job.result()
+                frac(0.0)
+                try:
+                    self.media.encode_slow_video(video, vid_slow, speed=speed, fps=fps, preset=Q.slow_preset(quality), variable_rate=vfr,
+                                                 duration=info.duration / speed, on_fraction=lambda f: frac(f * 0.9), cancel=cancel)
+                    frac(0.9)
+                    if job is not None:
+                        say("Terminando de estirar el audio…")
+                        job.result()
+                finally:
+                    if job is not None:
+                        job.cancel()
+            check()
             if not audio:
                 vid_slow.replace(out)
+                frac(1.0)
                 return out
-            say("Uniendo audio y vídeo…")
+            say("Uniendo audio y vídeo…"); frac(0.95)
             part = tmp / "out.mp4"
             self.media.mux(vid_slow, wav_out, part)
+            check()
             part.replace(out)
-        say("Listo")
+        say("Listo"); frac(1.0)
         return out
 
     @staticmethod

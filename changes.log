@@ -9,6 +9,32 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+### Añadido
+- **El progreso de todas las tareas largas se ve igual, sobre el vídeo.** Analizar, renderizar a otra velocidad, crear el vídeo recortado, exportar el vídeo,
+  preparar el audio de Práctica y exportar o importar un paquete: el vídeo se pausa y se oscurece, y sale un anillo con el porcentaje real, el nombre de la tarea, la
+  fase y «Cancelar». Solo aparece si la tarea tarda más de unos 0,4 s. Desaparecen la barra de progreso del panel Ralentizar, la del panel de Práctica, el
+  «Cancelar» de Práctica y el de la barra superior. El informe de depuración dice qué tarea hay en marcha.
+
+### Cambiado
+- **Línea de tiempo: el zoom sin texto.** Se quita la palabra «Zoom» y el deslizador lleva un «−» y un «+» a los extremos (alejar y acercar), como en los editores de vídeo.
+- **Cancelar de verdad:** el análisis, el render a otra velocidad y los paquetes se detienen al cancelar y no dejan ficheros a medias ni caché. El render a otra velocidad
+  muestra un porcentaje real (con el audio y la unión al final). El análisis que había no cambia al cancelar.
+- **Exportar e importar paquetes** pasan a hacerse en segundo plano (antes congelaban la ventana), con progreso por bytes.
+- **La interfaz ya no nombra las herramientas internas** (Rubber Band, ffmpeg, Demucs, PyTorch, librosa…): las etiquetas de los motores del menú Ajustes pasan a «Alta
+  calidad», «Simple» y «Por el audio», las fases dicen «Ralentizando el vídeo y estirando el audio…» y los errores empiezan por «No se pudo…».
+
+### Corregido
+- **El panel de Rasgueos ya no se corta al cargar un análisis.** La causa era el «Patrón dominante»: con 4 pulsos × 4 subdivisiones son 16 casillas en letra de ancho fijo, más ancho que el panel,
+  y estiraba todo el contenido (los otros modos no tienen ese contenido). Ahora el patrón se parte en dos bloques (medio compás cada uno).
+- **Botonera sobre el vídeo rediseñada.** Solo iconos: interruptores de metrónomo, acordes, velocidad y sección (se reflejan en la barra superior), «la canción empieza aquí» (solo en Rasgueos) y ajustes.
+  Se quitan ◀ ▶, A− A+ y ⌖ (el tamaño y la posición se ajustan en los ajustes o arrastrando).
+- **Al abrir un vídeo con análisis guardado, el pie seguía diciendo «Abre un vídeo para empezar.»** Ahora dice «Cargando el vídeo…» y luego se queda vacío.
+- **El menú lateral ya no se corta.** Todos los menús laterales tienen ahora un ancho fijo que enseña todos sus controles: el de la sección más ancha de cualquier modo, medido
+  con las fuentes de tu pantalla (mínimo 430 px), igual en todos los modos. El asa que separaba el visor del panel ya no se arrastra.
+- **Al terminar la reproducción, el vídeo vuelve al primer fotograma** en pausa, en vez de quedarse la pantalla en negro.
+- **El fotograma ya no desaparece al cambiar de vídeo.** Tras terminar el render lento, volver al 100 %, entrar o salir de Práctica o abrir otro vídeo, la imagen se
+  quedaba en negro hasta darle al play. Ahora el reproductor queda en pausa mostrando el fotograma de la posición en que estabas.
+
 
 ## [0.7.0] - 2026-12-16
 

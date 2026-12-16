@@ -37,6 +37,13 @@ def env(tmp_path, monkeypatch):
     w.close()
 
 
+def pump_until(cond, seconds=3):
+    end = time.time() + seconds
+    while not cond() and time.time() < end:
+        QApplication.processEvents(); time.sleep(0.01)
+    assert cond()
+
+
 def split_at(env, t):
     env["pos"]["t"] = t
     env["w"].recorte_panel.btn_split.click()
@@ -282,14 +289,17 @@ def test_cancel_stops_the_generation_and_keeps_the_cuts(real, monkeypatch):
         raise Cancelled()
     monkeypatch.setattr(bs.services().trim, "run", slow)
     monkeypatch.setattr(w.cutter, "confirm_create", lambda out, has: True)
+    monkeypatch.setattr(w.tasks, "DELAY_MS", 0)
     p = w.recorte_panel
     p.btn_split.click()
     tl = w.timeline; tl.resize(1000, 140)
     QTest.mouseClick(tl, Qt.LeftButton, Qt.NoModifier, QPoint(int(tl._x(0.5)), 5)); p.btn_remove.click()
     p.btn_apply.click()
     started.wait(5)
-    assert not p.btn_apply.isVisibleTo(p) and p.btn_cancel.isVisibleTo(p)       # mientras genera: solo «Cancelar»
-    p.btn_cancel.click()
+    pump_until(lambda: w.tasks.overlay.isVisibleTo(w.vv.viewport()))
+    ov = w.tasks.overlay
+    assert not p.btn_apply.isVisibleTo(p) and ov.btn_cancel.isVisibleTo(ov)     # mientras genera: el overlay con «Cancelar»
+    ov.btn_cancel.click()
     assert w.cutter.worker is None and "cancelada" in w.status.text() and w.cutter.pending and p.btn_apply.isVisibleTo(p)
     deadline = time.time() + 5
     while w._orphans and time.time() < deadline:
@@ -345,7 +355,7 @@ def test_the_tools_sit_in_the_zoom_row_next_to_the_zoom_and_the_duration_goes_in
     from PySide6.QtWidgets import QLabel, QPushButton, QToolButton
     w = env["w"]; p = w.recorte_panel
     assert p.parent() is w.zoom_row                                                                   # misma fila que el zoom: no hay una fila aparte
-    assert [b.text() for b in p.findChildren(QPushButton)] == ["Cancelar"]                          # solo se ve mientras genera
+    assert p.findChildren(QPushButton) == []                                                          # «Cancelar» está en el overlay del vídeo, no aquí
     assert [b.toolTip()[:20] for b in p.findChildren(QToolButton)] == ["Dividir en el cursor", "Eliminar segmento (S", "Exportar el vídeo re"]
     assert [l.text() for l in p.findChildren(QLabel)] == []                                           # sin textos en los iconos
     assert p.lbl_summary.text() == "1:40.0" and p.lbl_summary.parent() is not p                      # la duración va en el pie

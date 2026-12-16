@@ -5,7 +5,7 @@ from dataclasses import dataclass, fields, replace
 from typing import Optional
 
 from ...domain.chord_reading import ChordInfo  # noqa: F401  (se reexporta: antes vivía aquí)
-from PySide6.QtCore import QPointF, QRectF, QSettings, Qt, QTimer, Signal
+from PySide6.QtCore import QPointF, QRectF, QSettings, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 from PySide6.QtMultimediaWidgets import QGraphicsVideoItem
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QColorDialog, QDialog, QFormLayout, QGraphicsScene,
@@ -370,43 +370,49 @@ _SAMPLE_POS = BeatPosition(bar=1, beat=1, sub=0, k=0, since=99.0, phase=0.0)
 
 
 class OverlayBar(QWidget):
-    """Botonera sobre el vídeo para ajustar el metrónomo visual sin salir de la imagen."""
+    """Botonera sobre el vídeo: solo ajustes de lo que se dibuja encima (interruptores por elemento y ajustes), más «la canción empieza aquí» en Rasgueos."""
     markStart = Signal()
-    shiftStart = Signal(int)
-    sizeStep = Signal(int)
-    nextAnchor = Signal()
-    toggleHud = Signal()
+    flagToggled = Signal(str, bool)      # (campo de la configuración, activado)
     openSettings = Signal()
+
+    TOGGLES = (("metro", "enabled", "Metrónomo visual"), ("note", "chord_enabled", "Acordes"),
+               ("slow", "speed_enabled", "Velocidad"), ("tag", "show_section", "Sección de la canción"))
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setAttribute(Qt.WA_StyledBackground, True)
         self.setStyleSheet("OverlayBar{background:rgba(0,0,0,150);border-radius:8px;}"
-                           "QPushButton{color:white;background:rgba(255,255,255,30);border:1px solid rgba(255,255,255,70);"
-                           "border-radius:5px;padding:3px 8px;min-width:18px;}"
-                           "QPushButton:hover{background:rgba(255,255,255,80);}")
+                           "QPushButton{background:rgba(255,255,255,24);border:1px solid rgba(255,255,255,60);border-radius:6px;padding:0;}"
+                           "QPushButton:hover{background:rgba(255,255,255,80);}"
+                           "QPushButton:checked{background:rgba(91,141,239,190);border-color:rgba(255,255,255,120);}")
         lay = QHBoxLayout(self); lay.setContentsMargins(6, 4, 6, 4); lay.setSpacing(4)
-        for text, tip, sig in (
-                ("🏁", "La canción empieza en este instante (tecla I; también doble clic sobre el vídeo en el modo Rasgueos)", self.markStart),
-                ("◀", "Mover el inicio de los compases una posición atrás", None),
-                ("▶", "Mover el inicio de los compases una posición adelante", None),
-                ("A−", "Reducir el metrónomo visual", None),
-                ("A+", "Ampliar el metrónomo visual", None),
-                ("⌖", "Cambiar de esquina el metrónomo visual", self.nextAnchor),
-                ("👁", "Mostrar / ocultar el metrónomo visual", self.toggleHud),
-                ("⚙", "Ajustes del metrónomo visual…", self.openSettings)):
-            b = QPushButton(text); b.setToolTip(tip); b.setFocusPolicy(Qt.NoFocus)
-            lay.addWidget(b)
-            if sig is not None:
-                b.clicked.connect(lambda _=False, sig=sig: sig.emit())
-            elif text == "◀":
-                b.clicked.connect(lambda: self.shiftStart.emit(-1))
-            elif text == "▶":
-                b.clicked.connect(lambda: self.shiftStart.emit(1))
-            elif text == "A−":
-                b.clicked.connect(lambda: self.sizeStep.emit(-1))
-            else:
-                b.clicked.connect(lambda: self.sizeStep.emit(1))
+        self.btn_mark = self._button(lay, "flag", "La canción empieza en este instante (tecla I; también doble clic sobre el vídeo)", False)
+        self.btn_mark.clicked.connect(lambda: self.markStart.emit())
+        self.toggles: dict = {}
+        for kind, flag, tip in self.TOGGLES:
+            b = self._button(lay, kind, f"{tip}: mostrar / ocultar sobre el vídeo", True)
+            b.clicked.connect(lambda on, flag=flag: self.flagToggled.emit(flag, bool(on)))
+            self.toggles[flag] = b
+        self.btn_settings = self._button(lay, "gear", "Ajustes de la superposición…", False)
+        self.btn_settings.clicked.connect(lambda: self.openSettings.emit())
+        self.btn_mark.hide()
+        self.adjustSize()
+
+    @staticmethod
+    def _button(lay, kind: str, tip: str, checkable: bool) -> QPushButton:
+        from . import icons
+        b = QPushButton(); b.setIcon(icons.icon(kind, "#ffffff", 20)); b.setIconSize(QSize(20, 20)); b.setFixedSize(32, 30)
+        b.setToolTip(tip); b.setFocusPolicy(Qt.NoFocus); b.setCheckable(checkable)
+        lay.addWidget(b)
+        return b
+
+    def sync(self, cfg) -> None:
+        """Deja los interruptores como están en la configuración."""
+        for flag, b in self.toggles.items():
+            b.blockSignals(True); b.setChecked(bool(getattr(cfg, flag))); b.blockSignals(False)
+
+    def set_mark_visible(self, on: bool) -> None:
+        self.btn_mark.setVisible(on)
         self.adjustSize()
 
 
@@ -414,6 +420,7 @@ class VideoView(QGraphicsView):
     """Vídeo con el metrónomo visual encima (un widget de vídeo nativo no admite dibujar sobre él)."""
     doubleClicked = Signal()
     clicked = Signal()
+    resized = Signal()               # el área del vídeo ha cambiado de tamaño (el progreso de las tareas largas se recoloca)
     overlayMoved = Signal()          # se acaba de arrastrar el metrónomo o los acordes (ya está en `cfg`)
     GRAB = 10                        # px de margen alrededor del recuadro para cogerlo
 
@@ -439,7 +446,7 @@ class VideoView(QGraphicsView):
         self.setAcceptDrops(False); self.viewport().setAcceptDrops(False)   # el arrastre lo gestiona la ventana
         self.setMinimumHeight(300)
         self.video_item.nativeSizeChanged.connect(self._native_size)
-        self.bar = OverlayBar(self.viewport())
+        self.bar = OverlayBar(self.viewport()); self.bar.sync(cfg)
         self.setMouseTracking(True); self.viewport().setMouseTracking(True)
         self._hide_timer = QTimer(self); self._hide_timer.setSingleShot(True); self._hide_timer.setInterval(2500)
         self._hide_timer.timeout.connect(self._maybe_hide_bar)
@@ -460,6 +467,7 @@ class VideoView(QGraphicsView):
         super().resizeEvent(e)
         self._fit()
         self._place_bar()
+        self.resized.emit()
 
     def _place_bar(self):
         self.bar.adjustSize()
@@ -469,6 +477,7 @@ class VideoView(QGraphicsView):
     def refresh_bar(self):
         """Muestra u oculta la botonera según el ajuste."""
         mode = self.cfg.toolbar
+        self.bar.sync(self.cfg)
         self._place_bar()
         if self.scene().sceneRect().isEmpty():                 # sin vídeo no hay nada que controlar
             self.bar.hide()

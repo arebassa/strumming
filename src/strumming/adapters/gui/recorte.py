@@ -32,7 +32,6 @@ class CutsController(QObject):
         self.worker: Optional[TrimWorker] = None
         p = self.panel
         p.splitRequested.connect(self.split); p.toggleRequested.connect(self.toggle); p.applyRequested.connect(self.apply)
-        p.cancelRequested.connect(self.cancel)
 
     # ------------------------------------------------------------------ estado
     @property
@@ -301,10 +300,10 @@ class CutsController(QObject):
         if not self.confirm_create(bootstrap.services().trim.output_path(w.video), has_analysis):
             return
         worker = TrimWorker(w.video, c.kept(), bootstrap.services())
-        worker.progress.connect(lambda m, f: (w.status.setText(m), w.progress.setValue(int(f * 100))))
+        worker.progress.connect(lambda m, f: (w.status.setText(m), w.tasks.progress(m, f)))
         worker.done.connect(self._applied)
         worker.failed.connect(self._apply_failed)
-        w._busy("Generando el vídeo recortado…")
+        w._busy("Generando el vídeo recortado…", "Creando el vídeo recortado", cancel=self.cancel)
         w._worker = self.worker = worker
         self.refresh()
         worker.start()

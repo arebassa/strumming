@@ -5,7 +5,7 @@ import math
 
 from PySide6.QtCore import QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSlider, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QSlider, QWidget
 
 from .widgets import icon_button
 
@@ -63,11 +63,21 @@ class ZoomRow(QFrame):
         self.slider.valueChanged.connect(self._slide)
         self.btn_fit = self._button("zoom_fit", "Ver todo el vídeo", timeline.zoom_fit)
         self.btn_loop = self._button("zoom_loop", "Ajustar la vista al bucle", timeline.zoom_to_loop)
-        lay.addWidget(QLabel("Zoom")); lay.addWidget(self.slider); lay.addWidget(self.btn_fit); lay.addWidget(self.btn_loop)
+        self.btn_out = self._text_button("−", "Alejar (⌘−)", lambda: timeline.zoom_by(self.STEP))                 # f > 1 aleja
+        self.btn_in = self._text_button("+", "Acercar (⌘+)", lambda: timeline.zoom_by(1 / self.STEP))             # f < 1 acerca
+        lay.addWidget(self.btn_out); lay.addWidget(self.slider); lay.addWidget(self.btn_in); lay.addWidget(self.btn_fit); lay.addWidget(self.btn_loop)
         lay.addWidget(scrollbar, 1)
         self.slider.setToolTip("Zoom de la línea de tiempo (derecha: más cerca)")
         timeline.viewChanged.connect(self.sync)
         self.sync()
+
+    STEP = 1.0 / 0.6          # cada pulsación de «+» acerca a 0,6 de la ventana actual y «−» la vuelve a alejar
+
+    @staticmethod
+    def _text_button(text, tip, slot):
+        b = icon_button(text, tip); b.setFixedSize(24, 28)
+        b.clicked.connect(lambda _=False: slot())
+        return b
 
     def attach_cuts(self, panel) -> None:
         """Pone las herramientas de «Recortar» (dividir, eliminar, exportar) en esta fila, entre el zoom y la barra de desplazamiento."""

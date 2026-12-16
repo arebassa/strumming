@@ -28,7 +28,9 @@ def test_end_of_video_restarts_only_when_repeating_all(tmp_path):
     w = make_window(tmp_path)
     calls = []
     w.player.setPosition = lambda ms: calls.append(("pos", ms)); w.player.play = lambda: calls.append("play")
-    w._media_status(QMediaPlayer.EndOfMedia); assert calls == []                      # sin repetir: se para
+    w.player.pause = lambda: calls.append("pause")
+    w._media_status(QMediaPlayer.EndOfMedia); assert calls == [("pos", 0), "pause"]   # sin repetir: se para en el primer fotograma (no en negro)
+    calls.clear()
     w.repeat_all = True
     w._media_status(QMediaPlayer.EndOfMedia); assert calls == [("pos", 0), "play"]    # repetir todo: vuelve a empezar
     calls.clear(); w.timeline.loop = (1.0, 2.0)

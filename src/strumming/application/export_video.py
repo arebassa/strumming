@@ -72,7 +72,7 @@ class ExportVideo:
             click_wav = write_wav(tmp / "click.wav", click_track(click, speed=speed, t0=start, span=span)) if (click and with_audio) else None
             stretched = None
             if with_audio and (stem_mix or (info.has_audio and abs(speed - 1.0) > 1e-6)):
-                say(0.0, f"Estirando el audio ({self.stretcher.label}, tono conservado)…")
+                say(0.0, "Estirando el audio (tono conservado)…")
                 stretched = self.prepare_audio(video, speed, start, span, tmp, stem_mix)
             job = ExportJob(video=video, part=part, info=info, speed=speed, start=start, span=span, width=W, height=H,
                             n_frames=n_frames, quality=quality, stretched_wav=stretched, click_wav=click_wav, log_dir=tmp,

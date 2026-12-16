@@ -79,7 +79,10 @@ class MediaTool(Protocol):
 
     def extract_audio(self, video: Path, wav: Path, *, start: float = 0.0, span: Optional[float] = None, first_stream: bool = False) -> None: ...
 
-    def encode_slow_video(self, video: Path, out: Path, *, speed: float, fps: float, preset: str, variable_rate: bool) -> None: ...
+    def encode_slow_video(self, video: Path, out: Path, *, speed: float, fps: float, preset: str, variable_rate: bool,
+                          duration: float = 0.0, on_fraction: Optional[Callable[[float], None]] = None,
+                          cancel: Optional[threading.Event] = None) -> None:
+        """Vídeo sin audio a `speed`. Con `duration` (lo que durará el resultado) avisa del avance (0 a 1) con `on_fraction`; con `cancel` activado para y no deja nada."""
 
     def mux(self, video: Path, wav: Path, out: Path) -> None: ...
 
@@ -252,10 +255,13 @@ class ProjectFiles(Protocol):
 class Archive(Protocol):
     """Un archivo comprimido (`.zip`): empaquetar y desempaquetar con nombres relativos con «/»."""
 
-    def pack(self, dest: Path, entries: list[tuple[Path, str]]) -> Path:
-        """Crea `dest` con cada (archivo, nombre dentro del paquete); no deja un archivo a medias si falla."""
+    def pack(self, dest: Path, entries: list[tuple[Path, str]], progress: Optional[Callable[[float], None]] = None,
+             cancel: Optional[threading.Event] = None) -> Path:
+        """Crea `dest` con cada (archivo, nombre dentro del paquete); no deja un archivo a medias si falla o se cancela (`Cancelled`).
+        `progress` recibe el avance (0 a 1) por bytes."""
 
     def names(self, src: Path) -> list[str]: ...
 
-    def unpack(self, src: Path, folder: Path) -> None:
-        """Extrae todo en `folder` (que se crea) sin salirse nunca de él."""
+    def unpack(self, src: Path, folder: Path, progress: Optional[Callable[[float], None]] = None,
+               cancel: Optional[threading.Event] = None) -> None:
+        """Extrae todo en `folder` (que se crea) sin salirse nunca de él. `progress` (0 a 1, por bytes); con `cancel` activado lanza `Cancelled`."""

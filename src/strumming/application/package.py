@@ -1,12 +1,13 @@
 """Caso de uso: paquete de una canción (`.zip` con su análisis y sus versiones anteriores; el vídeo, solo si se pide). Sin interfaz."""
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 from ..domain import projects as P
-from .errors import ProjectError
+from .errors import Cancelled, ProjectError
 from .ports import Archive, ProjectFiles, SongRepository
 
 
@@ -36,9 +37,10 @@ class SongPackage:
         """Bytes que sumará el paquete antes de comprimir (cota superior del tamaño final)."""
         return sum(self.files.size(p) for p, _ in self.entries(video, include_video))
 
-    def export(self, video: Path, dest: Path, include_video: bool = False) -> Path:
+    def export(self, video: Path, dest: Path, include_video: bool = False, progress: Optional[Callable[[float], None]] = None,
+               cancel: Optional[threading.Event] = None) -> Path:
         try:
-            return self.archive.pack(Path(dest), self.entries(video, include_video))
+            return self.archive.pack(Path(dest), self.entries(video, include_video), progress, cancel)
         except OSError as e:
             raise ProjectError(f"No se ha podido guardar el paquete: {e}") from e
 
@@ -56,13 +58,17 @@ class SongPackage:
         folder = Path(root) / self._stem(src)
         return folder if self.files.exists(folder) else None
 
-    def import_package(self, src: Path, root: Path) -> Imported:
+    def import_package(self, src: Path, root: Path, progress: Optional[Callable[[float], None]] = None,
+                       cancel: Optional[threading.Event] = None) -> Imported:
         """Descomprime el paquete en una carpeta nueva de la carpeta de proyectos (numerada si el nombre ya existe)."""
         stem = self._stem(src)
         names = self.archive.names(src)
         folder = P.numbered(Path(root), stem, self.files.exists)
         try:
-            self.archive.unpack(src, folder)
+            self.archive.unpack(src, folder, progress, cancel)
+        except Cancelled:
+            self.files.remove_tree(folder)                  # cancelado: no queda la carpeta a medias
+            raise
         except (OSError, ValueError) as e:
             try:
                 self.files.remove_tree(folder)
