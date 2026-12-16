@@ -93,7 +93,7 @@ class SettingsWindow(QDialog):
         if hint:
             h = QLabel(hint); h.setObjectName("pageHint"); h.setWordWrap(True); pl.addWidget(h)
         if max_width:
-            content.setMaximumWidth(max_width)                         # un formulario a todo el ancho aleja cada control de su texto
+            content.setFixedWidth(max_width)                         # un formulario a todo el ancho aleja cada control de su texto
         row = QHBoxLayout(); row.setContentsMargins(0, 0, 0, 0)
         row.addWidget(content, 1, Qt.AlignTop); row.addStretch(1 if max_width else 0)      # el contenido ocupa hasta su ancho máximo, pegado a la izquierda
         pl.addLayout(row); content.show(); pl.addStretch(1)

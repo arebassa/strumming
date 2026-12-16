@@ -717,9 +717,10 @@ class OverlayDialog(QDialog):
                 v.addLayout(fl)
             if el.details:
                 v.addSpacing(10); v.addWidget(caption("Qué se ve"))
+            long_details = any(len(t) > 28 for _f, t in el.details)       # frases largas: una columna, para no ensanchar la página
             dg = QGridLayout(); dg.setHorizontalSpacing(24); dg.setVerticalSpacing(8)
             for i, (field, text) in enumerate(el.details):
-                c = checkbox(field, text); self.chk[field] = c; dg.addWidget(c, i // 2, i % 2)
+                c = checkbox(field, text); self.chk[field] = c; dg.addWidget(c, i, 0) if long_details else dg.addWidget(c, i // 2, i % 2)
             v.addLayout(dg)
             for field, text in el.extra_colors:
                 r = QHBoxLayout(); r.addWidget(QLabel(text + ":"), 1); r.addWidget(color_button(field)); v.addLayout(r)
