@@ -94,6 +94,9 @@ QToolButton#speedpill { background: #2a2c31; border: 1px solid #3a3c44; border-r
 QToolButton#speedpill[slow="true"] { background: #3a2d10; border-color: #f0a020; color: #f0a020; }
 QToolButton#skip { background: #2a2c31; border: 1px solid #3a3c44; border-radius: 6px; padding: 3px 4px 3px 6px; color: #d7d9de; font-size: 12px; }
 QToolButton#skip:hover { background: #383b43; }
+QToolButton#skip { padding: 3px 16px 3px 8px; }
+QToolButton#skip::menu-button { border: none; background: transparent; width: 16px; subcontrol-origin: padding; subcontrol-position: center right; }
+QToolButton#skip::menu-arrow { width: 8px; height: 8px; }
 QToolButton#skip:pressed { background: #25272c; }
 QPushButton#round { background: #3b78f0; border: none; border-radius: 18px; padding: 0; }
 QPushButton#round:hover { background: #5a8ff5; }
