@@ -6,7 +6,7 @@ HITL = necesita que una persona lo juzgue; se deja implementado pero **sin valid
 
 | # | Fase | Tipo | Bloqueada por | Historias | Estado |
 |---|------|------|---------------|-----------|--------|
-| 1 | El fotograma no desaparece al cambiar de vídeo | AFK | — | 17 | Hecha y probada (reproductor real) |
+| 1 | El fotograma no desaparece al cambiar de vídeo ni al acabar la reproducción | AFK | — | 17, 19 | Hecha y probada (reproductor real) |
 | 2 | Overlay sobre el vídeo con el recorte como primera tarea | HITL | — | 1–8, 11, 12, 14 (parcial), 15, 16, 18 | Hecha y probada. **Sin validar a ojo** |
 | 3 | Render lento: porcentaje real, cancelar y overlay | AFK | 2 | 3, 6, 7, 13, 14 | Hecha y probada (ffmpeg real) |
 | 4 | Análisis (con cancelar de verdad) y exportar el vídeo en el mismo overlay | HITL | 2 | 5, 6, 9, 10, 14 | Hecha y probada. **Sin validar a ojo** |
@@ -14,7 +14,7 @@ HITL = necesita que una persona lo juzgue; se deja implementado pero **sin valid
 
 ---
 
-## 1. El fotograma no desaparece al cambiar de vídeo
+## 1. El fotograma no desaparece al cambiar de vídeo ni al acabar la reproducción
 
 ### Parent
 `docs/prd/0014-progreso-de-tareas-largas.md`
@@ -25,6 +25,7 @@ Práctica y abrir un vídeo (incluido el recortado).
 
 ### Acceptance criteria
 - [ ] Prueba con un reproductor real: tras cambiar de vídeo llega un fotograma al receptor de vídeo sin pulsar play, en cada uno de esos casos.
+- [ ] Al terminar la reproducción el vídeo vuelve al primer fotograma, en pausa (salvo con «repetir todo», que vuelve a empezar, o en Práctica).
 - [ ] La posición se conserva (con el factor de velocidad en el render lento) y el estado queda en pausa, no reproduciendo.
 
 ### Blocked by

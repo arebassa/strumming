@@ -50,3 +50,15 @@ def test_back_to_100_percent_keeps_the_position_and_the_frame(tone_video):
     w.apply_speed(); pump(1.5)
     assert w.media_speed == 1.0 and frames and frames[-1][0] and abs(frames[-1][1] - 1.5) < 0.2
     w.close()
+
+
+def test_when_the_video_ends_it_goes_back_to_the_first_frame_instead_of_black(tone_video):
+    w, frames = window_with_video(tone_video)
+    w.player.setPosition(3500); w.player.play(); frames.clear()
+    end = time.time() + 6
+    while w.player.playbackState() == QMediaPlayer.PlayingState and time.time() < end:
+        pump(0.05)
+    pump(1.0)
+    assert w.player.playbackState() == QMediaPlayer.PausedState and w.player.position() < 300     # vuelve al principio, en pausa
+    assert frames and frames[-1][0] and frames[-1][1] < 0.3                                       # y enseña el primer fotograma, no uno vacío
+    w.close()

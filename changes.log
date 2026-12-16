@@ -23,6 +23,7 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   calidad», «Simple» y «Por el audio», las fases dicen «Ralentizando el vídeo y estirando el audio…» y los errores empiezan por «No se pudo…».
 
 ### Corregido
+- **Al terminar la reproducción, el vídeo vuelve al primer fotograma** en pausa, en vez de quedarse la pantalla en negro.
 - **El fotograma ya no desaparece al cambiar de vídeo.** Tras terminar el render lento, volver al 100 %, entrar o salir de Práctica o abrir otro vídeo, la imagen se
   quedaba en negro hasta darle al play. Ahora el reproductor queda en pausa mostrando el fotograma de la posición en que estabas.
 

@@ -1550,8 +1550,12 @@ class MainWindow(QMainWindow):
         self.repeat_dots.setToolTip("Modo de repetición: sin repetir · repetir todo · bucle")
 
     def _media_status(self, st):
-        if st == QMediaPlayer.EndOfMedia and self.repeat_all and not self.timeline.loop:
+        if st != QMediaPlayer.EndOfMedia:
+            return
+        if self.repeat_all and not self.timeline.loop:
             self.player.setPosition(0); self.player.play()
+        elif not self.practice.active:
+            self.player.setPosition(0); self.player.pause()          # al acabar, el primer fotograma (con el reproductor detenido Qt deja la pantalla en negro)
 
     def set_media(self, path, position_ms: int = 0) -> None:
         """Cambia el vídeo del reproductor y lo deja EN PAUSA en esa posición. Con el reproductor detenido Qt no dibuja ningún fotograma (el vídeo se

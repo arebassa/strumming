@@ -39,6 +39,7 @@ fotograma.
 16. Como guitarrista, quiero que al terminar se vea el resultado de la tarea (el vídeo nuevo, el mensaje del pie) sin pasos intermedios.
 17. Como guitarrista, quiero que tras cambiar de vídeo (render lento, volver al 100 %, salir de Práctica, abrir el vídeo recortado) el reproductor muestre el fotograma de la posición en que estaba, en pausa, sin tener que darle al play.
 18. Como guitarrista, quiero que el informe de depuración diga qué tarea larga había en marcha y en qué porcentaje.
+19. Como guitarrista, quiero que cuando termina la reproducción del vídeo se vea su primer fotograma y no la pantalla en negro.
 
 ## Implementation Decisions
 
@@ -74,4 +75,5 @@ fotograma.
 
 ## Further Notes
 
+- Lo mismo pasa al terminar la reproducción (el reproductor pasa a «detenido» y Qt vacía la imagen): se vuelve al principio en pausa.
 - El fotograma negro tiene la misma causa en varios sitios: se cambia la fuente del reproductor y se deja detenido, y Qt no dibuja hasta el primer play.
