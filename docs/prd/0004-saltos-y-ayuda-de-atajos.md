@@ -1,6 +1,6 @@
 # PRD: Saltos de reproducción, ayuda de atajos y atajos en los tooltips
 
-Estado: implementado (fases en `docs/issues/0004-saltos-y-ayuda-de-atajos.md`; falta la validación a mano). Archivo local, igual que los PRD anteriores. Vocabulario del glosario (`CONTEXT.md`): **Superposición**, **Clic**, **Cuadrícula**, **Rasgueo**, **Inicio de la canción**.
+Estado: implementado (fases en `docs/issues/0004-saltos-y-ayuda-de-atajos.md`; falta la validación a mano). **Rediseñado después**: los seis botones de texto se sustituyeron por «ir al principio» y dos botones con el salto elegible (ver «Rediseño del transporte» al final). Archivo local, igual que los PRD anteriores. Vocabulario del glosario (`CONTEXT.md`): **Superposición**, **Clic**, **Cuadrícula**, **Rasgueo**, **Inicio de la canción**.
 
 ## Problem Statement
 
@@ -79,3 +79,12 @@ Seis botones de salto junto al play, `−5 −1 −0,5 [▶] +0,5 +1 +5`, con at
 - «Rehacer» muestra el atajo que da el sistema (⇧⌘Z en macOS); en las capturas sin pantalla puede salir distinto porque la plataforma de pruebas no es macOS.
 - Los atajos de salto reutilizan las flechas con modificadores para no ocupar teclas nuevas y conservar ← / → para los rasgueos, que son lo que más se usa al navegar.
 - La ayuda no es modal a propósito: se abre y se deja a un lado mientras se practica.
+
+## Rediseño del transporte (posterior)
+
+Los seis botones de texto se veían recargados y no había forma de ir al principio. Ahora la franja es `⏮  [⏪ 1 s ▾]  (▶)  [⏩ 1 s ▾]`:
+
+- **Ir al principio:** botón `⏮` (y acción «Ir al principio» del menú Reproducción, atajo `Inicio`). Va al inicio del bucle si hay uno marcado y, si no, al principio del vídeo. En un campo de texto, `Inicio` mueve el cursor y no el vídeo.
+- **Saltos:** retroceder y avanzar son botones con icono y el tamaño del salto escrito; la flechita abre un menú con 0,25 · 0,5 · 1 · 2 · 5 · 10 s. **Cada botón tiene su propio valor** (por ejemplo, −5 s y +0,5 s) y se recuerda entre sesiones; por defecto 1 s. El tooltip dice solo «Retroceder 5 s».
+- **Atajos:** no cambian (⌥ = 1 s, ⇧ = 5 s, ⌥⇧ = 0,5 s); son independientes del tamaño elegido en los botones. Siguen limitados a [0, duración] y a segundos del vídeo original.
+- Las historias 1 a 4 (botones de 0,5, 1 y 5 s, ordenados, con rótulo `−5`) quedan sustituidas por esto; el resto (límites, segundos del original, pausa y reproduciendo, sin vídeo, teclado, menú) sigue vigente.

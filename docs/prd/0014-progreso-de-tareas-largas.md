@@ -1,6 +1,6 @@
 # PRD: Ver el progreso de las tareas largas sobre el vídeo
 
-Estado: implementado en la rama `progreso` (2026-12-16), sin validar a ojo. Archivo local, igual que los PRD anteriores. Vocabulario: `CONTEXT.md` (**Tarea larga**). Diseño cerrado en una
+Estado: implementado y fusionado en `main` (2026-12-16), sin publicar y sin validar a ojo. Archivo local, igual que los PRD anteriores. Vocabulario: `CONTEXT.md` (**Tarea larga**). Diseño cerrado en una
 sesión de preguntas. Sin ADR: es una capa de interfaz que se puede quitar sin coste.
 
 ## Problem Statement
@@ -74,6 +74,8 @@ fotograma.
 - Notificaciones del sistema al terminar.
 
 ## Further Notes
+
+- **Cambios de interfaz que acompañaron a esta rama** (salieron al probarla; cada uno tiene su prueba y su línea en `changes.log`): el panel lateral tiene ancho fijo (el de la sección más ancha de cualquier modo con las fuentes de la pantalla) y el patrón dominante de Rasgueos se parte en bloques para no ensancharlo; sin vídeo la app arranca en «Ver» y al abrir el primero vuelve al último modo usado; los rasgueos solo se editan en el modo Rasgueos y hace falta arrastrar más de 4 px (antes un clic con temblor los movía y los marcaba como manuales); la botonera sobre el vídeo pasa a iconos e interruptores (metrónomo, acordes, velocidad, sección, «la canción empieza aquí» solo en Rasgueos, ajustes); el pie ya no conserva «Abre un vídeo para empezar» al abrir un vídeo con análisis guardado. Los cambios del transporte, el zoom y la rueda están en los PRD 0003, 0004 y 0007.
 
 - Lo mismo pasa al terminar la reproducción (el reproductor pasa a «detenido» y Qt vacía la imagen): se vuelve al principio en pausa.
 - El fotograma negro tiene la misma causa en varios sitios: se cambia la fuente del reproductor y se deja detenido, y Qt no dibuja hasta el primer play.

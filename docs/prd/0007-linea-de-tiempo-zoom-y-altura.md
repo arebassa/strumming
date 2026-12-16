@@ -20,7 +20,7 @@ Controles de zoom visibles (fila con deslizador, «Ajustar» y «Al bucle», má
 6. Como guitarrista, quiero acercar con ⌘+ (o ⌘=), alejar con ⌘− y ajustar con ⌘0, para hacerlo con el teclado.
 7. Como guitarrista, quiero esas acciones en el menú Visualización y en la ayuda de atajos, con su atajo en los tooltips, para encontrarlas.
 8. Como guitarrista, quiero que los botones y atajos mantengan fijo el cursor de reproducción al acercar, para no perder dónde estoy.
-9. Como guitarrista, quiero que la rueda siga haciendo zoom bajo el puntero y que use el mismo comportamiento, para que todo sea coherente.
+9. Como guitarrista, quiero que Mayús + rueda haga zoom bajo el puntero y que use el mismo comportamiento que los botones, para que todo sea coherente (la rueda sola desplaza la línea de tiempo; antes era al revés).
 10. Como guitarrista, quiero un límite de acercamiento y de alejamiento, para no perderme.
 11. Como guitarrista, quiero que la línea de ayuda mencione el zoom con el teclado, para recordarlo.
 12. Como guitarrista, quiero que con compases anchos se vea todo (nombre del compás, números de pulso, subdivisiones, flechas), para trabajar con detalle.
@@ -47,8 +47,8 @@ Controles de zoom visibles (fila con deslizador, «Ajustar» y «Al bucle», má
 
 ## Implementation Decisions
 
-- **Zoom.** La línea de tiempo expone acercar/alejar con un factor y un instante fijo (por defecto el cursor si está a la vista, si no el centro), ajustar a todo el vídeo y ajustar al bucle (con un 12 % de margen por lado). La rueda reutiliza lo mismo. Ventana mínima de 1,5 s y máxima la duración (o 3 s).
-- **Controles.** Una fila bajo la línea de tiempo con el deslizador (derecha = más zoom), «Ajustar» y «Al bucle» a la izquierda de la barra de desplazamiento. De las tres posiciones prototipadas se eligió la fila frente a botones flotantes sobre la línea. «Al bucle» se activa solo con bucle.
+- **Zoom.** La línea de tiempo expone acercar/alejar con un factor y un instante fijo (por defecto el cursor si está a la vista, si no el centro), ajustar a todo el vídeo y ajustar al bucle (con un 12 % de margen por lado). Mayús + rueda reutiliza lo mismo; la rueda sola (o el gesto horizontal del trackpad) desplaza. Ventana mínima de 1,5 s y máxima la duración (o 3 s).
+- **Controles.** Una fila bajo la línea de tiempo con el deslizador (derecha = más zoom) sin etiqueta de texto, con «−» (alejar) y «+» (acercar) a los extremos, «Ajustar» y «Al bucle» a la izquierda de la barra de desplazamiento. De las tres posiciones prototipadas se eligió la fila frente a botones flotantes sobre la línea. «Al bucle» se activa solo con bucle.
 - **Acciones.** En Visualización: acercar, alejar, ver todo el vídeo y ajustar al bucle (con su atajo, salvo la última). Los tooltips y la ayuda de atajos los generan sus acciones.
 - **Detalle por niveles.** Por ancho de compás en pantalla: ≥ 140 px todo; ≥ 60 px solo número de compás, sin números de pulso ni subdivisiones; ≥ 20 px líneas de compás y números espaciados; menos, igual. Los números de compás se espacian (1, 2, 4, 8…) hasta tener al menos 28 px. Los rasgueos se deciden por la separación entre huecos de la cuadrícula: ≥ 24 px flechas, ≥ 4 px trazos cortos, menos nada. Estos umbrales son orientativos y se ajustaron con un vídeo de prueba; se reajustan en un solo sitio.
 - **Altura.** Asa de 6 px sobre la línea de tiempo, sin dibujo salvo una línea azul al pasar el ratón y el cursor de divisor vertical. Arrastrar cambia la altura (mínimo 120 px, máximo la mitad de la ventana); doble clic = 196 px; se guarda al soltar. Se eligió el aspecto «zona invisible» frente a una línea fina, una banda con puntos y una pastilla. Si la ventana se hace más baja, se recorta el máximo. Las flechas escalan con la altura y no tapan la fila de acordes; con menos de 160 px se oculta la línea de ayuda y con menos de 130 px los números de pulso.

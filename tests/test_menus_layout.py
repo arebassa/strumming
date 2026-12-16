@@ -270,11 +270,14 @@ def test_skip_shortcuts_are_unique_and_do_not_clash_with_strum_arrows(tmp_path):
 
 
 def test_transport_strip_holds_play_loop_click_and_volume(tmp_path):
-    """Reproducción, bucle, clic y volumen viven juntos bajo el vídeo; «Quitar bucle» solo está activo si hay bucle."""
+    """Reproducción, bucle y volumen viven juntos bajo el vídeo; el clic y sus ajustes, en la barra superior junto a la superposición; «Quitar bucle» solo está activo si hay bucle."""
     w = make_window(tmp_path)
     strip = w.btn_play.parent()
     assert strip.objectName() == "strip"
-    assert all(x.parent() is strip for x in (w.lbl_time, w.pos_slider, w.btn_repeat, w.chk_metro, w.vol, w.chk_mute))
+    assert all(x.parent() is strip for x in (w.lbl_time, w.pos_slider, w.btn_repeat, w.vol, w.chk_mute))
+    top = w.btn_open.parent()
+    assert w.chk_metro.parent() is top and w.btn_click_cfg.parent() is top and w.chk_metro.parent() is not strip
+    assert w.btn_overlay.geometry().x() < w.chk_metro.geometry().x() < w.btn_click_cfg.geometry().x() < w.btn_export.geometry().x()
     assert w._repeat_mode() == "off" and w.btn_repeat.isEnabled()
     w.timeline.loop = (1.0, 2.0)
     assert w._repeat_mode() == "loop" and w.btn_repeat.toolTip().endswith("(L)")

@@ -336,8 +336,8 @@ class TransportStrip(QFrame):
     jumpChanged = Signal(float, float)                      # (retroceder, avanzar)
     JUMPS = (0.25, 0.5, 1.0, 2.0, 5.0, 10.0)               # tamaños de salto que se pueden elegir (s)
     speedPillClicked = Signal()
-    EXPOSED = ("btn_play", "btn_home", "btn_back", "btn_fwd", "lbl_time", "speed_pill", "pos_slider", "btn_repeat", "repeat_dots", "chk_metro",
-               "btn_click_cfg", "vol", "chk_mute", "btn_timeline", "lbl_vol")
+    EXPOSED = ("btn_play", "btn_home", "btn_back", "btn_fwd", "lbl_time", "speed_pill", "pos_slider", "btn_repeat", "repeat_dots",
+               "vol", "chk_mute", "btn_timeline", "lbl_vol")
 
     def __init__(self, volume: int = 100, muted: bool = False, jump_back: float = 1.0, jump_fwd: float = 1.0):
         super().__init__()
@@ -353,10 +353,6 @@ class TransportStrip(QFrame):
         self.vol.setToolTip("Volumen de la reproducción"); self.vol.setValue(volume)
         self.chk_mute = icon_button("mute", "Silenciar", True); self.chk_mute.setChecked(muted)
         self.lbl_vol = QLabel("")
-        self.chk_metro = icon_button("pulse", "Clic: metrónomo sonoro al reproducir (clic derecho o el botón de al lado: ajustes)", True)
-        self.chk_metro.setContextMenuPolicy(Qt.CustomContextMenu)
-        self.btn_click_cfg = icon_button("gear", "Ajustes del clic: sonido y volumen de cada hueco del compás")
-        self.btn_click_cfg.setIconSize(QSize(16, 16))
         # modo de repetición: sin repetir · repetir todo el vídeo · bucle de tramo (este último lo fija el tramo elegido)
         self.btn_repeat = icon_button("repeat_off", "Sin repetir"); self.btn_repeat.setAccessibleName("Modo de repetición")
         self.repeat_dots = QLabel(); self.repeat_dots.setTextFormat(Qt.RichText)
@@ -371,7 +367,7 @@ class TransportStrip(QFrame):
         self.btn_home.clicked.connect(lambda: self.startRequested.emit())
         lr.addWidget(self.lbl_time); lr.addWidget(self.speed_pill); lr.addWidget(self.pos_slider, 1)
         sep = QFrame(); sep.setObjectName("vsep"); sep.setFixedHeight(22)
-        lr.addWidget(self.btn_repeat); lr.addWidget(self.repeat_dots); lr.addWidget(self.chk_metro); lr.addWidget(self.btn_click_cfg)
+        lr.addWidget(self.btn_repeat); lr.addWidget(self.repeat_dots)
         lr.addWidget(sep)
         vi = QLabel(); vi.setPixmap(icons.icon("volume").pixmap(18, 18))
         lr.addWidget(vi); lr.addWidget(self.vol); lr.addWidget(self.chk_mute); lr.addWidget(self.btn_timeline)
@@ -421,7 +417,7 @@ class TopBar(QFrame):
     """Barra superior: abrir, deshacer/rehacer, modos de trabajo, superposición, exportar y mostrar el panel."""
     modeSelected = Signal(str)
     EXPOSED = ("btn_open", "btn_undo_icon", "btn_redo_icon", "mode_group", "mode_buttons", "chk_overlay", "chk_chords_hud",
-               "chk_next", "btn_overlay", "btn_export", "btn_panel")
+               "chk_next", "btn_overlay", "chk_metro", "btn_click_cfg", "btn_export", "btn_panel")
 
     def __init__(self, modes, overlay_cfg):
         super().__init__()
@@ -434,6 +430,9 @@ class TopBar(QFrame):
         self.chk_next = icon_button("next", "Avisar del acorde siguiente y los pulsos que faltan (solo si el siguiente tramo tiene nombre)", True)
         self.chk_next.setChecked(overlay_cfg.chord_next)
         self.btn_overlay = icon_button("gear", "Ajustes de la superposición: posición, aspecto, colores…")
+        self.chk_metro = icon_button("pulse", "Clic: metrónomo sonoro al reproducir (clic derecho: ajustes)", True)
+        self.chk_metro.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.btn_click_cfg = icon_button("gear", "Ajustes del clic: sonido y volumen de cada hueco del compás")
         self.btn_export = icon_button("export", "Exporta un vídeo con el metrónomo y los acordes dibujados, para practicar en el móvil o el iPad (⌘E)")
         self.btn_panel = icon_button("panel", "Mostrar u ocultar el panel de opciones (⌥⌘P)", True)
         from PySide6.QtWidgets import QButtonGroup
@@ -449,6 +448,8 @@ class TopBar(QFrame):
         self.mode_group.buttonClicked.connect(lambda b: self.modeSelected.emit(b.property("workmode")))
         top.addStretch(1)
         top.addWidget(self.chk_overlay); top.addWidget(self.chk_chords_hud); top.addWidget(self.chk_next); top.addWidget(self.btn_overlay)
+        top.addSpacing(10)                                           # lo que se ve sobre el vídeo | lo que se oye al reproducir
+        top.addWidget(self.chk_metro); top.addWidget(self.btn_click_cfg)
         sep = QFrame(); sep.setObjectName("vsep"); sep.setFixedHeight(22)
         top.addSpacing(6); top.addWidget(sep); top.addSpacing(6)
         top.addWidget(self.btn_export)
