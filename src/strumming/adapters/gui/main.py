@@ -218,7 +218,7 @@ class MainWindow(QMainWindow):
         insp_w = QWidget(); insp_w.setObjectName("inspector"); insp_w.setLayout(insp)
         self.inspector = QScrollArea(); self.inspector.setWidgetResizable(True); self.inspector.setWidget(insp_w)
         self.inspector.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.inspector.setFixedWidth(self.INSPECTOR_W)             # ancho fijo: enseña siempre todos los controles, se redimensione lo que se redimensione
+        self.inspector.setFixedWidth(self.INSPECTOR_W)             # ancho fijo (luego `_fit_inspector` lo ajusta a las fuentes): enseña siempre todos los controles, se redimensione lo que se redimensione
         self.split = QSplitter(Qt.Horizontal); self.split.addWidget(self.vv); self.split.addWidget(self.inspector)
         self.split.setStretchFactor(0, 1); self.split.setStretchFactor(1, 0); self.split.setSizes([880, 420]); self.split.setHandleWidth(1)
         self.split.setChildrenCollapsible(False)
@@ -782,7 +782,26 @@ class MainWindow(QMainWindow):
     def _chord_info(self, t: float):
         return chord_info(self.analysis, self.timeline.gt, t)
 
-    INSPECTOR_W = 430
+    INSPECTOR_W = 430                  # ancho mínimo del panel lateral; se amplía si con las fuentes de esta pantalla hace falta más (`_fit_inspector`)
+    INSPECTOR_MAX_W = 760
+
+    def _fit_inspector(self) -> None:
+        """Ancho FIJO del panel lateral: el de la sección más ancha de cualquier modo (con las fuentes reales de esta pantalla), para que se vean todos los controles
+        y no cambie al cambiar de modo ni al redimensionar el visor."""
+        need = 0
+        for f in self._panels:
+            for child in [f, *f.findChildren(QWidget)]:
+                child.ensurePolished()
+            need = max(need, f.minimumSizeHint().width())
+        lay = self.inspector.widget().layout().contentsMargins()
+        scrollbar = self.inspector.verticalScrollBar().sizeHint().width()
+        width = max(self.INSPECTOR_W, min(need + lay.left() + lay.right() + scrollbar + 6, self.INSPECTOR_MAX_W))
+        if self.inspector.width() != width or self.inspector.maximumWidth() != width:
+            self.inspector.setFixedWidth(width)
+
+    def showEvent(self, e) -> None:
+        super().showEvent(e)
+        self._fit_inspector()                                   # con la ventana ya visible los estilos y las fuentes son los definitivos
 
     def _set_inspector(self, on=None):
         """Muestra u oculta el panel de opciones (en cualquier modo); la elección se recuerda."""

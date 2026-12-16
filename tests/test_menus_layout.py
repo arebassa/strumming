@@ -353,3 +353,22 @@ def test_the_side_panel_has_a_fixed_width_that_shows_every_control_whatever_the_
     w.split.setSizes([300, 900]); QApplication.processEvents()               # aunque se intente arrastrar el asa del visor
     assert w.inspector.width() == MainWindow.INSPECTOR_W and not w.split.handle(1).isEnabled()
     w.close()
+
+
+def test_the_side_panel_widens_to_fit_its_widest_section_and_stays_fixed(tmp_path):
+    """Con las fuentes de otra pantalla una sección puede necesitar más de 430 px: el panel se ensancha lo justo (no se corta) y es el mismo en todos los modos."""
+    w = make_window(tmp_path); QApplication.processEvents()
+    assert w.inspector.width() == MainWindow.INSPECTOR_W
+    w.grid_panel.setMinimumWidth(520)                                           # (lo que pasaría con letra más grande)
+    w._fit_inspector(); QApplication.processEvents()
+    assert 520 + 20 <= w.inspector.width() <= MainWindow.INSPECTOR_MAX_W
+    widths = set()
+    for mode, _l in WORK_MODES:
+        if mode == "recortar":
+            continue
+        w.set_workmode(mode); QApplication.processEvents()
+        widths.add(w.inspector.width())
+        for f in w._panels:
+            assert f.minimumSizeHint().width() <= w.inspector.viewport().width(), (mode, f.property("titulo"))     # ningún control queda cortado
+    assert len(widths) == 1                                                     # mismo ancho en todos los modos
+    w.close()
