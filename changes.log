@@ -16,6 +16,7 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   «Cancelar» de Práctica y el de la barra superior. El informe de depuración dice qué tarea hay en marcha.
 
 ### Cambiado
+- **Botones de dos estados con un resaltado suave en toda la app** (superposición, acordes, siguiente, clic, panel, línea de tiempo, silencio…): icono gris apagado, icono blanco encendido con un fondo tenue y una línea azul debajo (como la pestaña del modo activo), en lugar de un cuadrado azul macizo. La barra superior agrupa con separadores finos «sobre el vídeo | clic | ajustes», y el clic tiene un icono de metrónomo con onda de sonido.
 - **Una sola ventana «Ajustes» con pestañas «Superposición» y «Clic»**, que abre el engranaje de la barra superior (desaparece el segundo engranaje y el clic derecho del botón del clic).
   Las entradas «Ajustes de la superposición…» y «Ajustes del clic…» del menú la abren en su pestaña. La ventana de ⌘, pasa a llamarse **Preferencias…** (la carpeta de proyectos, solo desde el menú).
 - **Iconos de la barra superior sin repetidos:** los ajustes de la superposición llevan un icono de deslizadores y el clic sonoro un icono de pulsos (un acento y dos flojos); el engranaje queda solo para los ajustes del clic.

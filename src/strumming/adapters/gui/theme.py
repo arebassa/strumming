@@ -83,9 +83,9 @@ QScrollBar::handle:horizontal { background: #3a3c44; border-radius: 5px; min-wid
 QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
 QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
 QSplitter::handle { background: #0e0e10; }
-QToolButton[proto="ic"] { background: transparent; border: none; border-radius: 6px; padding: 6px; }
+QToolButton[proto="ic"] { background: transparent; border: none; border-bottom: 2px solid transparent; border-radius: 6px; padding: 6px 6px 4px 6px; }
 QToolButton[proto="ic"]:hover { background: #33353b; }
-QToolButton[proto="ic"]:checked { background: #2b4a85; }
+QToolButton[proto="ic"]:checked { background: rgba(255,255,255,18); border-bottom: 2px solid #3b78f0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 QTabWidget::pane { border: none; }
 QTabBar::tab { background: #232428; color: #8d919b; border: 1px solid #2f3138; border-bottom: none; padding: 6px 16px; margin-right: 2px; border-top-left-radius: 6px; border-top-right-radius: 6px; }
 QTabBar::tab:selected { background: #2b4a85; color: #ffffff; }

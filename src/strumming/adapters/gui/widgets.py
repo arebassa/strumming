@@ -16,7 +16,9 @@ def icon_button(icon: str, tip: str, checkable: bool = False) -> QToolButton:
     b.setToolTip(tip); b.setAccessibleName(tip.split(" (")[0]); b.setAutoRaise(False); b.setCursor(Qt.PointingHandCursor)
     b.setFocusPolicy(Qt.NoFocus)
     if icon in icons.KINDS:
-        b.setIcon(icons.icon(icon)); b.setIconSize(QSize(20, 20)); b.setProperty("proto", "ic")
+        # los de dos estados: apagado gris, encendido blanco (más el resaltado suave del tema: fondo tenue y línea azul debajo)
+        b.setIcon(icons.icon(icon, "#7d818b", 22, on_color="#ffffff") if checkable else icons.icon(icon))
+        b.setIconSize(QSize(20, 20)); b.setProperty("proto", "ic")
     else:
         b.setText(icon); b.setStyleSheet(_ICON_CSS)
     return b

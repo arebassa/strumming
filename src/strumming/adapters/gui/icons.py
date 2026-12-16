@@ -13,9 +13,13 @@ KINDS = {"play", "pause", "undo", "redo", "open", "export", "gear", "metro", "no
 
 
 # ───────────────────────────── iconos dibujados (un único estilo de trazo) ─────────────────────────────
-def icon(kind: str, color: str = FG, size: int = 22) -> QIcon:
+def icon(kind: str, color: str = FG, size: int = 22, on_color=None) -> QIcon:
+    """Icono de trazo. Con `on_color`, el estado «marcado» (botón de dos estados) se dibuja con ese color y el normal con `color`."""
     ic = QIcon()
-    for mode_color, mode in ((color, QIcon.Normal), ("#5d6068", QIcon.Disabled), ("#ffffff", QIcon.Active)):
+    states = [(color, QIcon.Normal, QIcon.Off), ("#5d6068", QIcon.Disabled, QIcon.Off), ("#ffffff", QIcon.Active, QIcon.Off)]
+    if on_color:
+        states += [(on_color, QIcon.Normal, QIcon.On), ("#5d6068", QIcon.Disabled, QIcon.On), (on_color, QIcon.Active, QIcon.On)]
+    for mode_color, mode, state in states:
         pm = QPixmap(size * 2, size * 2); pm.setDevicePixelRatio(2); pm.fill(Qt.transparent)
         p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing)
         c = QColor(mode_color)
@@ -89,9 +93,11 @@ def icon(kind: str, color: str = FG, size: int = 22) -> QIcon:
             for off in (-3.6, 3.6):
                 x = cx + off
                 p.drawPolygon([QPointF(x + sgn * 3.4, T + 2), QPointF(x - sgn * 3.4, cy), QPointF(x + sgn * 3.4, B - 2)])
-        elif kind == "click":                         # pulsos: un acento alto y dos flojos
-            for x, h in ((L + 1.5, 1.0), (cx, 0.55), (R - 1.5, 0.55)):
-                p.drawLine(QPointF(x, B), QPointF(x, B - (B - T) * h))
+        elif kind == "click":                         # metrónomo con una onda de sonido: el que suena
+            bx = L + (R - L) * 0.30
+            p.drawLine(QPointF(L + 1, B), QPointF(bx - 1.5, T)); p.drawLine(QPointF(bx + 1.5, T), QPointF(bx + 4.5, B))
+            p.drawLine(QPointF(L + 1, B), QPointF(bx + 4.5, B)); p.drawLine(QPointF(bx + 1, B - 2), QPointF(bx + 3, T + 4))
+            p.drawArc(QRectF(R - 8, cy - 3.5, 7, 7), -50 * 16, 100 * 16); p.drawArc(QRectF(R - 11, cy - 7, 14, 14), -50 * 16, 100 * 16)
         elif kind == "sliders":
             for y, kx in ((T + 2.5, cx + 3.5), (cy, cx - 3.5), (B - 2.5, cx + 2)):
                 p.drawLine(QPointF(L, y), QPointF(kx - 3.2, y)); p.drawLine(QPointF(kx + 3.2, y), QPointF(R, y)); p.drawEllipse(QPointF(kx, y), 2.4, 2.4)
@@ -161,5 +167,5 @@ def icon(kind: str, color: str = FG, size: int = 22) -> QIcon:
                     p.drawLine(QPointF(x, zy - 2.5), QPointF(x, zy + 2.5))
                     p.drawLine(QPointF(x, zy - 2.5), QPointF(x - sx * 1.5, zy - 2.5)); p.drawLine(QPointF(x, zy + 2.5), QPointF(x - sx * 1.5, zy + 2.5))
         p.end()
-        ic.addPixmap(pm, mode)
+        ic.addPixmap(pm, mode, state)
     return ic

@@ -446,12 +446,17 @@ class TopBar(QFrame):
         self.mode_group.buttonClicked.connect(lambda b: self.modeSelected.emit(b.property("workmode")))
         top.addStretch(1)
         top.addWidget(self.chk_overlay); top.addWidget(self.chk_chords_hud); top.addWidget(self.chk_next)
-        top.addSpacing(10)                                           # lo que se ve sobre el vídeo | lo que se oye al reproducir | ajustes
-        top.addWidget(self.chk_metro); top.addSpacing(10); top.addWidget(self.btn_settings)
+        for w in (self.chk_metro, self.btn_settings):               # sobre el vídeo | lo que se oye | ajustes
+            top.addSpacing(8); top.addWidget(self._vsep()); top.addSpacing(8); top.addWidget(w)
         sep = QFrame(); sep.setObjectName("vsep"); sep.setFixedHeight(22)
         top.addSpacing(6); top.addWidget(sep); top.addSpacing(6)
         top.addWidget(self.btn_export)
         top.addWidget(self.btn_panel)
+
+    @staticmethod
+    def _vsep() -> QFrame:
+        f = QFrame(); f.setObjectName("vsep"); f.setFixedHeight(22)
+        return f
 
     def exposed(self) -> dict:
         return {n: getattr(self, n) for n in self.EXPOSED}
