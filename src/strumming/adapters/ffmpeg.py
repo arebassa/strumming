@@ -44,14 +44,37 @@ class FFmpeg:
         subprocess.run(["ffmpeg", "-y", "-v", "error", *cut, "-i", str(video), "-vn",
                         *(["-map", "0:a:0"] if first_stream else []), "-acodec", "pcm_s24le", str(wav)], check=True)
 
-    def encode_slow_video(self, video: Path, out: Path, *, speed: float, fps: float, preset: str, variable_rate: bool) -> None:
-        """Vídeo sin audio a `speed`. A fps constante repite fotogramas; con `variable_rate` cada uno dura lo que toca."""
+    def encode_slow_video(self, video: Path, out: Path, *, speed: float, fps: float, preset: str, variable_rate: bool,
+                          duration: float = 0.0, on_fraction: Optional[Callable[[float], None]] = None,
+                          cancel: Optional[threading.Event] = None) -> None:
+        """Vídeo sin audio a `speed`. A fps constante repite fotogramas; con `variable_rate` cada uno dura lo que toca.
+        El avance sale del progreso de ffmpeg (`duration` = lo que durará el resultado); si se cancela se mata ffmpeg y no queda el fichero."""
         vf = f"setpts=PTS/{speed}" + ("" if variable_rate else f",fps={fps}")
-        subprocess.run(
-            ["ffmpeg", "-y", "-v", "error", "-i", str(video), "-an", "-vf", vf,
-             *(["-fps_mode", "passthrough"] if variable_rate else []),
-             "-c:v", "libx264", "-preset", preset, "-crf", "18",
-             "-pix_fmt", "yuv420p", str(out)], check=True)
+        cmd = ["ffmpeg", "-y", "-v", "error", "-i", str(video), "-an", "-vf", vf,
+               *(["-fps_mode", "passthrough"] if variable_rate else []),
+               "-c:v", "libx264", "-preset", preset, "-crf", "18",
+               "-pix_fmt", "yuv420p", "-progress", "pipe:1", "-nostats", str(out)]
+        with tempfile.TemporaryFile(mode="w+") as log:
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=log, text=True)
+            try:
+                for line in proc.stdout:
+                    if cancel is not None and cancel.is_set():
+                        raise Cancelled()
+                    if on_fraction is not None and duration > 0 and line.startswith("out_time_us="):
+                        try:
+                            on_fraction(min(int(line.split("=")[1]) / 1e6 / duration, 0.99))
+                        except ValueError:
+                            pass
+                rc = proc.wait()
+            except BaseException:
+                proc.kill(); proc.wait()
+                out.unlink(missing_ok=True)
+                raise
+            if rc != 0:
+                log.seek(0)
+                err = log.read()[-800:]
+                out.unlink(missing_ok=True)
+                raise RuntimeError("ffmpeg no pudo ralentizar el vídeo:\n" + err)
 
     def mux(self, video: Path, wav: Path, out: Path) -> None:
         subprocess.run(

@@ -1591,14 +1591,31 @@ class MainWindow(QMainWindow):
             self.set_media(self.video, int(pos * 1000))
             self._update_speed_ui()
             return
-        self._busy("Renderizando a %d %%…" % self.speed.value())
-        self.progress.setRange(0, 0)  # indeterminado
+        self._busy("Renderizando a %d %%…" % self.speed.value(), f"Renderizando a {self.speed.value()} %", blocking=True,
+                   cancel=lambda: self.cancel_worker("Renderizado cancelado."))
         w = SlowWorker(self.video, speed, bootstrap.services(), quality=self.quality)
-        w.progress.connect(self.status.setText)
+        w.progress.connect(lambda m, f: (self.status.setText(m), self.tasks.progress(m, None if f < 0 else f)))
         w.done.connect(self._slow_done)
         w.failed.connect(self._failed)
         self._worker = w
         w.start()
+
+    def cancel_worker(self, message: str) -> None:
+        """Cancela la tarea larga en curso (la de `_worker`): para de verdad, su resultado se descarta y la ventana queda libre."""
+        w = self._worker
+        if w is None:
+            return
+        if hasattr(w, "cancel"):
+            w.cancel()
+        for sig in (w.done, w.failed, w.progress):
+            try:
+                sig.disconnect()
+            except (RuntimeError, TypeError):
+                pass
+        self._orphans.append(w)
+        w.finished.connect(lambda w=w: self._orphans.remove(w) if w in self._orphans else None)
+        self._idle()
+        self.status.setText(message)
 
     def _slow_done(self, path, speed):
         self._idle()

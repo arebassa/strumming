@@ -79,7 +79,10 @@ class MediaTool(Protocol):
 
     def extract_audio(self, video: Path, wav: Path, *, start: float = 0.0, span: Optional[float] = None, first_stream: bool = False) -> None: ...
 
-    def encode_slow_video(self, video: Path, out: Path, *, speed: float, fps: float, preset: str, variable_rate: bool) -> None: ...
+    def encode_slow_video(self, video: Path, out: Path, *, speed: float, fps: float, preset: str, variable_rate: bool,
+                          duration: float = 0.0, on_fraction: Optional[Callable[[float], None]] = None,
+                          cancel: Optional[threading.Event] = None) -> None:
+        """Vídeo sin audio a `speed`. Con `duration` (lo que durará el resultado) avisa del avance (0 a 1) con `on_fraction`; con `cancel` activado para y no deja nada."""
 
     def mux(self, video: Path, wav: Path, out: Path) -> None: ...
 

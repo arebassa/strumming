@@ -1,6 +1,6 @@
 # Fases (tracer bullets) del PRD 0014 — Progreso de las tareas largas
 
-Estado a 2026-12-16: en curso en la rama `progreso` (la 1 y la 2 hechas).
+Estado a 2026-12-16: en curso en la rama `progreso` (la 1, la 2 y la 3 hechas).
 Padre: `docs/prd/0014-progreso-de-tareas-largas.md`. Vocabulario: `CONTEXT.md` (Tarea larga). Archivo local (`README.md`).
 HITL = necesita que una persona lo juzgue; se deja implementado pero **sin validar a ojo** hasta que lo vea.
 
@@ -8,7 +8,7 @@ HITL = necesita que una persona lo juzgue; se deja implementado pero **sin valid
 |---|------|------|---------------|-----------|--------|
 | 1 | El fotograma no desaparece al cambiar de vídeo | AFK | — | 17 | Hecha y probada (reproductor real) |
 | 2 | Overlay bloqueante con el recorte como primera tarea | HITL | — | 1–8, 11, 12, 14 (parcial), 15, 16, 18 | Hecha y probada. **Sin validar a ojo** |
-| 3 | Render lento: porcentaje real, cancelar y overlay bloqueante | AFK | 2 | 3, 6, 7, 13, 14 | Pendiente |
+| 3 | Render lento: porcentaje real, cancelar y overlay bloqueante | AFK | 2 | 3, 6, 7, 13, 14 | Hecha y probada (ffmpeg real) |
 | 4 | Píldora discreta: análisis (con cancelar de verdad) y exportar el vídeo | HITL | 2 | 5, 6, 9, 10, 14 | Pendiente |
 | 5 | Píldora en stems y paquetes | AFK | 4 | 9, 10, 14 | Pendiente |
 

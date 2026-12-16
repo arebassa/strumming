@@ -44,21 +44,41 @@ class AnalyzeWorker(QThread):
 
 
 class SlowWorker(QThread):
-    progress = Signal(str)
+    progress = Signal(str, float)            # fase y avance real (0 a 1; -1 mientras no hay dato)
     done = Signal(str, float)
     failed = Signal(str)
+    cancelled = Signal()
 
     def __init__(self, video, speed, services, parent=None, quality=None):
         super().__init__(parent)
         self.video, self.speed, self.services = video, speed, services
         self.quality = quality or DEFAULT
+        self._cancel = threading.Event()
+        self._phase = ""; self._fraction = -1.0
+
+    def cancel(self):
+        self._cancel.set()
+
+    def _say(self, phase: str) -> None:
+        self._phase = phase
+        self.progress.emit(phase, self._fraction)           # cambiar de fase no pierde el avance
+
+    def _on_fraction(self, f: float) -> None:
+        self._fraction = f
+        self.progress.emit(self._phase, f)
 
     def run(self):
+        from ...application.errors import Cancelled
         try:
-            out = self.services.slow_video.run(self.video, self.speed, progress=self.progress.emit, quality=self.quality)
-            self.done.emit(str(out), self.speed)
+            out = self.services.slow_video.run(self.video, self.speed, progress=self._say, quality=self.quality, cancel=self._cancel,
+                                               on_fraction=self._on_fraction)
+            if not self._cancel.is_set():
+                self.done.emit(str(out), self.speed)
+        except Cancelled:
+            self.cancelled.emit()
         except Exception as e:
-            self.failed.emit(str(e))
+            if not self._cancel.is_set():
+                self.failed.emit(str(e))
 
 
 class StemsWorker(QThread):
