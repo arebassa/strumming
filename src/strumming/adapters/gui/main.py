@@ -218,10 +218,11 @@ class MainWindow(QMainWindow):
         insp_w = QWidget(); insp_w.setObjectName("inspector"); insp_w.setLayout(insp)
         self.inspector = QScrollArea(); self.inspector.setWidgetResizable(True); self.inspector.setWidget(insp_w)
         self.inspector.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.inspector.setMinimumWidth(360); self.inspector.setMaximumWidth(540)
+        self.inspector.setFixedWidth(self.INSPECTOR_W)             # ancho fijo: enseña siempre todos los controles, se redimensione lo que se redimensione
         self.split = QSplitter(Qt.Horizontal); self.split.addWidget(self.vv); self.split.addWidget(self.inspector)
         self.split.setStretchFactor(0, 1); self.split.setStretchFactor(1, 0); self.split.setSizes([880, 420]); self.split.setHandleWidth(1)
         self.split.setChildrenCollapsible(False)
+        self.split.handle(1).setEnabled(False)                     # el asa no se arrastra: el panel no cambia de ancho
 
         self.grip = ResizeGrip(); self.grip.current_height = self.timeline.height
         self.grip.resized.connect(self._set_timeline_height); self.grip.released.connect(self._save_timeline_height)
@@ -780,6 +781,8 @@ class MainWindow(QMainWindow):
 
     def _chord_info(self, t: float):
         return chord_info(self.analysis, self.timeline.gt, t)
+
+    INSPECTOR_W = 430
 
     def _set_inspector(self, on=None):
         """Muestra u oculta el panel de opciones (en cualquier modo); la elección se recuerda."""
@@ -1554,7 +1557,7 @@ class MainWindow(QMainWindow):
             return
         if self.repeat_all and not self.timeline.loop:
             self.player.setPosition(0); self.player.play()
-        elif not self.practice.active:
+        elif not self.practice.active and not self.timeline.loop:
             self.player.setPosition(0); self.player.pause()          # al acabar, el primer fotograma (con el reproductor detenido Qt deja la pantalla en negro)
 
     def set_media(self, path, position_ms: int = 0) -> None:

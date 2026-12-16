@@ -338,3 +338,18 @@ def test_only_the_quit_action_has_a_special_macos_role():
     assert roles["Ajustes…"] == QAction.PreferencesRole                       # Cmd+, en el menú de la app
     assert sorted(t for t, r in roles.items() if r != QAction.NoRole) == ["Ajustes…", "Salir de Strumming"]
     w.close()
+
+
+def test_the_side_panel_has_a_fixed_width_that_shows_every_control_whatever_the_video_size(tmp_path):
+    w = make_window(tmp_path)
+    for width in (1320, 1000, 1500):
+        w.resize(width, 880); QApplication.processEvents()
+        for mode, _l in WORK_MODES:
+            if mode == "recortar":
+                continue                                                     # «Recortar» no tiene panel lateral
+            w.set_workmode(mode); QApplication.processEvents()
+            assert w.inspector.width() == MainWindow.INSPECTOR_W, (mode, width)
+            assert w.inspector.widget().minimumSizeHint().width() <= w.inspector.viewport().width() + 1, (mode, width)   # todos los controles caben
+    w.split.setSizes([300, 900]); QApplication.processEvents()               # aunque se intente arrastrar el asa del visor
+    assert w.inspector.width() == MainWindow.INSPECTOR_W and not w.split.handle(1).isEnabled()
+    w.close()
