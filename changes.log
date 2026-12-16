@@ -9,6 +9,9 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+
+## [0.7.0] - 2026-12-16
+
 ### Cambiado
 - **Línea de tiempo: arrastrar la línea de reproducción.** Al pulsar en un hueco de la línea de tiempo y arrastrar, la línea roja sigue al ratón hacia
   delante y hacia atrás (antes solo saltaba al hacer clic). Pulsar sobre un rasgueo o un acorde sigue funcionando como antes.
@@ -31,7 +34,6 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   sin generarlo; al llegar a un final eliminado, para y vuelve al principio del resultado. En pausa se puede ir a un segmento eliminado para restaurarlo.
 - Mientras haya segmentos eliminados sin aplicar, los demás modos y «Exportar vídeo con la superposición…» están desactivados («Quitar todos los cortes» o
   el icono de exportar los desbloquean), y la app pregunta antes de salir o de abrir otro vídeo. Los cortes no se guardan.
-
 
 ## [0.6.0] - 2026-12-16
 
