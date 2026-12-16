@@ -16,6 +16,7 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   «Cancelar» de Práctica y el de la barra superior. El informe de depuración dice qué tarea hay en marcha.
 
 ### Cambiado
+- **Páginas de la superposición en «Ajustes»:** la posición se elige pulsando una zona de una pantalla en miniatura (en vez de nueve flechas), y el resto es un formulario de dos columnas con cada control junto a su texto (deslizadores con su porcentaje pegado, colores alineados).
 - **Ventana «Ajustes» rediseñada:** una barra lateral de un solo nivel en vez de pestañas dentro de pestañas. Un grupo (SUPERPOSICIÓN: Metrónomo, Acordes, Velocidad, Sección) con sus páginas sangradas, y bajo una línea las páginas sueltas (Clic, Botonera sobre el vídeo).
   Cada página lleva su título, con más aire entre bloques y «Qué se ve» en dos columnas; «Restablecer» solo en las de la superposición.
 - **Botones de dos estados con un resaltado suave en toda la app** (superposición, acordes, siguiente, clic, panel, línea de tiempo, silencio…): icono gris apagado, icono blanco encendido con un fondo tenue y una línea azul debajo (como la pestaña del modo activo), en lugar de un cuadrado azul macizo. La barra superior agrupa con separadores finos «sobre el vídeo | clic | ajustes», y el clic tiene un icono de metrónomo con onda de sonido.

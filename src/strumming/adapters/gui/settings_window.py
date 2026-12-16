@@ -38,7 +38,7 @@ class SettingsWindow(QDialog):
         super().__init__(parent)
         self.setWindowTitle("Ajustes")
         self.setStyleSheet(CSS)
-        self.resize(1000, 740)
+        self.resize(1080, 700)
         self.keys: list[str] = []                       # clave de cada página, en el orden de la pila
         self.titles: dict[str, str] = {}
         self.stack = QStackedWidget()
@@ -84,7 +84,7 @@ class SettingsWindow(QDialog):
         holder = QWidget(); hl = QVBoxLayout(holder); hl.setContentsMargins(18, 10, 18, 10); hl.addWidget(line)
         self.side.setItemWidget(it, holder)
 
-    def _page(self, key: str, title: str, content: QWidget, indent: bool, hint: Optional[str] = None, max_width: Optional[int] = 640) -> None:
+    def _page(self, key: str, title: str, content: QWidget, indent: bool, hint: Optional[str] = None, max_width: Optional[int] = 790) -> None:
         it = QListWidgetItem(("      " if indent else "") + title)               # la sangría distingue las páginas de un grupo de las sueltas
         it.setSizeHint(QSize(0, PAGE_ROW)); self.side.addItem(it)
         row = self.side.row(it)

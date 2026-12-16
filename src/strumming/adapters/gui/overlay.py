@@ -9,7 +9,7 @@ from PySide6.QtCore import QPointF, QRectF, QSettings, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 from PySide6.QtMultimediaWidgets import QGraphicsVideoItem
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QColorDialog, QDialog, QFormLayout, QGraphicsScene,
-                               QComboBox, QGraphicsView, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSlider,
+                               QComboBox, QGraphicsView, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSlider,
                                QTabWidget, QVBoxLayout, QWidget, QFrame)
 
 ANCHORS = ["top-left", "top-center", "top-right",
@@ -675,56 +675,72 @@ class OverlayDialog(QDialog):
             l.setContentsMargins(0, 0, 0, 0); l.setIndent(0)
             return l
 
+        SCREEN_CSS = ("QFrame#screen { background:#121316; border:2px solid #3a3d45; border-radius:8px; }"
+                      "QFrame#screen QPushButton { background:transparent; border:1px dashed #30333a; border-radius:4px; color:#50545e; }"
+                      "QFrame#screen QPushButton:hover { border-color:#3b78f0; color:#ffffff; }"
+                      "QFrame#screen QPushButton:checked { background:#3b78f0; border:1px solid #3b78f0; color:#ffffff; }")
+
         def card(el: Element) -> QFrame:
+            """Una página: a la izquierda una pantalla en miniatura donde se elige la posición; a la derecha un formulario de dos columnas
+            (texto | control, el control junto a su texto)."""
             f = QFrame(); f.setObjectName("section")
-            v = QVBoxLayout(f); v.setContentsMargins(14, 12, 14, 14); v.setSpacing(10)
-            t = QLabel(el.title.upper()); t.setObjectName("sectionTitle"); v.addWidget(t)
+            page = QHBoxLayout(f); page.setContentsMargins(14, 12, 14, 14); page.setSpacing(28)
+            # -- posición: una pantalla en miniatura; cada zona es un botón
+            left = QVBoxLayout(); left.setSpacing(8)
+            left.addWidget(caption("Posición en el vídeo"))
+            screen = QFrame(); screen.setObjectName("screen"); screen.setFixedSize(300, 170); screen.setStyleSheet(SCREEN_CSS)
+            grid = QGridLayout(screen); grid.setContentsMargins(8, 8, 8, 8); grid.setSpacing(4)
+            group = QButtonGroup(self); group.setExclusive(True)
+            for i, (name, arrow, text) in enumerate(zip(ANCHORS, ANCHOR_ARROWS, ANCHOR_NAMES)):
+                b = QPushButton(arrow); b.setCheckable(True); b.setToolTip(text); b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+                b.setProperty("anchor", name); group.addButton(b); grid.addWidget(b, i // 3, i % 3)
+            group.buttonClicked.connect(lambda *_a, k=el.key: self._anchor_clicked(k))
+            self.groups[el.key] = group
+            hint = QLabel(); hint.setWordWrap(True); hint.setObjectName("hint"); hint.setFixedWidth(300)
+            self.free_hint[el.key] = hint
+            left.addWidget(screen); left.addWidget(hint); left.addStretch(1)
+            # -- formulario
+            form = QGridLayout(); form.setHorizontalSpacing(14); form.setVerticalSpacing(10); form.setColumnMinimumWidth(0, 170)
+            row = [0]
+
+            def block(text):
+                t = caption(text); t.setContentsMargins(0, 10, 0, 0) if row[0] else None
+                form.addWidget(t, row[0], 0, 1, 2); row[0] += 1
+
+            def pair(first, control):                       # el texto (o casilla) en la columna 0 y su control justo al lado
+                form.addWidget(first if isinstance(first, QWidget) else QLabel(first), row[0], 0); form.addWidget(control, row[0], 1, Qt.AlignLeft); row[0] += 1
+
+            def wide(w):
+                form.addWidget(w, row[0], 0, 1, 2); row[0] += 1
+
             show = checkbox(el.enabled, f"Mostrar {el.title.lower()}")
             if el.enabled == "enabled":
                 self.chk_enabled = show
             else:
                 self.chk[el.enabled] = show
-            v.addWidget(show)
-            v.addSpacing(6); v.addWidget(caption("Posición"))
-            grid = QGridLayout(); grid.setSpacing(4)
-            group = QButtonGroup(self); group.setExclusive(True)
-            for i, (name, arrow, text) in enumerate(zip(ANCHORS, ANCHOR_ARROWS, ANCHOR_NAMES)):
-                b = QPushButton(arrow); b.setCheckable(True); b.setFixedSize(36, 28); b.setToolTip(text)
-                b.setProperty("anchor", name); group.addButton(b); grid.addWidget(b, i // 3, i % 3)
-            group.buttonClicked.connect(lambda *_a, k=el.key: self._anchor_clicked(k))
-            self.groups[el.key] = group
-            gw = QWidget(); gw.setLayout(grid)
-            hint = QLabel(); hint.setWordWrap(True); hint.setStyleSheet("color:#9a9ea8;font-size:12px;")
-            self.free_hint[el.key] = hint
-            row = QHBoxLayout(); row.setSpacing(12); row.addWidget(gw); row.addWidget(hint, 1)
-            v.addLayout(row)
-            v.addSpacing(10); v.addWidget(caption("Aspecto"))
+            wide(show)
+            block("Aspecto")
             for name, text, lo, hi in (("size", "Tamaño", 30, 400), ("opacity", "Opacidad", 10, 100), ("margin", "Margen", 0, 15)):
                 field = el.prefix + name
-                sl = self._slider(lo, hi); sl.valueChanged.connect(self._changed)
-                lb = QLabel(); lb.setMinimumWidth(48); lb.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                sl = self._slider(lo, hi); sl.valueChanged.connect(self._changed); sl.setFixedWidth(180)
+                lb = QLabel(); lb.setMinimumWidth(44)
                 self.sliders[field], self.lbl[field] = sl, lb
-                r = QHBoxLayout(); r.setSpacing(8)
-                nm = QLabel(text); nm.setMinimumWidth(62)
-                r.addWidget(nm); r.addWidget(sl, 1); r.addWidget(lb); v.addLayout(r)
+                box = QWidget(); h = QHBoxLayout(box); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(10); h.addWidget(sl); h.addWidget(lb)
+                pair(text, box)
             bgc = checkbox(el.prefix + "background", "Fondo oscuro"); self.chk[el.prefix + "background"] = bgc
-            tr = QHBoxLayout(); tr.addWidget(bgc, 1); tr.addWidget(QLabel("Texto:")); tr.addWidget(color_button(el.prefix + "text_color"))
-            v.addLayout(tr)
+            pair(bgc, color_button(el.prefix + "text_color"))
             if el.flash:
-                v.addSpacing(10); v.addWidget(caption("Destello"))
-                fl = QHBoxLayout(); c = checkbox(el.flash, el.flash_text); self.chk[el.flash] = c
-                fl.addWidget(c, 1); fl.addWidget(color_button(el.flash_color))
-                v.addLayout(fl)
-            if el.details:
-                v.addSpacing(10); v.addWidget(caption("Qué se ve"))
-            long_details = any(len(t) > 28 for _f, t in el.details)       # frases largas: una columna, para no ensanchar la página
-            dg = QGridLayout(); dg.setHorizontalSpacing(24); dg.setVerticalSpacing(8)
-            for i, (field, text) in enumerate(el.details):
-                c = checkbox(field, text); self.chk[field] = c; dg.addWidget(c, i, 0) if long_details else dg.addWidget(c, i // 2, i % 2)
-            v.addLayout(dg)
+                block("Destello")
+                c = checkbox(el.flash, el.flash_text); self.chk[el.flash] = c
+                pair(c, color_button(el.flash_color))
+            if el.details or el.extra_colors:
+                block("Qué se ve")
+            for field, text in el.details:
+                c = checkbox(field, text); self.chk[field] = c; wide(c)
             for field, text in el.extra_colors:
-                r = QHBoxLayout(); r.addWidget(QLabel(text + ":"), 1); r.addWidget(color_button(field)); v.addLayout(r)
-            v.addStretch(1)
+                pair(text, color_button(field))
+            form.setRowStretch(row[0], 1)
+            page.addLayout(left); page.addLayout(form); page.addStretch(1)
             return f
 
         cards = QTabWidget(); self.tabs = cards                 # una pestaña por elemento, todas con los mismos ajustes
@@ -754,8 +770,6 @@ class OverlayDialog(QDialog):
         pages = []
         for el in ELEMENTS:
             title = self.tabs.tabText(0); w = self.tabs.widget(0); self.tabs.removeTab(0)
-            for t in w.findChildren(QLabel, "sectionTitle"):
-                t.hide()                                         # el título ya es el de la página
             w.layout().setContentsMargins(0, 0, 0, 0)            # el contenido empieza en el mismo borde que el título de la página
             pages.append((el.key, title, w))
         self.hide()
