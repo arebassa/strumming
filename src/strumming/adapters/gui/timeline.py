@@ -112,11 +112,11 @@ class Timeline(QWidget):
         return (CUT_H if self.cuts is not None else 0) + (SEC_H if self.sections else 0)
 
     def _cut_at(self, x):
-        """Lo que hay bajo `x` en la franja del recorte: la división más cercana (a 5 px) o el segmento."""
+        """Lo que hay bajo `x` en la franja del recorte: la división más cercana (a 8 px) o el segmento."""
         if not self.cuts or not self.cuts.segments:
             return None
         for d, t in enumerate(self.cuts.divisions()):
-            if abs(self._x(t) - x) <= 5:
+            if abs(self._x(t) - x) <= 8:
                 return ("div", d)
         return ("seg", self.cuts.index_at(max(0.0, min(self._t(x), self.duration))))
 

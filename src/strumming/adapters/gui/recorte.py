@@ -28,6 +28,7 @@ class CutsController(QObject):
         self.worker: Optional[TrimWorker] = None
         p = self.panel
         p.splitRequested.connect(self.split); p.removeRequested.connect(self.remove); p.restoreRequested.connect(self.restore)
+        p.joinPrevRequested.connect(lambda: self.join_neighbour(-1)); p.joinNextRequested.connect(lambda: self.join_neighbour(1))
         p.joinRequested.connect(self.join); p.applyRequested.connect(self.apply); p.discardRequested.connect(self.discard)
         p.cancelRequested.connect(self.cancel)
 
@@ -163,6 +164,19 @@ class CutsController(QObject):
             self._fail()
         self.refresh()
 
+    def join_neighbour(self, direction: int) -> None:
+        """«Unir con el anterior / el siguiente»: quita la división que une el segmento elegido con su vecino."""
+        sel = self._selection()
+        if self.cuts is None or sel is None or sel[0] != "seg":
+            return
+        d = sel[1] - 1 if direction < 0 else sel[1]
+        if self.cuts.join(d):
+            self.win.timeline.select_cut(("seg", d))
+            self._say("Segmentos unidos.")
+        else:
+            self._fail()
+        self.refresh()
+
     def delete_key(self) -> None:
         """Supr: elimina el segmento elegido o quita la división elegida."""
         sel = self._selection()
@@ -205,6 +219,11 @@ class CutsController(QObject):
         seg_sel = c is not None and sel is not None and sel[0] == "seg" and sel[1] < len(c.segments)
         div_sel = c is not None and sel is not None and sel[0] == "div" and sel[1] < len(c.segments) - 1
         join_reason = (c.can_join(sel[1]) or "") if div_sel else ""
+        prev_why = (c.can_join(sel[1] - 1) if sel[1] > 0 else "Es el primer segmento.") if seg_sel else ""
+        next_why = (c.can_join(sel[1]) if sel[1] < len(c.segments) - 1 else "Es el último segmento.") if seg_sel else ""
+        real = [r for r in (prev_why, next_why) if r and not r.startswith("Es el")]       # «es el primero/último» no merece explicación
+        if seg_sel and real:
+            join_reason = real[0]
         if seg_sel:
             sg = c.segments[sel[1]]
             selection = f"Segmento {sel[1] + 1} de {len(c.segments)} · {w._fmt(sg.start)} – {w._fmt(sg.end)}" + (" · eliminado" if sg.removed else "")
@@ -221,7 +240,7 @@ class CutsController(QObject):
         self.panel.show_state(
             selection=selection, summary=summary, hint=join_reason,
             can_split=c is not None, can_remove=seg_sel and not c.segments[sel[1]].removed,
-            can_restore=seg_sel and c.segments[sel[1]].removed, can_join=div_sel and not join_reason,
+            can_restore=seg_sel and c.segments[sel[1]].removed, can_join=div_sel and not join_reason, can_join_prev=seg_sel and not prev_why, can_join_next=seg_sel and not next_why,
             can_apply=c is not None and c.can_apply(), can_discard=c is not None and (c.pending or len(c.segments) > 1),
             generating=generating, join_reason=join_reason)
         self.apply_lock()

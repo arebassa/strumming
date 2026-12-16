@@ -21,6 +21,8 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 - **Aplicar recortes** genera un vídeo nuevo con lo que queda (recodificado, corte exacto, calidad alta, audio sincronizado), junto al original y con el nombre
   «<vídeo> recortado» (o «recortado 2»…), con progreso y botón de cancelar; el original no se toca. La app abre el vídeo nuevo, que empieza sin análisis
   (si el vídeo ya tenía análisis, avisa antes). Si el original está en un proyecto, el recortado queda en su carpeta; si no, sale el diálogo «Crear proyecto».
+- **Recortar: «Unir con el anterior» / «Unir con el siguiente»** para volver a juntar dos segmentos eligiendo uno de ellos, sin tener que acertar con la
+  línea de división (que además se elige ahora a 8 px en vez de 5).
 - **Recortar: vista previa al reproducir.** Los segmentos eliminados se saltan al reproducir (imagen y sonido), para ver y oír cómo quedará el vídeo
   sin generarlo; al llegar a un final eliminado, para y vuelve al principio del resultado. En pausa se puede ir a un segmento eliminado para restaurarlo.
 - Mientras haya segmentos eliminados sin aplicar, los demás modos y «Exportar vídeo con la superposición…» están desactivados («Descartar recortes» los

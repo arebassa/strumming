@@ -316,3 +316,25 @@ def test_debug_report_includes_the_cuts_and_where_the_playhead_is(env):
     info = diagnostics.collect(env["w"])["recorte"]
     assert info["modo"] == "recortar" and info["pendientes"] and info["segmentos"][1] == {"inicio": 30.0, "fin": 100.0, "eliminado": True}
     assert "reproduciendo" in info and "posición_s" in info
+
+
+def test_a_chosen_segment_can_be_joined_with_its_neighbours_with_buttons(env):
+    w, p = env["w"], env["w"].recorte_panel
+    split_at(env, 30); split_at(env, 70)
+    click_strip(env, 10)                                                         # el primer segmento: no tiene anterior
+    assert not p.btn_join_prev.isEnabled() and p.btn_join_next.isEnabled()
+    click_strip(env, 50)
+    assert p.btn_join_prev.isEnabled() and p.btn_join_next.isEnabled()
+    p.btn_join_prev.click()
+    assert bounds(env) == [(0, 70, False), (70, 100, False)] and w.timeline.cut_sel == ("seg", 0)   # unido; queda elegido el resultado
+    p.btn_join_next.click()
+    assert bounds(env) == [(0, 100, False)] and not p.btn_join_next.isEnabled() and not p.btn_join_prev.isEnabled()
+
+
+def test_joining_with_a_neighbour_in_another_state_is_disabled_and_says_why(env):
+    w, p = env["w"], env["w"].recorte_panel
+    split_at(env, 30); click_strip(env, 60); p.btn_remove.click()                # 30-100 eliminado
+    click_strip(env, 10)
+    assert not p.btn_join_next.isEnabled() and "uno está eliminado" in p.hint.text()
+    p.btn_join_next.click()                                                      # (desactivado: no hace nada)
+    assert len(env["c"].cuts.segments) == 2
