@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Optional
 
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtWidgets import (QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QScrollArea,
+from PySide6.QtWidgets import (QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QScrollArea,
                                QStackedWidget, QVBoxLayout, QWidget)
 
 CSS = """
@@ -56,10 +56,11 @@ class SettingsWindow(QDialog):
             lay.setContentsMargins(0, 0, 0, 0)               # que todo el contenido empiece en el mismo borde que el título de la página
         click.editor.layout().setSpacing(10); click.layout().setSpacing(20); click.lbl_sel.setIndent(0)
         self._page("clic", "Clic", click, indent=False, max_width=600)
-        bar = QWidget(); bl = QVBoxLayout(bar); bl.setContentsMargins(0, 0, 0, 0)
-        row = QHBoxLayout(); row.addWidget(QLabel("Cuándo se ve:")); row.addWidget(bar_combo); row.addStretch(1)
-        bl.addLayout(row); bl.addStretch(1)
-        self._page("botonera", "Botonera sobre el vídeo", bar, indent=False, hint="Los botones que aparecen sobre el vídeo para ajustar la superposición.")
+        bar = QWidget(); form = QGridLayout(bar); form.setContentsMargins(0, 0, 0, 0); form.setHorizontalSpacing(14); form.setVerticalSpacing(10)
+        form.setColumnMinimumWidth(0, 170)
+        title = QLabel("VISIBILIDAD"); title.setObjectName("sectionTitle"); title.setIndent(0); title.setContentsMargins(0, 12, 0, 0); form.addWidget(title, 0, 0, 1, 2)
+        form.addWidget(QLabel("Cuándo se ve"), 1, 0); form.addWidget(bar_combo, 1, 1, Qt.AlignLeft); form.setRowStretch(2, 1)
+        self._page("botonera", "Botonera sobre el vídeo", bar, indent=False, hint="Los botones que aparecen sobre el vídeo para ajustar la superposición.", max_width=600)
 
         self.btn_reset = overlay_reset
         self.btn_close = QPushButton("Cerrar"); self.btn_close.setDefault(True); self.btn_close.clicked.connect(self.accept)
