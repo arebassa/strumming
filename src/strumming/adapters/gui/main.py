@@ -278,7 +278,6 @@ class MainWindow(QMainWindow):
         self.chk_next.toggled.connect(self._chord_next_toggled)
         self.btn_overlay.clicked.connect(self.open_overlay_settings)
         self.btn_export.clicked.connect(self.export_dialog)
-        self.btn_cancel_export.clicked.connect(self._cancel_export)
         self.btn_panel.toggled.connect(self._set_inspector)
         self.btn_timeline.toggled.connect(self._set_timeline)
         # transporte
@@ -1140,9 +1139,9 @@ class MainWindow(QMainWindow):
     def analyze(self, keep_manual: bool, roi=None):
         if not self.video or self._worker:
             return
-        self._busy("Analizando…")
+        self._busy("Analizando…", "Analizando el vídeo", cancel=lambda: self.cancel_worker("Análisis cancelado."))
         w = AnalyzeWorker(self.video, bootstrap.services(), roi or (self.analysis.roi if (roi is None and False) else roi), quality=self.quality)
-        w.progress.connect(lambda m, f: (self.status.setText(m), self.progress.setValue(int(f * 100))))
+        w.progress.connect(lambda m, f: (self.status.setText(m), self.tasks.progress(m, f)))
         w.done.connect(lambda a: self._analysis_done(a, keep_manual))
         w.failed.connect(self._failed)
         self._worker = w

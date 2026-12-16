@@ -85,8 +85,7 @@ class ExportController:
         if not chords:
             states = [(p, None) for p, _c in states]
         g = self.win.analysis.grid if self.win.analysis else None
-        self.win._busy("Exportando…")
-        self.win.btn_cancel_export.setVisible(True)
+        self.win._busy("Exportando…", "Exportando el vídeo", cancel=self.cancel)
         w = ExportWorker(self.win.video, out, speed, start, end, max_height, cfg, states,
                          g.beats_per_bar if g else 4, g.subdivisions if g else 1, bootstrap.services(),
                          click=self.win._click_events(start, end) if click else None,
@@ -116,15 +115,14 @@ class ExportController:
                 label = " · ".join(x for x in (name if len(pieces) > 1 else "", f"Escalón {i + 1} de {len(speeds)} ({pct} %)" if plan else "") if x)
                 parts.append((a, b, pct, laps, states, SpeedInfo(pct / 100, None, note), label))
         g = w.analysis.grid if w.analysis else None
-        w._busy("Exportando…")
-        w.btn_cancel_export.setVisible(True)
+        w._busy("Exportando…", "Exportando el vídeo", cancel=self.cancel)
         events = w._click_events(min(p[0] for p in pieces), max(p[1] for p in pieces)) if click else None
         worker = PiecesExportWorker(w.video, out, parts, max_height, cfg, g.beats_per_bar if g else 4, g.subdivisions if g else 1,
                                     bootstrap.services(), click=events, stem_mix=stem_mix, quality=w.quality)
         self._launch(worker)
 
     def _launch(self, w):
-        w.progress.connect(lambda f, m: (self.win.status.setText("Exportando: " + m), self.win.progress.setValue(int(f * 100))))
+        w.progress.connect(lambda f, m: (self.win.status.setText("Exportando: " + m), self.win.tasks.progress(m, f)))
         w.done.connect(self._done)
         w.failed.connect(self._failed)
         w.cancelled.connect(self._cancelled)
@@ -137,7 +135,6 @@ class ExportController:
             self.win.status.setText("Cancelando la exportación…")
 
     def _finished_ui(self):
-        self.win.btn_cancel_export.setVisible(False)
         self.win._idle()
 
     def _done(self, path: str):

@@ -117,3 +117,37 @@ def test_idle_ends_the_task_even_when_it_failed(win):
     assert win.tasks.active and not win.progress.isVisibleTo(win)            # con título, la barra antigua no se usa
     win._idle()
     assert not win.tasks.active
+
+
+def test_analysis_shows_the_pill_keeps_the_video_usable_and_cancel_really_stops_it(win, monkeypatch):
+    import threading
+    from strumming import bootstrap
+    monkeypatch.setattr(win.tasks, "DELAY_MS", 0)
+    started, stopped = threading.Event(), threading.Event()
+    kept = win.analysis                                                      # lo que había antes (nada): no debe cambiar
+
+    def slow_analysis(video, roi=None, progress=None, quality=None):
+        progress("Detectando rasgueos", 0.2); started.set()
+        try:
+            while True:
+                time.sleep(0.01); progress("Detectando rasgueos", 0.3)      # el trabajo avisa de su avance: ahí se entera de la cancelación
+        finally:
+            stopped.set()
+    monkeypatch.setattr(bootstrap.services().analyze, "run", slow_analysis)
+    paused = []
+    monkeypatch.setattr(win.player, "pause", lambda: paused.append(1))
+    win.analyze(False)
+    started.wait(5)
+    end = time.time() + 3
+    while not (win.tasks.overlay.isVisibleTo(win.vv.viewport()) and win.tasks.overlay.fraction) and time.time() < end:
+        QApplication.processEvents(); time.sleep(0.01)
+    ov = win.tasks.overlay
+    assert not ov.blocking and ov.percent_text() in ("20 %", "30 %") and paused == []         # píldora: no se pausa el vídeo
+    assert not win.progress.isVisibleTo(win)
+    ov.btn_cancel_small.click()
+    assert stopped.wait(5)                                                   # el cálculo se detuvo de verdad
+    assert win._worker is None and not win.tasks.active and "cancelado" in win.status.text() and win.analysis is kept
+    end = time.time() + 5
+    while win._orphans and time.time() < end:
+        QApplication.processEvents(); time.sleep(0.02)
+    assert not win._orphans

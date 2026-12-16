@@ -376,7 +376,7 @@ class TopBar(QFrame):
     """Barra superior: abrir, deshacer/rehacer, modos de trabajo, superposición, exportar y mostrar el panel."""
     modeSelected = Signal(str)
     EXPOSED = ("btn_open", "btn_undo_icon", "btn_redo_icon", "mode_group", "mode_buttons", "chk_overlay", "chk_chords_hud",
-               "chk_next", "btn_overlay", "btn_export", "btn_cancel_export", "btn_panel")
+               "chk_next", "btn_overlay", "btn_export", "btn_panel")
 
     def __init__(self, modes, overlay_cfg):
         super().__init__()
@@ -390,7 +390,6 @@ class TopBar(QFrame):
         self.chk_next.setChecked(overlay_cfg.chord_next)
         self.btn_overlay = icon_button("gear", "Ajustes de la superposición: posición, aspecto, colores…")
         self.btn_export = icon_button("export", "Exporta un vídeo con el metrónomo y los acordes dibujados, para practicar en el móvil o el iPad (⌘E)")
-        self.btn_cancel_export = icon_button("cancel", "Cancelar la exportación en curso"); self.btn_cancel_export.setVisible(False)
         self.btn_panel = icon_button("panel", "Mostrar u ocultar el panel de opciones (⌥⌘P)", True)
         from PySide6.QtWidgets import QButtonGroup
         top = QHBoxLayout(self); top.setContentsMargins(10, 0, 12, 0); top.setSpacing(4)
@@ -407,7 +406,7 @@ class TopBar(QFrame):
         top.addWidget(self.chk_overlay); top.addWidget(self.chk_chords_hud); top.addWidget(self.chk_next); top.addWidget(self.btn_overlay)
         sep = QFrame(); sep.setObjectName("vsep"); sep.setFixedHeight(22)
         top.addSpacing(6); top.addWidget(sep); top.addSpacing(6)
-        top.addWidget(self.btn_export); top.addWidget(self.btn_cancel_export)
+        top.addWidget(self.btn_export)
         top.addWidget(self.btn_panel)
 
     def exposed(self) -> dict:
