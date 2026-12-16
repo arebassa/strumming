@@ -75,7 +75,7 @@ def build_menu(win) -> None:
     win.act_undo = add(m, "Deshacer", win.undo, QKeySequence.Undo)
     win.act_redo = add(m, "Rehacer", win.redo, QKeySequence.Redo)
     m.addSeparator()
-    win.mode_only = {"marcar": [], "marcar+nombrar": [], "nombrar": []}      # elementos que solo valen en ciertos modos
+    win.mode_only = {"marcar": [], "marcar+nombrar": [], "nombrar": [], "recortar": []}      # elementos que solo valen en ciertos modos
     win.mode_only["marcar"].append(add(m, "Marcar cambio de acorde", win._key_mark, "C"))
     win.mode_only["marcar+nombrar"] += [
         add(m, "Insertar cambio de acorde aquí", win._insert_chord_here),
@@ -83,6 +83,11 @@ def build_menu(win) -> None:
     m.addSeparator()
     win.mode_only["nombrar"] += [
         add(m, "Nombrar: ir al siguiente sin asignar", win._goto_unnamed, "Ctrl+U")]
+    m.addSeparator()
+    win.mode_only["recortar"] += [add(m, "Dividir el vídeo aquí", win.cutter.split, "Ctrl+B")]
+    act_del = add(m, "Eliminar el segmento o quitar la división", win.cutter.delete_key, "Delete")
+    act_del.setShortcuts([QKeySequence("Delete"), QKeySequence("Backspace")])           # en el Mac, la tecla «borrar» es Retroceso
+    win.mode_only["recortar"].append(act_del)
     m.addSeparator()
     add(m, "La canción empieza aquí", win._set_first, "I")
     add(m, "Inicio automático de la canción", win._unanchor)

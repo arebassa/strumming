@@ -1,0 +1,273 @@
+"""Recorte en la ventana: dividir el vídeo en el cursor, eliminar o restaurar segmentos, quitar divisiones, bloquear el resto de la app
+mientras haya recortes sin aplicar y generar el vídeo recortado. Ver «Recorte» en CONTEXT.md y el PRD 0013.
+
+Las reglas (mínimo de segmento, unir, rangos que se conservan, deshacer) están en `domain/cuts.py`; aquí solo se conectan con la ventana, la
+línea de tiempo y el panel. Las preguntas (`confirm_discard`, `confirm_fresh_start`) se pueden sustituir en las pruebas."""
+from __future__ import annotations
+
+from typing import Optional
+
+from PySide6.QtCore import QObject
+from PySide6.QtWidgets import QMessageBox
+
+from ... import bootstrap
+from ...domain.cuts import CutList
+from .modes import DEFAULT_MODE
+from .workers import TrimWorker
+
+BLOCKED = "Hay recortes sin aplicar: aplícalos o descártalos antes de trabajar con este vídeo."
+LOCKED_TIP = "Bloqueado: hay recortes sin aplicar (Recortar → «Aplicar recortes» o «Descartar recortes»)."
+
+
+class CutsController(QObject):
+    def __init__(self, win):
+        super().__init__(win)
+        self.win, self.panel = win, win.recorte_panel
+        self.cuts: Optional[CutList] = None
+        self.worker: Optional[TrimWorker] = None
+        p = self.panel
+        p.splitRequested.connect(self.split); p.removeRequested.connect(self.remove); p.restoreRequested.connect(self.restore)
+        p.joinRequested.connect(self.join); p.applyRequested.connect(self.apply); p.discardRequested.connect(self.discard)
+        p.cancelRequested.connect(self.cancel)
+
+    # ------------------------------------------------------------------ estado
+    @property
+    def pending(self) -> bool:
+        return self.cuts is not None and self.cuts.pending
+
+    @property
+    def active(self) -> bool:
+        return self.win.workmode == "recortar"
+
+    def _selection(self):
+        return self.win.timeline.cut_sel
+
+    def ensure(self) -> bool:
+        """Prepara la lista de segmentos del vídeo abierto (necesita su duración). False si aún no hay vídeo con duración."""
+        w = self.win
+        dur = w.duration
+        if w.video is None or dur <= 0:
+            return False
+        fresh = self.cuts is None or abs(self.cuts.duration - dur) > 0.5
+        if fresh:
+            self.cuts = CutList(dur)
+        if w.analysis is None and abs(w.timeline.duration - dur) > 1e-6:
+            w.timeline.set_data(dur, [], None)                   # sin análisis la línea de tiempo no conoce la duración
+        if w.timeline.cuts is not self.cuts:
+            w.timeline.set_cuts(self.cuts)
+        if fresh:
+            w.timeline.zoom_fit()                                # que se vea el vídeo entero para dividirlo
+        return True
+
+    def enter(self) -> None:
+        self.ensure()
+        self.refresh()
+
+    def leave(self) -> None:
+        """Al salir del modo (solo es posible sin recortes pendientes) la franja se quita y las divisiones sueltas se olvidan."""
+        self.cuts = None
+        self.win.timeline.set_cuts(None)
+        self.refresh()
+
+    def on_duration(self) -> None:
+        if self.active and self.cuts is None:
+            self.enter()
+
+    def reset(self) -> None:
+        """Otro vídeo (o el recortado ya hecho): fuera todos los cortes, sin preguntar."""
+        self.cuts = None
+        self.win.timeline.set_cuts(None)
+        self.refresh()
+        if self.active:
+            self.ensure()
+            self.refresh()
+
+    def confirm_discard(self) -> bool:
+        """¿Seguir adelante con una acción que pierde los cortes (salir, abrir otro vídeo)? Sin segmentos eliminados no pregunta."""
+        if not self.pending:
+            return True
+        r = QMessageBox.question(self.win, "Strumming", "Hay recortes sin aplicar. Si continúas se perderán.\n\n¿Continuar de todos modos?",
+                                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        return r == QMessageBox.Yes
+
+    def confirm_fresh_start(self) -> bool:
+        return QMessageBox.question(self.win, "Strumming", "Este vídeo ya tiene análisis. El vídeo recortado empezará sin análisis; el de este vídeo no se toca.\n\n"
+                                    "¿Generar el vídeo recortado?", QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) == QMessageBox.Yes
+
+    # ------------------------------------------------------------------ órdenes
+    def _say(self, text: str) -> None:
+        self.win.status.setText(text)
+
+    def _fail(self) -> None:
+        self._say(self.cuts.message)
+
+    def split(self) -> None:
+        if not self.ensure():
+            self._say("Abre un vídeo primero.")
+            return
+        t = self.win.orig_pos()
+        if self.cuts.split(t):
+            i = self.cuts.index_at(t)
+            self.win.timeline.select_cut(("seg", i))
+            self._say(f"Dividido en {self.win._fmt(t)}.")
+        else:
+            self._fail()
+        self.refresh()
+
+    def remove(self) -> None:
+        sel = self._selection()
+        if self.cuts is None or sel is None or sel[0] != "seg":
+            return
+        if self.cuts.set_removed(sel[1], True):
+            self._say("Segmento eliminado (puedes restaurarlo).")
+        else:
+            self._fail()
+        self.refresh()
+
+    def restore(self) -> None:
+        sel = self._selection()
+        if self.cuts is None or sel is None or sel[0] != "seg":
+            return
+        if self.cuts.set_removed(sel[1], False):
+            self._say("Segmento restaurado.")
+        else:
+            self._fail()
+        self.refresh()
+
+    def join(self) -> None:
+        sel = self._selection()
+        if self.cuts is None or sel is None or sel[0] != "div":
+            return
+        if self.cuts.join(sel[1]):
+            self.win.timeline.select_cut(("seg", sel[1]))
+            self._say("División quitada: los dos segmentos vuelven a ser uno.")
+        else:
+            self._fail()
+        self.refresh()
+
+    def delete_key(self) -> None:
+        """Supr: elimina el segmento elegido o quita la división elegida."""
+        sel = self._selection()
+        if self.cuts is None or sel is None:
+            self._say("Elige un segmento o una división en la franja de arriba de la línea de tiempo.")
+        elif sel[0] == "div":
+            self.join()
+        elif self.cuts.segments[sel[1]].removed:
+            self._say("Ese segmento ya está eliminado (usa «Restaurar»).")
+        else:
+            self.remove()
+
+    def undo(self) -> None:
+        label = self.cuts.undo() if self.cuts else None
+        if label is not None:
+            self.win.timeline.select_cut(None)
+            self._say(f"Deshecho: {label}")
+        self.refresh()
+
+    def redo(self) -> None:
+        label = self.cuts.redo() if self.cuts else None
+        if label is not None:
+            self.win.timeline.select_cut(None)
+            self._say(f"Rehecho: {label}")
+        self.refresh()
+
+    def discard(self) -> None:
+        if self.cuts is not None:
+            self.cuts.reset()
+            self.win.timeline.select_cut(None)
+            self._say("Recortes descartados: vuelves al vídeo entero.")
+        self.refresh()
+
+    # ------------------------------------------------------------------ pantalla
+    def refresh(self) -> None:
+        """Pone al día el panel, el bloqueo del resto de la app y los botones de deshacer."""
+        w, c = self.win, self.cuts
+        sel = self._selection()
+        generating = self.worker is not None
+        seg_sel = c is not None and sel is not None and sel[0] == "seg" and sel[1] < len(c.segments)
+        div_sel = c is not None and sel is not None and sel[0] == "div" and sel[1] < len(c.segments) - 1
+        join_reason = (c.can_join(sel[1]) or "") if div_sel else ""
+        if seg_sel:
+            sg = c.segments[sel[1]]
+            selection = f"Segmento {sel[1] + 1} de {len(c.segments)} · {w._fmt(sg.start)} – {w._fmt(sg.end)}" + (" · eliminado" if sg.removed else "")
+        elif div_sel:
+            selection = f"División en {w._fmt(c.divisions()[sel[1]])}"
+        else:
+            selection = "Elige un segmento o una división en la franja de arriba de la línea de tiempo." if c is not None else "Abre un vídeo para recortarlo."
+        if c is None:
+            summary = ""
+        elif c.pending:
+            summary = f"Quedarán {w._fmt(c.kept_duration())} de {w._fmt(c.duration)} · {c.removed_count()} segmento(s) eliminado(s)"
+        else:
+            summary = f"Duración: {w._fmt(c.duration)} · nada eliminado"
+        self.panel.show_state(
+            selection=selection, summary=summary, hint=join_reason,
+            can_split=c is not None, can_remove=seg_sel and not c.segments[sel[1]].removed,
+            can_restore=seg_sel and c.segments[sel[1]].removed, can_join=div_sel and not join_reason,
+            can_apply=c is not None and c.can_apply(), can_discard=c is not None and (c.pending or len(c.segments) > 1),
+            generating=generating, join_reason=join_reason)
+        self.apply_lock()
+        w._update_history_buttons()
+
+    def apply_lock(self) -> None:
+        """Con recortes sin aplicar, los demás modos y exportar el vídeo se desactivan (la ventana lo vuelve a comprobar en `set_workmode`)."""
+        w, locked = self.win, self.pending
+        for key, btn in w.mode_buttons.items():
+            btn.setEnabled(key == "recortar" or not locked)
+        for key, act in w.mode_actions.items():
+            act.setEnabled(key == "recortar" or not locked)
+        for act in (w._acts["Exportar vídeo con la superposición…"],):
+            act.setEnabled(not locked)
+        w.btn_export.setEnabled(not locked)
+        if locked:
+            w.btn_export.setToolTip(LOCKED_TIP)
+
+    # ------------------------------------------------------------------ aplicar
+    def apply(self) -> None:
+        w, c = self.win, self.cuts
+        if c is None or not c.can_apply() or self.worker is not None or w.video is None or w._worker is not None:
+            return
+        if (w.analysis is not None or bootstrap.services().projects.has_sidecar(w.video)) and not self.confirm_fresh_start():
+            return
+        worker = TrimWorker(w.video, c.kept(), bootstrap.services())
+        worker.progress.connect(lambda m, f: (w.status.setText(m), w.progress.setValue(int(f * 100))))
+        worker.done.connect(self._applied)
+        worker.failed.connect(self._apply_failed)
+        w._busy("Generando el vídeo recortado…")
+        w._worker = self.worker = worker
+        self.refresh()
+        worker.start()
+
+    def _finish_worker(self) -> None:
+        self.worker = None
+        self.win._idle()
+
+    def _apply_failed(self, msg: str) -> None:
+        self.worker = None
+        self.win._failed(msg)
+        self.refresh()
+
+    def _applied(self, path) -> None:
+        w = self.win
+        self._finish_worker()
+        self.cuts = None
+        w.timeline.set_cuts(None)
+        w.set_workmode(DEFAULT_MODE)                          # sin cortes pendientes: ya se puede trabajar; el vídeo nuevo empieza de cero
+        w.projects.request_open(path)
+        w.status.setText(f"Vídeo recortado: {path.name}")
+
+    def cancel(self) -> None:
+        w, worker = self.win, self.worker
+        if worker is None:
+            return
+        worker.cancel()
+        for sig in (worker.done, worker.failed, worker.progress):
+            try:
+                sig.disconnect()
+            except (RuntimeError, TypeError):
+                pass
+        w._orphans.append(worker)
+        worker.finished.connect(lambda wk=worker: w._orphans.remove(wk) if wk in w._orphans else None)
+        self._finish_worker()
+        self._say("Generación cancelada.")
+        self.refresh()

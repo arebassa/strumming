@@ -1,0 +1,288 @@
+"""Recortar en la interfaz (PRD 0013), sin pantalla: dividir, eliminar, restaurar, unir, deshacer, bloqueo, avisos y generar el vídeo."""
+import os
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import threading
+import time
+from pathlib import Path
+
+import pytest
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QKeySequence
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QMessageBox
+
+import strumming.bootstrap as bs
+from strumming.adapters.gui.main import MainWindow
+from strumming.adapters.gui.modes import DEFAULT_MODE, WORK_MODES
+from strumming.application.errors import Cancelled
+from strumming.domain.models import Analysis, Strum
+
+DEL = "Eliminar el segmento o quitar la división"
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    QApplication.instance() or QApplication([])
+    monkeypatch.setattr(MainWindow, "duration", property(lambda self: 100.0))
+    w = MainWindow(); w.resize(1200, 800)
+    v = tmp_path / "Quan.mp4"; v.write_bytes(b"not a real video")
+    w.video = v
+    pos = {"t": 30.0}
+    w.orig_pos = lambda: pos["t"]
+    w.timeline.resize(1000, 140)
+    w.set_workmode("recortar")
+    yield {"w": w, "c": w.cutter, "pos": pos, "video": v, "tmp": tmp_path}
+    w.cutter.cuts = None
+    w.close()
+
+
+def split_at(env, t):
+    env["pos"]["t"] = t
+    env["w"].recorte_panel.btn_split.click()
+
+
+def click_strip(env, t, y=5):
+    tl = env["w"].timeline
+    QTest.mouseClick(tl, Qt.LeftButton, Qt.NoModifier, QPoint(int(tl._x(t)), y))
+
+
+def bounds(env):
+    return [(s.start, s.end, s.removed) for s in env["c"].cuts.segments]
+
+
+def test_the_mode_is_between_ver_and_ralentizar_with_ctrl_8(env):
+    keys = [k for k, _ in WORK_MODES]
+    assert keys[:3] == ["ver", "recortar", "ralentizar"]
+    w = env["w"]
+    assert w.mode_actions["recortar"].shortcut() == QKeySequence("Ctrl+8")
+    assert w.workmode == "recortar" and w.recorte_panel.isVisibleTo(w)
+    assert w.timeline.cuts is env["c"].cuts and w.timeline.duration == 100.0       # sin análisis, la línea de tiempo usa la duración del vídeo
+
+
+def test_split_with_button_and_shortcut_and_repeating_does_nothing(env):
+    w = env["w"]
+    split_at(env, 30)
+    assert bounds(env) == [(0, 30, False), (30, 100, False)]
+    assert w._acts["Dividir el vídeo aquí"].shortcut() == QKeySequence("Ctrl+B")
+    w._acts["Dividir el vídeo aquí"].trigger()                                   # la segunda pulsación, sin querer
+    assert len(env["c"].cuts.segments) == 2 and "Ya hay una división" in w.status.text()
+    split_at(env, 30.2)
+    assert len(env["c"].cuts.segments) == 2 and "menos de 0,5 s" in w.status.text()
+    split_at(env, 70)
+    assert len(env["c"].cuts.segments) == 3
+
+
+def test_click_on_the_strip_chooses_a_segment_or_a_division_and_seeks(env):
+    w = env["w"]
+    split_at(env, 30); split_at(env, 70)
+    seeks = []
+    w.timeline.seekRequested.connect(seeks.append)
+    click_strip(env, 50)
+    assert w.timeline.cut_sel == ("seg", 1) and seeks and abs(seeks[-1] - 50) < 0.5
+    assert "Segmento 2 de 3" in w.recorte_panel.lbl_selection.text()
+    click_strip(env, 30)
+    assert w.timeline.cut_sel == ("div", 0) and "División en" in w.recorte_panel.lbl_selection.text()
+
+
+def test_remove_restore_and_the_summary(env):
+    w, p = env["w"], env["w"].recorte_panel
+    split_at(env, 30); split_at(env, 70)
+    assert "nada eliminado" in p.lbl_summary.text() and not p.btn_apply.isEnabled()
+    click_strip(env, 50)
+    assert p.btn_remove.isEnabled() and not p.btn_restore.isEnabled()
+    p.btn_remove.click()
+    assert bounds(env)[1][2] and "1 segmento(s) eliminado(s)" in p.lbl_summary.text() and "Quedarán" in p.lbl_summary.text()
+    assert p.btn_restore.isEnabled() and not p.btn_remove.isEnabled() and p.btn_apply.isEnabled()
+    p.btn_restore.click()
+    assert not env["c"].pending and not p.btn_apply.isEnabled()
+
+
+def test_delete_key_removes_a_segment_and_joins_a_division_and_warns_when_nothing_is_chosen(env):
+    w = env["w"]
+    act = w._acts[DEL]
+    assert QKeySequence("Delete") in act.shortcuts() and QKeySequence("Backspace") in act.shortcuts()
+    act.trigger()
+    assert "Elige un segmento" in w.status.text()
+    split_at(env, 30); split_at(env, 70)
+    click_strip(env, 50); act.trigger()                                          # Supr sobre un segmento: lo elimina
+    assert bounds(env)[1][2]
+    act.trigger()
+    assert "ya está eliminado" in w.status.text()                               # y una segunda vez no hace nada raro
+    click_strip(env, 70)                                                         # división entre un segmento eliminado y uno conservado
+    assert w.timeline.cut_sel == ("div", 1) and not w.recorte_panel.btn_join.isEnabled()
+    assert "uno está eliminado" in w.recorte_panel.hint.text()
+    act.trigger()
+    assert len(env["c"].cuts.segments) == 3                                      # no se une
+    click_strip(env, 50); w.recorte_panel.btn_restore.click()                    # restauro el eliminado: ahora los tres están conservados
+    click_strip(env, 30)
+    act.trigger()                                                                # Supr sobre una división: la quita
+    assert bounds(env) == [(0, 70, False), (70, 100, False)]
+
+
+def test_join_even_after_other_actions_and_unlike_undo(env):
+    w, p = env["w"], env["w"].recorte_panel
+    split_at(env, 30)                                                            # la división que quiero quitar
+    split_at(env, 60); click_strip(env, 80); p.btn_remove.click()                # …y luego hago otras cosas
+    click_strip(env, 30)
+    assert p.btn_join.isEnabled()
+    p.btn_join.click()
+    assert bounds(env) == [(0, 60, False), (60, 100, True)]
+    w.undo()
+    assert len(env["c"].cuts.segments) == 3                                      # Ctrl+Z también deshace la unión
+
+
+def test_undo_and_redo_work_on_the_cuts_in_this_mode_and_the_label_shows(env):
+    w = env["w"]
+    split_at(env, 30)
+    assert w.act_undo.isEnabled() and "dividir" in w.act_undo.text()
+    w.undo()
+    assert len(env["c"].cuts.segments) == 1 and "Deshecho: dividir" in w.status.text()
+    assert w.act_redo.isEnabled()
+    w.redo()
+    assert len(env["c"].cuts.segments) == 2
+
+
+def test_the_rest_of_the_app_is_locked_while_there_are_pending_cuts(env):
+    w, p = env["w"], env["w"].recorte_panel
+    split_at(env, 30); click_strip(env, 50); p.btn_remove.click()
+    assert env["c"].pending
+    assert not w.mode_buttons["rasgueos"].isEnabled() and not w.mode_actions["marcar"].isEnabled() and w.mode_buttons["recortar"].isEnabled()
+    assert not w._acts["Exportar vídeo con la superposición…"].isEnabled() and not w.btn_export.isEnabled()
+    w.set_workmode("rasgueos")
+    assert w.workmode == "recortar" and "recortes sin aplicar" in w.status.text()
+    p.btn_discard.click()                                                        # descartar desbloquea
+    assert not env["c"].pending and w.mode_buttons["rasgueos"].isEnabled() and w.btn_export.isEnabled()
+    assert len(env["c"].cuts.segments) == 1
+    w.set_workmode("rasgueos")
+    assert w.workmode == "rasgueos" and w.timeline.cuts is None and env["c"].cuts is None
+
+
+def test_leaving_the_mode_without_removed_segments_forgets_the_divisions(env):
+    split_at(env, 30)
+    env["w"].set_workmode("ver")
+    assert env["w"].timeline.cuts is None and env["c"].cuts is None
+
+
+def test_closing_or_opening_another_video_asks_only_if_something_is_removed(env, monkeypatch):
+    w, p = env["w"], env["w"].recorte_panel
+    asked = []
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: (asked.append(a[2]), QMessageBox.No)[1])
+    split_at(env, 30)                                                            # solo una división: no hay nada que perder
+    other = env["tmp"] / "Otro.mp4"; other.write_bytes(b"x")
+    w.open_video(other)
+    assert asked == [] and w.video == other
+    w.video = env["video"]
+    split_at(env, 30); click_strip(env, 50); p.btn_remove.click()
+    w.open_video(other)                                                          # con un segmento eliminado: pregunta, «No» cancela
+    assert len(asked) == 1 and "recortes sin aplicar" in asked[0] and w.video == env["video"] and env["c"].pending
+    assert w.close() is False and len(asked) == 2                                # salir también pregunta y se cancela
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.Yes)
+    w.open_video(other)
+    assert w.video == other and not env["c"].pending                             # «Sí»: se abre y los cortes se pierden
+
+
+def test_the_strip_paints_removed_and_chosen_segments(env):
+    split_at(env, 30); split_at(env, 70); click_strip(env, 50); env["w"].recorte_panel.btn_remove.click(); click_strip(env, 30)
+    img = env["w"].timeline.grab().toImage()
+    assert not img.isNull()
+
+
+# ───────────── aplicar ─────────────
+@pytest.fixture
+def real(tmp_path, tone_video, monkeypatch):
+    QApplication.instance() or QApplication([])
+    monkeypatch.setattr(MainWindow, "duration", property(lambda self: 4.0))
+    w = MainWindow(); w.resize(1200, 800)
+    v = tmp_path / "Quan.mp4"; v.write_bytes(Path(tone_video).read_bytes())
+    w.video = v
+    w.orig_pos = lambda: 1.0
+    opened = []
+    w.projects.request_open = lambda p: opened.append(Path(p))
+    w.set_workmode("recortar")
+    yield {"w": w, "video": v, "opened": opened, "tmp": tmp_path}
+    w.cutter.cuts = None
+    w.close()
+
+
+def wait_done(w, secs=30):
+    end = time.time() + secs
+    while w.cutter.worker is not None and time.time() < end:
+        QApplication.processEvents(); time.sleep(0.02)
+    QApplication.processEvents()
+
+
+def test_apply_generates_the_trimmed_video_and_opens_it_with_no_analysis_question_when_there_is_none(real, monkeypatch):
+    w = real["w"]
+    monkeypatch.setattr(w.cutter, "confirm_fresh_start", lambda: pytest.fail("no hay análisis: no debe avisar"))
+    p = w.recorte_panel
+    assert not p.btn_apply.isEnabled()
+    w.orig_pos = lambda: 1.0; p.btn_split.click()                                # divide en 1 s: [0-1][1-4]
+    tl = w.timeline; tl.resize(1000, 140)
+    QTest.mouseClick(tl, Qt.LeftButton, Qt.NoModifier, QPoint(int(tl._x(0.5)), 5))   # elige el primer segmento
+    p.btn_remove.click()
+    assert p.btn_apply.isEnabled()
+    p.btn_apply.click()
+    assert w.cutter.worker is not None
+    wait_done(w)
+    out = real["tmp"] / "Quan recortado.mp4"
+    assert out.exists() and real["opened"] == [out]
+    assert w.workmode == DEFAULT_MODE and w.cutter.cuts is None and w.btn_export.isEnabled()
+    assert "Vídeo recortado" in w.status.text() and real["video"].exists()
+    info = bs.services().probe.info(out)
+    assert abs(info.duration - 3.0) < 0.15
+
+
+def test_a_video_with_analysis_asks_once_before_generating(real, monkeypatch):
+    w = real["w"]
+    w.analysis = Analysis(str(real["video"]), 4.0, 30.0, [Strum(1.0)])
+    answers = []
+    monkeypatch.setattr(w.cutter, "confirm_fresh_start", lambda: (answers.append(1), False)[1])
+    p = w.recorte_panel
+    p.btn_split.click()
+    tl = w.timeline; tl.resize(1000, 140)
+    QTest.mouseClick(tl, Qt.LeftButton, Qt.NoModifier, QPoint(int(tl._x(0.5)), 5)); p.btn_remove.click()
+    p.btn_apply.click()
+    assert answers == [1] and w.cutter.worker is None                            # «No»: no se genera nada
+    assert not list(real["tmp"].glob("*recortado*"))
+    monkeypatch.setattr(w.cutter, "confirm_fresh_start", lambda: True)
+    p.btn_apply.click(); wait_done(w)
+    assert (real["tmp"] / "Quan recortado.mp4").exists()
+
+
+def test_cancel_stops_the_generation_and_keeps_the_cuts(real, monkeypatch):
+    w = real["w"]
+    started = threading.Event()
+
+    def slow(video, kept, progress=None, cancel=None):
+        started.set()
+        while not cancel.is_set():
+            time.sleep(0.01)
+        raise Cancelled()
+    monkeypatch.setattr(bs.services().trim, "run", slow)
+    p = w.recorte_panel
+    p.btn_split.click()
+    tl = w.timeline; tl.resize(1000, 140)
+    QTest.mouseClick(tl, Qt.LeftButton, Qt.NoModifier, QPoint(int(tl._x(0.5)), 5)); p.btn_remove.click()
+    p.btn_apply.click()
+    started.wait(5)
+    assert not p.btn_apply.isVisibleTo(p) and p.btn_cancel.isVisibleTo(p)       # mientras genera: solo «Cancelar»
+    p.btn_cancel.click()
+    assert w.cutter.worker is None and "cancelada" in w.status.text() and w.cutter.pending and p.btn_apply.isVisibleTo(p)
+    deadline = time.time() + 5
+    while w._orphans and time.time() < deadline:
+        QApplication.processEvents(); time.sleep(0.02)
+    assert not w._orphans and real["opened"] == []
+
+
+def test_a_failure_is_reported_and_the_cuts_stay(real, monkeypatch):
+    w = real["w"]
+    monkeypatch.setattr(bs.services().trim, "run", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("ffmpeg no pudo")))
+    warned = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: warned.append(a[2]))
+    p = w.recorte_panel
+    p.btn_split.click()
+    tl = w.timeline; tl.resize(1000, 140)
+    QTest.mouseClick(tl, Qt.LeftButton, Qt.NoModifier, QPoint(int(tl._x(0.5)), 5)); p.btn_remove.click()
+    p.btn_apply.click(); wait_done(w)
+    assert warned and "ffmpeg no pudo" in warned[0] and w.cutter.pending and w.cutter.worker is None

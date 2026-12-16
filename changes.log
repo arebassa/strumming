@@ -9,6 +9,17 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+### Añadido
+- **Modo «Recortar»** (antes de «Ralentizar», Ctrl+8): quita el principio, el final o un trozo del medio de un vídeo antes de trabajar con él. «Dividir aquí»
+  (Ctrl+B) parte el vídeo en el cursor; un clic en la franja de arriba de la línea de tiempo elige un segmento o una división; Supr (o el botón) elimina el
+  segmento (queda en gris y tachado y se puede restaurar) o quita la división (vuelve a unir dos segmentos del mismo estado). Dividir donde ya hay una
+  división, o a menos de medio segundo de otra o de un borde, no hace nada. Ctrl+Z / Ctrl+Mayús+Z deshacen y rehacen los cortes dentro del modo.
+- **Aplicar recortes** genera un vídeo nuevo con lo que queda (recodificado, corte exacto, calidad alta, audio sincronizado), junto al original y con el nombre
+  «<vídeo> recortado» (o «recortado 2»…), con progreso y botón de cancelar; el original no se toca. La app abre el vídeo nuevo, que empieza sin análisis
+  (si el vídeo ya tenía análisis, avisa antes). Si el original está en un proyecto, el recortado queda en su carpeta; si no, sale el diálogo «Crear proyecto».
+- Mientras haya segmentos eliminados sin aplicar, los demás modos y «Exportar vídeo con la superposición…» están desactivados («Descartar recortes» los
+  desbloquea), y la app pregunta antes de salir o de abrir otro vídeo. Los cortes no se guardan.
+
 
 ## [0.6.0] - 2026-12-16
 

@@ -48,6 +48,8 @@ from .click_player import ClickPlayer
 from .recent_files import MAX_RECENT, RecentFiles
 from .lyrics_export import LyricsExportController
 from .projects import ProjectsController
+from .recorte import BLOCKED as CUTS_BLOCKED, CutsController
+from .recorte_panel import RecortePanel
 from .export_controller import ExportController
 from .overlay import ANCHORS, OverlayConfig, OverlayDialog, SpeedInfo, VideoView, speed_pct
 from .shortcuts import ShortcutsDialog, tip_with_key
@@ -159,6 +161,7 @@ class MainWindow(QMainWindow):
         self.name_panel = NamePanel(float(self.settings.value("peek_s", 0.30)))
         self.segs_panel, self.now_panel = SegmentsPanel(), NowPanel()
         self.sections_panel = SectionsPanel()
+        self.recorte_panel = RecortePanel()
         self.letra_panel = LetraPanel(int(self.settings.value("letra/per_line", 2)), str(self.settings.value("letra/mode", "en línea")))
         self.practice_panel = PracticePanel(self.settings.value("practice/show_video", True, type=bool),
                                             self.settings.value("practice/count_in", False, type=bool),
@@ -172,6 +175,7 @@ class MainWindow(QMainWindow):
         self.segs_panel.where_of, self.segs_panel.fmt = self._where, self._fmt
         self._wire_controls()
         self.sections = SectionsController(self)        # secciones de la canción: guardar, navegar, editar
+        self.cutter = CutsController(self)              # el recorte del vídeo (modo «Recortar»)
         self.lyrics = LyricsController(self)            # la letra de la canción y «Pegar acordes»
         self.practice = PracticeController(self)        # el modo Práctica: audio propio, mezclador y subida de velocidad
 
@@ -195,6 +199,7 @@ class MainWindow(QMainWindow):
 
         insp = QVBoxLayout(); insp.setContentsMargins(10, 8, 10, 8); insp.setSpacing(8)
         for f, stretch in (sec("Ahora", self.now_panel, "ver"),
+                           sec("Recortar", self.recorte_panel, "recortar"),
                            sec("Velocidad", self.speed_panel, "ralentizar"),
                            sec("Análisis", self.analysis_panel, "rasgueos"),
                            sec("Cuadrícula e inicio", self.grid_panel, "rasgueos"),
@@ -244,6 +249,7 @@ class MainWindow(QMainWindow):
         self._volume_changed()
 
         self.timeline.chordsEdited.connect(self._chords_edited)
+        self.timeline.cutSelected.connect(self.cutter.refresh)
         self.timeline.chordSelected.connect(lambda i: self._select_segment(i, True))
         self.timeline.startChanged.connect(lambda t: self.set_song_start(t))
         self.timeline.snap_chords = self.chk_snap.isChecked()
@@ -383,13 +389,17 @@ class MainWindow(QMainWindow):
         return b.property("workmode") if b else DEFAULT_MODE
 
     def set_workmode(self, key: str):
+        if hasattr(self, "cutter") and self.cutter.pending and key != "recortar":
+            self.status.setText(CUTS_BLOCKED)                       # con recortes sin aplicar solo se puede recortar
+            key = "recortar"
         self.mode_buttons[key].setChecked(True)
         if hasattr(self, "mode_actions"):
             self.mode_actions[key].setChecked(True)
             for scope, acts in self.mode_only.items():
                 for a_ in acts:
                     a_.setEnabled(key in scope.split("+"))
-        self.settings.setValue("workmode", key)
+        if key != "recortar":
+            self.settings.setValue("workmode", key)                 # la app no arranca en «Recortar»
         for w, modes in self._panels.items():
             w.setVisible(key in modes)
         self.btn_insert.setVisible(key == "nombrar")                 # en Marcar, el botón ● ya hace lo mismo
@@ -403,6 +413,8 @@ class MainWindow(QMainWindow):
                 self._select_segment(segs[0].index, False)
         if key == "ver" and self.video:
             self._update_overlay()
+        if hasattr(self, "cutter"):
+            self.cutter.enter() if key == "recortar" else self.cutter.leave()
         if key == "practica":
             self.practice.enter()
         elif self.practice.entered:
@@ -519,12 +531,18 @@ class MainWindow(QMainWindow):
         self._update_history_buttons()
 
     def undo(self):
+        if self.workmode == "recortar":                             # en «Recortar» se deshacen los cortes, no el análisis
+            self.cutter.undo()
+            return
         label = self.history.undo(self.analysis) if self.analysis else None
         if label is not None:
             self._after_history_step()
             self.status.setText(f"Deshecho: {label}")
 
     def redo(self):
+        if self.workmode == "recortar":
+            self.cutter.redo()
+            return
         label = self.history.redo(self.analysis) if self.analysis else None
         if label is not None:
             self._after_history_step()
@@ -532,6 +550,8 @@ class MainWindow(QMainWindow):
 
     def _update_history_buttons(self):
         u, r = self.history.undo_label, self.history.redo_label
+        if getattr(self, "cutter", None) is not None and self.workmode == "recortar" and self.cutter.cuts is not None:
+            u, r = self.cutter.cuts.undo_label, self.cutter.cuts.redo_label
         for b in (self.btn_undo_icon, self.btn_undo):
             b.setEnabled(u is not None)
         self.btn_redo_icon.setEnabled(r is not None)
@@ -994,6 +1014,9 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, e):
         """Al cerrar, las tareas en segundo plano se detienen antes: un hilo destruido en marcha aborta toda la aplicación."""
+        if not self.cutter.confirm_discard():                       # recortes sin aplicar: se pregunta antes de perderlos
+            e.ignore()
+            return
         self.practice.shutdown()
         ws = ([self._worker] if self._worker else []) + list(self._orphans)
         for w in ws:
@@ -1041,8 +1064,9 @@ class MainWindow(QMainWindow):
             self.recent_files.forget(path)
             self._fill_recent()
             return
-        if not self._abandon_worker():
+        if not self._abandon_worker() or not self.cutter.confirm_discard():
             return
+        self.cutter.reset()                                         # otro vídeo: los cortes del anterior se descartan
         self._icloud_path = None
         if icloud.is_dataless(path):                          # en iCloud y sin bajar: avisar y esperar, en vez de dejar la pantalla negra
             self._wait_for_icloud(path)
@@ -1365,6 +1389,7 @@ class MainWindow(QMainWindow):
     def _on_duration(self, ms):
         self.pos_slider.setRange(0, ms)
         if ms > 0:
+            self.cutter.on_duration()
             self._load_watch.stop()
             if self.status.text() in (self.LOADING,) or self.status.text().startswith("El vídeo tarda"):
                 self.status.setText(self.OPENED if self.analysis is None else "")

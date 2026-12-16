@@ -31,6 +31,7 @@ from .application.lyrics_sheet import LyricsSheet
 from .application.package import SongPackage
 from .application.projects import Projects
 from .application.separate_stems import SeparateStems
+from .application.trim_video import TrimVideo
 from .application.slow_video import SlowVideo
 from .application.song_service import SongService
 from .application.versions import Versions
@@ -108,6 +109,7 @@ class Services:
     projects: Projects
     versions: Versions
     package: SongPackage
+    trim: TrimVideo
 
 
 def build(stretch: Optional[str] = None, tempo: Optional[str] = None) -> Services:
@@ -130,7 +132,7 @@ def build(stretch: Optional[str] = None, tempo: Optional[str] = None) -> Service
         lyrics_sheet=LyricsSheet(PlainTextFiles()),
         diagnostic_report=DiagnosticReport(PlainTextFiles()),
         projects=Projects(project_files, repository), versions=Versions(repository),
-        package=SongPackage(project_files, ZipArchive(), repository),
+        package=SongPackage(project_files, ZipArchive(), repository), trim=TrimVideo(ff, ff, project_files),
     )
 
 

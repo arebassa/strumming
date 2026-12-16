@@ -112,6 +112,13 @@ class VideoComposer(Protocol):
         """Escribe `job.part`: el vídeo con la capa dibujada por `render(i, t)` (BGRA o None) y el audio indicado."""
 
 
+class VideoTrimmer(Protocol):
+    def trim(self, video: Path, part: Path, kept: list[tuple[float, float]], info: VideoInfo,
+             progress: Callable[[float, str], None], cancel: Optional[threading.Event]) -> None:
+        """Escribe en `part` un vídeo nuevo con solo los rangos `kept` (segundos del original, en orden), unidos: recodificado, corte exacto,
+        imagen y audio sincronizados. Lanza Cancelled si se cancela; no deja `part` a medias."""
+
+
 class Desktop(Protocol):
     def reveal(self, path: Path) -> None:
         """Muestra el archivo en el explorador de archivos del sistema."""
