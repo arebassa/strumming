@@ -435,7 +435,9 @@ class TopBar(QFrame):
         self.btn_panel = icon_button("panel", "Mostrar u ocultar el panel de opciones (⌥⌘P)", True)
         from PySide6.QtWidgets import QButtonGroup
         top = QHBoxLayout(self); top.setContentsMargins(10, 0, 12, 0); top.setSpacing(4)
-        top.addWidget(self.btn_open); top.addWidget(self.btn_undo_icon); top.addWidget(self.btn_redo_icon)
+        top.addWidget(self.btn_open); top.addWidget(self.btn_export)                       # el vídeo: abrir y exportar
+        top.addSpacing(6); top.addWidget(self._vsep()); top.addSpacing(6)
+        top.addWidget(self.btn_undo_icon); top.addWidget(self.btn_redo_icon)
         top.addStretch(1)
         self.mode_group = QButtonGroup(self); self.mode_group.setExclusive(True)
         self.mode_buttons = {}
@@ -450,7 +452,6 @@ class TopBar(QFrame):
             top.addSpacing(8); top.addWidget(self._vsep()); top.addSpacing(8); top.addWidget(w)
         sep = QFrame(); sep.setObjectName("vsep"); sep.setFixedHeight(22)
         top.addSpacing(6); top.addWidget(sep); top.addSpacing(6)
-        top.addWidget(self.btn_export)
         top.addWidget(self.btn_panel)
 
     @staticmethod

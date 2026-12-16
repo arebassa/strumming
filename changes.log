@@ -16,6 +16,7 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   «Cancelar» de Práctica y el de la barra superior. El informe de depuración dice qué tarea hay en marcha.
 
 ### Cambiado
+- **Barra superior:** el icono de exportar pasa junto al de abrir (a la izquierda, antes de deshacer y rehacer).
 - **Páginas de la superposición en «Ajustes»:** la posición se elige pulsando una zona de una pantalla en miniatura (en vez de nueve flechas), y el resto es un formulario de dos columnas con cada control junto a su texto (deslizadores con su porcentaje pegado, colores alineados).
 - **Ventana «Ajustes» rediseñada:** una barra lateral de un solo nivel en vez de pestañas dentro de pestañas. Un grupo (SUPERPOSICIÓN: Metrónomo, Acordes, Velocidad, Sección) con sus páginas sangradas, y bajo una línea las páginas sueltas (Clic, Botonera sobre el vídeo).
   Cada página lleva su título, con más aire entre bloques y «Qué se ve» en dos columnas; «Restablecer» solo en las de la superposición.

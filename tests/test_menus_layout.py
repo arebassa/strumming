@@ -277,7 +277,8 @@ def test_transport_strip_holds_play_loop_click_and_volume(tmp_path):
     assert all(x.parent() is strip for x in (w.lbl_time, w.pos_slider, w.btn_repeat, w.vol, w.chk_mute))
     top = w.btn_open.parent()
     assert w.chk_metro.parent() is top and w.btn_settings.parent() is top and w.chk_metro.parent() is not strip
-    assert w.chk_next.geometry().x() < w.chk_metro.geometry().x() < w.btn_settings.geometry().x() < w.btn_export.geometry().x()
+    assert w.chk_next.geometry().x() < w.chk_metro.geometry().x() < w.btn_settings.geometry().x() < w.btn_panel.geometry().x()
+    assert w.btn_open.geometry().x() < w.btn_export.geometry().x() < w.btn_undo_icon.geometry().x()    # exportar, junto a abrir
     assert not hasattr(w, "btn_click_cfg") and not hasattr(w, "btn_overlay")                 # un solo botón de ajustes
     assert w._repeat_mode() == "off" and w.btn_repeat.isEnabled()
     w.timeline.loop = (1.0, 2.0)
