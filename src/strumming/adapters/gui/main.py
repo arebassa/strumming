@@ -1158,8 +1158,9 @@ class MainWindow(QMainWindow):
             self._sel_seg = -1
             self.timeline.set_start(None, 0.0)
             self._apply_chord_row(); self._refresh_segments(); self.vv.set_chord(None)
-            self.bars.clear(); self.pattern.setText("")
-            self._spans, self._bar_items, self._cur_bar = {}, {}, None
+            self._update_pattern()                                  # sin análisis deja vacíos el patrón y los compases, y también las secciones y el selector de la letra
+            self.lyrics.load()                                      # el texto de la letra, igual: no puede quedar el de la canción anterior
+            self._reset_history()                                   # y el historial: si no, deshacer el primer análisis devolvería la canción anterior
             self.status.setText(self.LOADING)
         self.player.pause()
         self.practice.after_video_change()

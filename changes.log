@@ -10,6 +10,9 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 ## [Sin publicar]
 
 ### Corregido
+- **Al abrir un vídeo sin análisis (por ejemplo, el de un proyecto nuevo) se quedaba en pantalla lo de la canción anterior:** la pestaña «Letra» seguía con su texto y sus acordes, el selector de secciones
+  y la lista de «Secciones» con sus franjas en la línea de tiempo, y el historial de deshacer. Lo más grave era esto último: al analizar el proyecto nuevo y pulsar «Deshacer», volvían a él los rasgueos, los acordes
+  y las secciones de la canción anterior (y se guardaban en su análisis). Ahora un vídeo sin análisis empieza con todo eso vacío; en «Letra», con vídeo abierto, avisa de que falta analizarlo (antes decía «Abre un vídeo primero»).
 - **Línea de tiempo de un vídeo sin análisis (por ejemplo, el de un proyecto nuevo):** pulsar sobre ella llevaba la línea de reproducción al segundo 0 y no se podía arrastrar.
   La línea de tiempo no sabía cuánto duraba el vídeo hasta que se analizaba (por eso acotaba todo a 0) y el zoom tampoco pasaba de 3 s. Ahora toma la duración del reproductor,
   también al ralentizar o al abrir otra vez el mismo vídeo, y la barra de desplazamiento y el deslizador de zoom se ponen al día.

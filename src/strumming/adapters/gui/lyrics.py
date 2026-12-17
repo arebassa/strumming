@@ -42,7 +42,8 @@ class LyricsController(QObject):
         w = self.win
         a = w.analysis if w.video else None
         if a is None:
-            self.panel.set_sections([]); self.panel.set_paste_enabled(False, "Abre un vídeo primero.")
+            self.panel.set_sections([])
+            self.panel.set_paste_enabled(False, "Analiza el vídeo primero." if w.video else "Abre un vídeo primero.")      # con vídeo abierto, lo que falta es el análisis
             return
         labels = [f"{s.name} · {s.first}-{s.last}" if s.first != s.last else f"{s.name} · {s.first}"
                   for s in self.sheet.ordered_sections(a)]
