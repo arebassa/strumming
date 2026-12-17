@@ -45,7 +45,7 @@ Una barra arriba (⌘1…⌘5) elige qué ves; cada modo muestra solo sus contro
 
 Sobre el vídeo se dibuja el metrónomo visual (compás y pulso) y los acordes (destello en cada cambio, acorde actual y, opcional, el siguiente con los pulsos que faltan). En **Ajustes… → Acordes**, la casilla *«Todos los acordes del compás»* sustituye el acorde actual por una fila con los acordes del compás (p. ej. `C  G`): el que suena ahora, grande y en pastilla, y los demás pequeños y atenuados; en un compás con un solo acorde se ve como siempre. Si el siguiente acorde ya está en la fila, no se repite debajo. Un tercer elemento, la **etiqueta de velocidad** (abajo a la derecha por defecto), muestra la velocidad *real* con la que suena el vídeo (`60 %`)
 cuando no es la normal, y `60 % → 75 %` si la casilla de «Velocidad» pide otra que aún no has aplicado; en la franja de transporte, junto al
-tiempo, una pastilla dice siempre la velocidad real (clic: ir a Ralentizar). Los tres elementos se configuran en pestañas de «Ajustes…» con los
+tiempo, una pastilla dice siempre la velocidad real (clic: se abre una lista con el 100 % y las velocidades que este vídeo ya tiene renderizadas; elegir una la aplica al momento, en el mismo punto y sonando si sonaba, y «Otra velocidad…» va a Ralentizar para renderizar una nueva). Los tres elementos se configuran en pestañas de «Ajustes…» con los
 mismos ajustes (la velocidad sin destello, con «mostrar también a velocidad normal», «avisar de la pendiente» y su color), y la botonera
 que aparece al mover el ratón sobre el vídeo. Al exportar, la casilla «Velocidad» dibuja la etiqueta con la velocidad del vídeo exportado.
 

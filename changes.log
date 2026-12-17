@@ -9,6 +9,13 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+### Añadido
+- **La pastilla de velocidad es un desplegable con las velocidades que el vídeo ya tiene renderizadas.** Antes, para volver al 100 % o a otra velocidad había que ir a «Ralentizar», y no se veía cuáles tenías ya en la caché.
+  Ahora un clic en la pastilla (junto al tiempo) abre el 100 % y las velocidades de este vídeo ya renderizadas con la calidad de procesado actual, de la más rápida a la más lenta y con la que suena marcada, y una última
+  entrada, «Otra velocidad…», que lleva a «Ralentizar» para renderizar una nueva. Elegir una la aplica al momento (sin «Aplicar velocidad») en el mismo punto de la canción: si sonaba, sigue sonando (con un pequeño corte
+  mientras carga el archivo) y, si estaba en pausa, sigue en pausa; la casilla de «Ralentizar» pasa a la velocidad elegida. La lista se lee de la caché cada vez que se abre. Solo se despliega cuando puede cambiar la velocidad
+  (modo «Calidad», con vídeo, sin una tarea larga en curso, sin recortes sin aplicar y fuera de la Práctica); si no, la pastilla sigue llevando a «Ralentizar».
+
 ### Cambiado
 - **Exportar el vídeo recortado: eliges el nombre y la carpeta.** El icono de exportar abre el panel «Guardar como…» (como las demás exportaciones), que propone «<vídeo> recortado» junto al original;
   puedes escribir otro nombre y guardarlo donde quieras. Si el nombre no lleva extensión (o no es mov, mp4 ni m4v) se le pone la del original (o mp4). No se puede guardar encima del original ni con el nombre de
@@ -17,6 +24,8 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   Desaparece el diálogo corto «Crear vídeo recortado».
 
 ### Corregido
+- **Al cambiar a otro archivo de vídeo la reproducción volvía al segundo 0** en vez de seguir en el mismo punto de la canción: el reproductor descarta la posición que se le pide antes de que el archivo nuevo termine de cargar.
+  Pasaba, por ejemplo, al terminar «Aplicar velocidad» estando en mitad de la canción. Ahora la posición se pide cuando el archivo ya está cargado.
 - **El mensaje del pie decía una velocidad que ya no era la que sonaba:** tras volver al 100 % con «Aplicar velocidad» seguía «Reproduciendo a 60 % (tono conservado)», y lo mismo pasaba al cambiar entre
   «Calidad» y «Rápido» o al mover la casilla en «Rápido». Ahora el pie dice siempre la velocidad real: «Reproduciendo a 100 % (el vídeo original)», «… a 60 % (tono conservado)» o «… a 75 % (en tiempo real)».
   Además, a 29, 57, 58 y 113 a 116 % el pie decía un punto menos (cortaba el decimal en vez de redondear).

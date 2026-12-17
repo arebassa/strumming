@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from ..domain import quality as Q
+from ..domain.speeds import MAX_PCT, MIN_PCT
 from .errors import Cancelled
 from .ports import AudioStretcher, MediaTool, VideoProbe
 
@@ -29,6 +30,24 @@ class SlowVideo:
         if self.stretcher.name != self.default_stretcher:      # otro motor de audio = otro resultado
             raw += f"|{self.stretcher.name}"
         return hashlib.sha1(raw.encode()).hexdigest()[:16]
+
+    def cache_file(self, video: Path, speed: float, cache_dir: Optional[Path] = None, quality: str = Q.DEFAULT) -> Path:
+        """Dónde queda en la caché (o ya está) `video` a `speed`: el nombre que usa `run`."""
+        cache = Path(cache_dir) if cache_dir else DEFAULT_CACHE
+        return cache / f"{video.stem}_{speed:g}x_{self.cache_key(video, speed, quality)}.mp4"
+
+    def cached(self, video: Path, speed: float, cache_dir: Optional[Path] = None, quality: str = Q.DEFAULT) -> Optional[Path]:
+        """El vídeo ya renderizado a `speed` con esa calidad, o None si aún no está en la caché (`run` lo renderizaría)."""
+        try:
+            out = self.cache_file(Path(video), speed, cache_dir, quality)
+        except OSError:                          # el vídeo ya no existe
+            return None
+        return out if out.exists() else None
+
+    def cached_speeds(self, video: Path, quality: str = Q.DEFAULT, cache_dir: Optional[Path] = None) -> list[float]:
+        """Las velocidades a las que `video` ya está en la caché con esa calidad, de la más lenta a la más rápida. Solo las que se pueden pedir
+        desde Ralentizar (pasos de 1 % entre `MIN_PCT` y `MAX_PCT`)."""
+        return [p / 100 for p in range(MIN_PCT, MAX_PCT + 1) if self.cached(video, p / 100, cache_dir, quality) is not None]
 
     def slow_audio(self, video: Path, speed: float, tmp: Path, start: float = 0.0, span: Optional[float] = None) -> Path:
         """WAV del audio (primer flujo) a `speed` sin cambiar el tono, opcionalmente de un tramo."""
@@ -49,7 +68,7 @@ class SlowVideo:
             raise ValueError("speed debe estar entre 0.1 y 4.0")
         cache = Path(cache_dir) if cache_dir else DEFAULT_CACHE
         cache.mkdir(parents=True, exist_ok=True)
-        out = cache / f"{video.stem}_{speed:g}x_{self.cache_key(video, speed, quality)}.mp4"
+        out = self.cache_file(video, speed, cache, quality)
         if out.exists():
             return out
 

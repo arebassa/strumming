@@ -300,6 +300,8 @@ class CutsController(QObject):
         w.btn_export.setEnabled(not empty and not locked)
         if locked:
             w.btn_export.setToolTip(LOCKED_TIP)
+        if hasattr(w, "speed_menu"):
+            w._update_speed_ui()                                # con recortes sin aplicar la pastilla de velocidad no se despliega
 
     # ------------------------------------------------------------------ aplicar
     def apply(self) -> None:

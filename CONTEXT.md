@@ -106,6 +106,10 @@ _Avoid_: Ensayo, modo lento
 Velocidad fija dentro de una subida progresiva de la Práctica (p. ej. 70 %), que se repite un número de vueltas antes de pasar al siguiente. Una vuelta es una pasada por el bucle marcado o, si no hay bucle, por la canción entera.
 _Avoid_: Paso, nivel, etapa
 
+**Velocidad en caché**:
+Velocidad a la que el vídeo abierto ya está renderizado, con la calidad de procesado actual: cambiar a ella es inmediato, mientras que cualquier otra obliga a renderizarla antes en Ralentizar (una **Tarea larga**). La pastilla de velocidad las ofrece en un desplegable, junto a 100 % (el original, que no necesita render); al elegir una, el vídeo sigue sonando o en pausa, como estaba, desde el mismo punto de la canción.
+_Avoid_: Velocidad cacheada, velocidad guardada, velocidad aplicada (la aplicada es la que suena ahora, esté o no en caché)
+
 **Tarea larga**:
 Trabajo que la app hace en segundo plano y tarda lo bastante como para que se note: analizar, renderizar a otra velocidad, crear el vídeo recortado, exportar el vídeo con la superposición, preparar los stems, exportar o importar un paquete. Se ve igual todas: una capa oscura sobre el vídeo con un anillo de progreso (el porcentaje real, el nombre de la tarea, la fase y «Cancelar»). Mientras dura, el vídeo se pausa y no se puede usar. Cancelar para de verdad y no deja ficheros a medias. En la interfaz nunca se nombran las herramientas internas (Rubber Band, ffmpeg…).
 _Avoid_: Proceso, trabajo, operación

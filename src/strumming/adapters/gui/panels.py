@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QCheckBox, QCompleter, QComboBox, QDoubleSpinBox,
                                QWidget)
 
 from ...domain import chords as chordlib
+from ...domain.speeds import MAX_PCT, MIN_PCT
 from . import icons
 from .tables import RowItem, RowTable, SegTable
 from .widgets import hbox, icon_button, shrinkable, tool_button
@@ -24,6 +25,9 @@ class Panel(QWidget):
         return {n: getattr(self, n) for n in self.EXPOSED}
 
 
+MODE_QUALITY, MODE_FAST = 0, 1          # las dos entradas del selector de modo de «Velocidad»: renderizado previo / tiempo real
+
+
 class SpeedPanel(Panel):
     """Sección «Velocidad»: modo, casilla en %, ajustes gruesos, aplicar y vaciar caché."""
     EXPOSED = ("mode", "speed", "speed_steps", "btn_apply", "btn_clear")
@@ -32,7 +36,7 @@ class SpeedPanel(Panel):
         super().__init__()
         self.mode = QComboBox(); self.mode.setView(QListView())
         self.mode.addItems(["Calidad (renderizado previo)", "Rápido (tiempo real)"])
-        self.speed = QSpinBox(); self.speed.setRange(25, 150); self.speed.setSuffix(" %"); self.speed.setValue(100)
+        self.speed = QSpinBox(); self.speed.setRange(MIN_PCT, MAX_PCT); self.speed.setSuffix(" %"); self.speed.setValue(100)
         self.speed.setSingleStep(1); self.speed.setKeyboardTracking(True); self.speed.setFixedWidth(96)
         self.speed.setToolTip("Velocidad en %. Escribe un valor o usa ↑ ↓ (de 1 en 1)")
         self.btn_apply = QPushButton("Aplicar velocidad")

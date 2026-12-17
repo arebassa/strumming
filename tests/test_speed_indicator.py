@@ -44,8 +44,10 @@ def test_in_fast_mode_the_box_is_the_real_speed(tmp_path):
     w.close()
 
 
-def test_clicking_the_pill_goes_to_slowdown_mode(tmp_path):
+def test_clicking_the_pill_goes_to_slowdown_mode_when_it_cannot_change_the_speed(tmp_path):
+    """En «Rápido» no hay archivos que cargar: la pastilla sigue siendo un enlace a Ralentizar (con el desplegable, ver `tests/test_speed_menu.py`)."""
     w = make_window(tmp_path)
+    w.mode.setCurrentIndex(MODE_FAST)
     w.set_workmode("marcar"); w.speed_pill.click()
     assert w.workmode == "ralentizar"
     w.close()
