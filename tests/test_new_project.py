@@ -99,7 +99,7 @@ def test_create_new_without_room_or_with_a_failure_leaves_nothing(env, monkeypat
 
 # ───────────── ventana sin pantalla ─────────────
 def test_menu_entry_is_cmd_n_and_active_without_a_video(env):
-    act = env["w"]._acts["Nuevo proyecto…"]
+    act = env["w"]._acts["Nuevo…"]
     assert act.shortcut() == QKeySequence(QKeySequence.New) and act.isEnabled() and env["w"].video is None
 
 

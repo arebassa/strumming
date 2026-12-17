@@ -1546,7 +1546,7 @@ class MainWindow(QMainWindow):
 
     def _bind_tips(self):
         A = self._acts
-        self._bind_tip(self.btn_open, A["Abrir vídeo…"], "Abrir vídeo…")
+        self._bind_tip(self.btn_open, A["Abrir…"], "Abrir…")
         self._bind_tip(self.btn_export, A["Exportar vídeo con la superposición…"],
                        "Exporta un vídeo con el metrónomo y los acordes dibujados, para practicar en el móvil o el iPad")
         self._bind_tip(self.btn_undo_icon, self.act_undo); self._bind_tip(self.btn_undo, self.act_undo)
