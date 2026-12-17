@@ -20,6 +20,7 @@ from .adapters.rubberband import RubberBand
 from .adapters import rubberband_live
 from .adapters.stem_files import SoundFileAudio
 from .adapters.project_files import DiskProjectFiles, ZipArchive
+from .adapters.render_origins import JsonRenderOrigins
 from .adapters.text_files import PlainTextFiles
 from .adapters.strokes_tempo import StrokesTempo
 from .application.analyze_song import AnalyzeSong
@@ -124,11 +125,12 @@ def build(stretch: Optional[str] = None, tempo: Optional[str] = None) -> Service
     files = SoundFileAudio()
     demucs = DemucsStems(files.level_db)
     export = ExportVideo(ff, ff, stretcher, ff, files)
-    slow_video = SlowVideo(ff, ff, stretcher, DEFAULTS[STRETCH])
+    origins = JsonRenderOrigins()
+    slow_video = SlowVideo(ff, ff, stretcher, DEFAULTS[STRETCH], origins)
     return Services(
         probe=ff, inspector=video, audio=audio, hand=hand, repository=repository, stretcher=stretcher, tempo=tempo_est,
         analyze=AnalyzeSong(ff, video, audio, hand, tempo_est),
-        slow_video=slow_video, slow_cache=SlowCache(slow_video),
+        slow_video=slow_video, slow_cache=SlowCache(slow_video, origins),
         export_video=export, export_practice=ExportPractice(ff, export, ff, files),
         songs=SongService(repository, tempo_est), desktop=MacDesktop(),
         stems=SeparateStems(ff, demucs, demucs), stem_installer=demucs, audio_files=files, live=LivePlayers(rubberband_live.RubberBandStreams()),

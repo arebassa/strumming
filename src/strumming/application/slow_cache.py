@@ -1,11 +1,16 @@
-"""Caso de uso: la caché de ralentización (ver los vídeos ralentizados que hay y borrarlos). Ver «Vídeo ralentizado» en CONTEXT.md."""
+"""Caso de uso: la caché de ralentización (ver los vídeos ralentizados que hay y borrarlos). Ver «Vídeo ralentizado» y «Obsoleto» en CONTEXT.md.
+
+Cada vídeo ralentizado se explica con su nombre de archivo (vídeo y velocidad) y con lo que Ralentizar anotó al renderizarlo (de qué vídeo salió y con
+qué calidad); lo hecho antes de anotarlo queda «sin datos»."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Optional
 
-from ..domain.slow_cache import parse_name
+from ..domain.projects import project_of
+from ..domain.slow_cache import UNKNOWN, is_obsolete, parse_name, state_of
+from .ports import RenderOrigins
 from .slow_video import SlowVideo
 
 
@@ -13,28 +18,65 @@ from .slow_video import SlowVideo
 class CachedRender:
     """Un vídeo ralentizado de la caché."""
     path: Path
-    video: str                # el nombre del vídeo del que salió, según el nombre del archivo
-    speed: Optional[float]    # None si el nombre del archivo no la dice
-    size: int                 # bytes
-    when: float               # segundos desde 1970: cuándo se hizo
+    video: str                          # el nombre del vídeo del que salió, según el nombre del archivo
+    speed: Optional[float]              # None si el nombre del archivo no la dice
+    size: int                           # bytes
+    when: float                         # segundos desde 1970: cuándo se hizo
+    quality: Optional[str] = None       # None si no se sabe (se hizo antes de anotar el origen)
+    state: str = UNKNOWN                # vale, cambiado, falta o sin datos (ver `domain.slow_cache`)
+    source: Optional[Path] = None       # el vídeo del que salió, tal como estaba al renderizarlo, si se sabe
+    project: Optional[Path] = None      # la carpeta de su proyecto, si ese vídeo estaba en uno
+
+    @property
+    def obsolete(self) -> bool:
+        return is_obsolete(self.state)
+
+    @property
+    def folder(self) -> Optional[Path]:
+        """La carpeta del vídeo del que salió (la del proyecto, si estaba en uno), si se sabe."""
+        return self.source.parent if self.source is not None else None
 
 
 class SlowCache:
-    def __init__(self, slow_video: SlowVideo):
-        self.slow_video = slow_video
+    def __init__(self, slow_video: SlowVideo, origins: RenderOrigins):
+        self.slow_video, self.origins = slow_video, origins
 
-    def renders(self, cache_dir: Optional[Path] = None) -> list[CachedRender]:
-        """Los vídeos ralentizados que hay ahora en la caché: por vídeo y, dentro de cada uno, de la velocidad más rápida a la más lenta."""
+    def renders(self, cache_dir: Optional[Path] = None, projects_root: Optional[Path] = None) -> list[CachedRender]:
+        """Los vídeos ralentizados que hay ahora en la caché, con lo que se sabe de cada uno. `projects_root` es la carpeta de proyectos actual
+        (para decir el proyecto de cada vídeo). Orden: por proyecto (los que no están en ninguno, al final), por vídeo y, dentro de cada uno, de la
+        velocidad más rápida a la más lenta."""
         cache = self.slow_video.folder(cache_dir)
+        if not cache.is_dir():
+            return []
+        origins = self.origins.load(cache)
+        root = Path(projects_root).resolve() if projects_root else None
         out = []
-        for f in cache.glob("*.mp4") if cache.is_dir() else ():
+        for f in cache.glob("*.mp4"):
             try:
                 st = f.stat()
             except OSError:
                 continue                                  # se borró mientras se leía la carpeta
             video, speed = parse_name(f.name)
-            out.append(CachedRender(f, video, speed, st.st_size, st.st_mtime))
-        return sorted(out, key=lambda r: (r.video.lower(), -(r.speed or 0.0), r.path.name))
+            origin = origins.get(f.name)
+            source = Path(origin.video) if origin is not None else None
+            out.append(CachedRender(f, video, speed, st.st_size, st.st_mtime,
+                                    quality=origin.quality if origin is not None else None,
+                                    state=state_of(origin, self._now(source)),
+                                    source=source,
+                                    project=project_of(source, root) if source is not None and root is not None else None))
+        return sorted(out, key=lambda r: (r.project is None, r.project.name.lower() if r.project else "", r.video.lower(), -(r.speed or 0.0),
+                                          r.quality or "", r.path.name))
+
+    @staticmethod
+    def _now(source: Optional[Path]) -> Optional[tuple[int, int]]:
+        """(tamaño, fecha en segundos) que tiene hoy el vídeo del que salió, o None si ya no está."""
+        if source is None:
+            return None
+        try:
+            st = source.stat()
+        except OSError:
+            return None
+        return st.st_size, int(st.st_mtime)
 
     def delete(self, renders: Iterable[CachedRender], cache_dir: Optional[Path] = None) -> list[CachedRender]:
         """Borra esos vídeos ralentizados y devuelve los que de verdad se borraron. Solo toca archivos `.mp4` que estén directamente en la
@@ -49,4 +91,9 @@ class SlowCache:
             except FileNotFoundError:
                 continue
             done.append(r)
+        if done:
+            try:
+                self.origins.forget(cache, [r.path.name for r in done])
+            except OSError:
+                pass                                      # los restos del registro se podan solos la próxima vez que se anota algo
         return done

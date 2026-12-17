@@ -1,11 +1,18 @@
 """La caché de ralentización (PRD 0016): lo que hay en ella y borrarlo. Caso de uso con archivos reales en una carpeta temporal y reglas puras."""
+import json
 import os
+import threading
+from types import SimpleNamespace
 
 import pytest
 
 from strumming import bootstrap
+from strumming.adapters.render_origins import FILE, JsonRenderOrigins
+from strumming.application.errors import Cancelled
+from strumming.application.slow_cache import SlowCache
+from strumming.application.slow_video import SlowVideo
 from strumming.domain import quality as Q
-from strumming.domain.slow_cache import parse_name, render_name
+from strumming.domain.slow_cache import (CHANGED, GONE, UNKNOWN, VALID, Origin, is_obsolete, parse_name, render_name, state_of)
 
 
 def slow():
@@ -130,3 +137,240 @@ def test_deleting_leaves_the_original_video_and_the_other_videos_alone(tmp_path)
     f, g = put(mine, cache, 0.5), put(other, cache, 0.5)
     cache_uc().delete([r for r in cache_uc().renders(cache) if r.video == "Toma"], cache)
     assert mine.exists() and other.exists() and g.exists() and not f.exists()
+
+
+# ================================================================ fase 2: de dónde salió cada uno
+def note(video, render, quality=Q.DEFAULT):
+    """Anota, como haría Ralentizar al terminar, de qué vídeo salió ese vídeo ralentizado."""
+    JsonRenderOrigins().remember(render.parent, render.name, SlowVideo.origin_of(video, quality))
+
+
+def only(cache, root=None):
+    rows = cache_uc().renders(cache, root)
+    assert len(rows) == 1
+    return rows[0]
+
+
+# ---------------------------------------------------------------- reglas puras
+def test_the_state_comes_from_what_was_noted_and_what_the_video_is_now():
+    o = Origin("/v/Toma.mp4", 100, 1_700_000_000, Q.MAX)
+    assert state_of(None, (100, 1_700_000_000)) == UNKNOWN and state_of(None, None) == UNKNOWN
+    assert state_of(o, (100, 1_700_000_000)) == VALID
+    assert state_of(o, (101, 1_700_000_000)) == CHANGED and state_of(o, (100, 1_700_000_001)) == CHANGED
+    assert state_of(o, None) == GONE
+
+
+def test_obsolete_is_changed_or_gone_never_unknown():
+    assert is_obsolete(CHANGED) and is_obsolete(GONE)
+    assert not is_obsolete(VALID) and not is_obsolete(UNKNOWN)
+
+
+# ---------------------------------------------------------------- el registro (adaptador)
+def test_the_registry_remembers_each_origin_by_file_name(tmp_path):
+    cache = tmp_path / "cache"; cache.mkdir()
+    (cache / "a.mp4").write_bytes(b"x"); (cache / "b.mp4").write_bytes(b"x")
+    reg = JsonRenderOrigins()
+    reg.remember(cache, "a.mp4", Origin("/v/A.mp4", 10, 20, Q.MAX))
+    reg.remember(cache, "b.mp4", Origin("/v/Ñ ñ.mp4", 11, 21, Q.FAST))
+    assert reg.load(cache) == {"a.mp4": Origin("/v/A.mp4", 10, 20, Q.MAX), "b.mp4": Origin("/v/Ñ ñ.mp4", 11, 21, Q.FAST)}
+    assert sorted(p.name for p in cache.iterdir()) == ["a.mp4", "b.mp4", FILE]                 # sin restos a medias
+
+
+def test_remembering_again_corrects_the_entry_and_forgets_the_files_that_are_gone(tmp_path):
+    cache = tmp_path / "cache"; cache.mkdir()
+    (cache / "a.mp4").write_bytes(b"x"); (cache / "b.mp4").write_bytes(b"x")
+    reg = JsonRenderOrigins()
+    reg.remember(cache, "a.mp4", Origin("/v/A.mp4", 1, 1, Q.MAX)); reg.remember(cache, "b.mp4", Origin("/v/B.mp4", 2, 2, Q.MAX))
+    (cache / "a.mp4").unlink()                                                 # alguien lo borró por fuera
+    reg.remember(cache, "b.mp4", Origin("/v/B2.mp4", 3, 3, Q.FAST))
+    assert reg.load(cache) == {"b.mp4": Origin("/v/B2.mp4", 3, 3, Q.FAST)}
+
+
+def test_forget_removes_only_the_named_entries(tmp_path):
+    cache = tmp_path / "cache"; cache.mkdir()
+    for n in ("a.mp4", "b.mp4"):
+        (cache / n).write_bytes(b"x")
+    reg = JsonRenderOrigins()
+    reg.remember(cache, "a.mp4", Origin("/v/A.mp4", 1, 1, Q.MAX)); reg.remember(cache, "b.mp4", Origin("/v/B.mp4", 2, 2, Q.MAX))
+    reg.forget(cache, ["a.mp4", "no-estaba.mp4"])
+    assert set(reg.load(cache)) == {"b.mp4"}
+
+
+def test_forgetting_with_no_registry_creates_nothing(tmp_path):
+    JsonRenderOrigins().forget(tmp_path, ["a.mp4"])
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("content", ["", "no es json", "[1, 2]", "{}", '{"origenes": 3}', '{"origenes": null}'])
+def test_a_missing_or_unreadable_registry_knows_nothing(tmp_path, content):
+    reg = JsonRenderOrigins()
+    assert reg.load(tmp_path) == {}                                            # sin registro
+    (tmp_path / FILE).write_text(content, encoding="utf-8")
+    assert reg.load(tmp_path) == {}
+
+
+def test_one_broken_entry_does_not_spoil_the_others(tmp_path):
+    (tmp_path / FILE).write_text(json.dumps({"origenes": {"a.mp4": {"video": "/v/A.mp4", "size": 1, "mtime": 2, "quality": "max"},
+                                                           "b.mp4": {"video": "/v/B.mp4"}, "c.mp4": "raro"}}), encoding="utf-8")
+    assert JsonRenderOrigins().load(tmp_path) == {"a.mp4": Origin("/v/A.mp4", 1, 2, "max")}
+
+
+# ---------------------------------------------------------------- Ralentizar anota el origen
+class Probe:
+    def __init__(self, audio): self.audio = audio
+    def info(self, video): return SimpleNamespace(fps=30.0, has_audio=self.audio, duration=4.0)
+
+
+class Media:
+    def extract_audio(self, video, wav, **k): wav.write_bytes(b"w")
+    def encode_slow_video(self, video, out, **k): out.write_bytes(b"v")
+    def mux(self, video, wav, out): out.write_bytes(b"m")
+
+
+class Stretcher:
+    name = "rubberband"
+    def stretch(self, wav_in, wav_out, speed): wav_out.write_bytes(b"s")
+
+
+def make_slow(audio, origins):
+    return SlowVideo(Probe(audio), Media(), Stretcher(), "rubberband", origins)
+
+
+@pytest.mark.parametrize("audio", [True, False], ids=["con audio", "sin audio"])
+def test_a_new_render_notes_where_it_came_from(tmp_path, audio):
+    cache, v = tmp_path / "cache", video_in(tmp_path / "a", size=123)
+    os.utime(v, (1_700_000_000, 1_700_000_000))
+    out = make_slow(audio, JsonRenderOrigins()).run(v, 0.5, cache_dir=cache, quality=Q.BALANCED)
+    assert JsonRenderOrigins().load(cache) == {out.name: Origin(str(v.resolve()), 123, 1_700_000_000, Q.BALANCED)}
+
+
+def test_the_origin_is_noted_with_the_default_quality_when_none_is_asked(tmp_path):
+    cache, v = tmp_path / "cache", video_in(tmp_path / "a")
+    out = make_slow(True, JsonRenderOrigins()).run(v, 0.5, cache_dir=cache)
+    assert JsonRenderOrigins().load(cache)[out.name].quality == Q.DEFAULT
+
+
+def test_reusing_a_render_already_in_the_cache_does_not_touch_the_registry(tmp_path):
+    cache, v = tmp_path / "cache", video_in(tmp_path / "a")
+    f = put(v, cache, 0.5)                                                     # uno de «antes del registro»
+    assert make_slow(True, JsonRenderOrigins()).run(v, 0.5, cache_dir=cache) == f
+    assert not (cache / FILE).exists()
+
+
+class BrokenOrigins:
+    def remember(self, cache, name, origin): raise OSError("disco lleno")
+
+
+def test_a_failure_noting_the_origin_never_spoils_the_render(tmp_path):
+    cache, v = tmp_path / "cache", video_in(tmp_path / "a")
+    out = make_slow(True, BrokenOrigins()).run(v, 0.5, cache_dir=cache)
+    assert out.exists() and out.read_bytes() == b"m"
+
+
+def test_without_a_registry_ralentizar_works_as_before(tmp_path):
+    cache, v = tmp_path / "cache", video_in(tmp_path / "a")
+    out = make_slow(True, None).run(v, 0.5, cache_dir=cache)
+    assert out.exists() and [p.name for p in cache.iterdir()] == [out.name]
+
+
+def test_a_cancelled_render_notes_nothing(tmp_path):
+    cache, v = tmp_path / "cache", video_in(tmp_path / "a")
+    stop = threading.Event(); stop.set()
+    with pytest.raises(Cancelled):
+        make_slow(True, JsonRenderOrigins()).run(v, 0.5, cache_dir=cache, cancel=stop)
+    assert not (cache / FILE).exists() and list(cache.glob("*.mp4")) == []
+
+
+# ---------------------------------------------------------------- la lista con el origen
+def test_a_render_whose_video_has_not_changed_is_valid_and_says_its_quality(tmp_path):
+    cache, v = tmp_path / "cache", video_in(tmp_path / "a")
+    note(v, put(v, cache, 0.6, quality=Q.BALANCED), Q.BALANCED)
+    r = only(cache)
+    assert (r.state, r.quality, r.source, r.obsolete) == (VALID, Q.BALANCED, v.resolve(), False)
+
+
+def test_a_video_that_changed_makes_its_renders_obsolete(tmp_path):
+    cache, v = tmp_path / "cache", video_in(tmp_path / "a")
+    note(v, put(v, cache, 0.6))
+    v.write_bytes(b"x" * 300)                                                  # otro tamaño
+    r = only(cache)
+    assert r.state == CHANGED and r.obsolete
+    v.write_bytes(b"x" * 100); os.utime(v, (1_600_000_000, 1_600_000_000))     # el mismo tamaño pero otra fecha
+    note_before = JsonRenderOrigins().load(cache)
+    assert only(cache).state == CHANGED and JsonRenderOrigins().load(cache) == note_before    # listar nunca toca el registro
+
+
+def test_a_video_that_was_moved_renamed_or_deleted_makes_its_renders_obsolete_but_still_says_where_it_was(tmp_path):
+    cache, root = tmp_path / "cache", tmp_path / "Proyectos"
+    v = video_in(root / "Gloria", "Gloria.mp4")
+    note(v, put(v, cache, 0.6))
+    v.rename(tmp_path / "Gloria.mp4")                                          # se movió el vídeo fuera del proyecto
+    r = only(cache, root)
+    assert r.state == GONE and r.obsolete
+    assert r.source == (root / "Gloria" / "Gloria.mp4").resolve() and r.folder == (root / "Gloria").resolve() and r.project.name == "Gloria"
+
+
+def test_a_render_made_before_the_registry_is_unknown_and_never_obsolete(tmp_path):
+    cache, v = tmp_path / "cache", video_in(tmp_path / "a")
+    put(v, cache, 0.6)
+    r = only(cache)
+    assert (r.state, r.quality, r.source, r.project, r.folder, r.obsolete) == (UNKNOWN, None, None, None, None, False)
+    v.unlink()
+    assert only(cache).state == UNKNOWN                                        # aunque su vídeo ya no esté: no se sabe que fuera ese
+
+
+def test_the_project_is_the_folder_of_the_video_under_the_projects_root(tmp_path):
+    cache, root = tmp_path / "cache", tmp_path / "Proyectos"
+    inside, outside = video_in(root / "Quan somrius", "Quan somrius.mov"), video_in(tmp_path / "Movies", "clip.mp4")
+    deep = video_in(root / "Quan somrius" / "sub", "otro.mp4")                  # dentro de un proyecto pero no a su altura
+    for v in (inside, outside, deep):
+        note(v, put(v, cache, 0.6))
+    by = {r.video: r for r in cache_uc().renders(cache, root)}
+    assert by["Quan somrius"].project.name == "Quan somrius" and by["clip"].project is None and by["otro"].project is None
+    assert all(r.project is None for r in cache_uc().renders(cache))           # sin carpeta de proyectos no se dice ninguno
+
+
+def test_the_list_goes_by_project_with_the_ones_outside_any_project_last(tmp_path):
+    cache, root = tmp_path / "cache", tmp_path / "Proyectos"
+    for folder, name, sp in (("Zeta", "Zeta.mp4", 0.5), ("Alfa", "Alfa.mp4", 0.5), ("Alfa", "Alfa.mp4", 0.8)):
+        v = video_in(root / folder, name); note(v, put(v, cache, sp))
+    v = video_in(tmp_path / "Movies", "Aaa.mp4"); note(v, put(v, cache, 0.5))
+    put(video_in(tmp_path / "x", "Bbb.mp4"), cache, 0.5)                       # sin datos: también fuera de proyecto
+    assert [(r.video, r.speed) for r in cache_uc().renders(cache, root)] == [("Alfa", 0.8), ("Alfa", 0.5), ("Zeta", 0.5), ("Aaa", 0.5), ("Bbb", 0.5)]
+
+
+def test_the_same_video_at_the_same_speed_with_two_qualities_gives_two_rows_with_their_quality(tmp_path):
+    cache, v = tmp_path / "cache", video_in(tmp_path / "a")
+    for q in (Q.MAX, Q.FAST):
+        note(v, put(v, cache, 0.6, quality=q), q)
+    assert sorted(r.quality for r in cache_uc().renders(cache)) == sorted([Q.MAX, Q.FAST])
+
+
+def test_deleting_also_forgets_the_origin(tmp_path):
+    cache, v = tmp_path / "cache", video_in(tmp_path / "a")
+    keep, drop = put(v, cache, 0.5), put(v, cache, 0.6)
+    note(v, keep); note(v, drop)
+    cache_uc().delete([r for r in cache_uc().renders(cache) if r.path == drop], cache)
+    assert set(JsonRenderOrigins().load(cache)) == {keep.name}
+
+
+def test_a_corrupt_registry_does_not_stop_the_list_or_the_delete(tmp_path):
+    cache, v = tmp_path / "cache", video_in(tmp_path / "a")
+    f = put(v, cache, 0.5)
+    (cache / FILE).write_text("{ esto no es json", encoding="utf-8")
+    r = only(cache)
+    assert r.state == UNKNOWN
+    assert [x.path for x in cache_uc().delete([r], cache)] == [f] and not f.exists()
+
+
+def test_the_registry_file_is_not_listed_as_a_slowed_video(tmp_path):
+    cache, v = tmp_path / "cache", video_in(tmp_path / "a")
+    note(v, put(v, cache, 0.5))
+    assert (cache / FILE).exists() and len(cache_uc().renders(cache)) == 1
+
+
+def test_clearing_the_whole_cache_as_before_leaves_a_registry_that_lists_nothing(tmp_path):
+    cache, v = tmp_path / "cache", video_in(tmp_path / "a")
+    note(v, put(v, cache, 0.5))
+    assert SlowVideo.clear_cache(cache) == 1
+    assert cache_uc().renders(cache) == []
