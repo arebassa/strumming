@@ -1652,11 +1652,31 @@ class MainWindow(QMainWindow):
             self.player.setPlaybackRate(self.speed.value() / 100)
         else:
             self.player.setPlaybackRate(1.0)
+        if self.video:
+            self.status.setText(self._speed_message())             # el pie seguía diciendo la velocidad del modo anterior
         self._update_speed_ui()
 
     def _speed_label(self, v):
         if self.mode.currentIndex() == MODE_FAST:
             self.player.setPlaybackRate(v / 100)
+            if self.video:
+                self.status.setText(self._speed_message())
+        self._update_speed_ui()
+
+    def _speed_message(self) -> str:
+        """Lo que dice el pie de la velocidad con la que suena ahora: igual tras renderizar, volver al original o cambiar de modo."""
+        if self.mode.currentIndex() == MODE_FAST:
+            return f"Reproduciendo a {self.speed.value()} % (en tiempo real)"
+        if abs(self.media_speed - 1.0) < 1e-6:
+            return "Reproduciendo a 100 % (el vídeo original)"
+        return f"Reproduciendo a {speed_pct(self.media_speed)} (tono conservado)"
+
+    def _load_speed(self, path, speed: float) -> None:
+        """Carga el vídeo que suena a `speed` (el original si es 1) en el mismo punto de la canción y lo dice en el pie."""
+        pos = self.orig_pos()
+        self.media_speed = speed
+        self.set_media(path, int(pos / speed * 1000))
+        self.status.setText(self._speed_message())
         self._update_speed_ui()
 
     def apply_speed(self):
@@ -1664,10 +1684,7 @@ class MainWindow(QMainWindow):
             return
         speed = self.speed.value() / 100
         if abs(speed - 1.0) < 1e-6:
-            pos = self.orig_pos()
-            self.media_speed = 1.0
-            self.set_media(self.video, int(pos * 1000))
-            self._update_speed_ui()
+            self._load_speed(self.video, 1.0)
             return
         self._busy("Renderizando a %d %%…" % self.speed.value(), f"Renderizando a {self.speed.value()} %",
                    cancel=lambda: self.cancel_worker("Renderizado cancelado."))
@@ -1697,11 +1714,7 @@ class MainWindow(QMainWindow):
 
     def _slow_done(self, path, speed):
         self._idle()
-        pos = self.orig_pos()
-        self.media_speed = speed
-        self.set_media(path, int(pos / speed * 1000))
-        self.status.setText(f"Reproduciendo a {int(speed * 100)} % (tono conservado)")
-        self._update_speed_ui()
+        self._load_speed(path, speed)
 
     # ---------- exportar ----------
     def export_dialog(self):

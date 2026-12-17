@@ -17,6 +17,9 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
   Desaparece el diálogo corto «Crear vídeo recortado».
 
 ### Corregido
+- **El mensaje del pie decía una velocidad que ya no era la que sonaba:** tras volver al 100 % con «Aplicar velocidad» seguía «Reproduciendo a 60 % (tono conservado)», y lo mismo pasaba al cambiar entre
+  «Calidad» y «Rápido» o al mover la casilla en «Rápido». Ahora el pie dice siempre la velocidad real: «Reproduciendo a 100 % (el vídeo original)», «… a 60 % (tono conservado)» o «… a 75 % (en tiempo real)».
+  Además, a 29, 57, 58 y 113 a 116 % el pie decía un punto menos (cortaba el decimal en vez de redondear).
 - **Al abrir un vídeo sin análisis (por ejemplo, el de un proyecto nuevo) se quedaba en pantalla lo de la canción anterior:** la pestaña «Letra» seguía con su texto y sus acordes, el selector de secciones
   y la lista de «Secciones» con sus franjas en la línea de tiempo, y el historial de deshacer. Lo más grave era esto último: al analizar el proyecto nuevo y pulsar «Deshacer», volvían a él los rasgueos, los acordes
   y las secciones de la canción anterior (y se guardaban en su análisis). Ahora un vídeo sin análisis empieza con todo eso vacío; en «Letra», con vídeo abierto, avisa de que falta analizarlo (antes decía «Abre un vídeo primero»).
