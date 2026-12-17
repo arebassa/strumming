@@ -5,7 +5,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from types import SimpleNamespace
 
 import pytest
-from PySide6.QtCore import QItemSelectionModel, QPoint
+from PySide6.QtCore import QItemSelectionModel, QPoint, Qt
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 import strumming.application.slow_video as slow_module
@@ -43,8 +43,8 @@ def put(video, cache, speed, size=10, quality=None):
     return f
 
 
-def dialog(cache, root=None):
-    return gui.SlowCacheDialog(None, bootstrap.services().slow_cache, cache, root)
+def dialog(cache, root=None, loaded=None, playing=None):
+    return gui.SlowCacheDialog(None, bootstrap.services().slow_cache, cache, root, loaded, playing)
 
 
 def note(video, render, quality=Q.DEFAULT):
@@ -262,8 +262,10 @@ def mixed(tmp_path, cache):
     return SimpleNamespace(root=root, files=files, tmp=tmp_path)
 
 
-def row_of(d, video):
-    return next(i for i, r in enumerate(d.shown) if r.video == video)
+def row_of(d, video, speed=None):
+    """La fila de ese vídeo (según su nombre, sin el punto de «abierto»), y de esa velocidad si se dice."""
+    name = video.removeprefix("● ")
+    return next(i for i, r in enumerate(d.shown) if r.video == name and (speed is None or r.speed == speed))
 
 
 def test_the_columns_are_project_video_speed_quality_size_date_and_state(mixed, cache):
@@ -411,3 +413,83 @@ def test_the_window_opened_from_the_menu_knows_the_projects_folder(cache, monkey
     monkeypatch.setattr(gui.SlowCacheDialog, "exec", lambda self: opened.append(self) or 0)
     w._acts["Caché de ralentización…"].trigger()
     assert opened[0].projects_root == bootstrap.projects_root()
+
+
+# ================================================================ fase 3: el vídeo abierto y lo que suena
+@pytest.fixture
+def opened(tmp_path, cache):
+    """Un vídeo abierto en un proyecto con tres vídeos ralentizados (uno de antes del registro), y otro vídeo con el suyo."""
+    root = tmp_path / "Proyectos"
+    mine, other = video_in(root / "Quan somrius", "Quan somrius.mov"), video_in(root / "Alfa", "Alfa.mp4")
+    files = {"p60": put(mine, cache, 0.6, 10_000_000), "p75": put(mine, cache, 0.75, 20_000_000), "p60f": put(mine, cache, 0.6, 30_000_000, Q.FAST),
+             "other": put(other, cache, 0.5, 40_000_000)}
+    note(other, files["other"]); note(mine, files["p75"])                      # «p60» y «p60f» son de antes del registro
+    return SimpleNamespace(root=root, mine=mine, files=files)
+
+
+def test_the_renders_of_the_open_video_come_first_marked_with_a_dot_and_a_different_background(opened, cache):
+    d = dialog(cache, opened.root, opened.mine)
+    assert column(d, 1) == ["● Quan somrius", "● Quan somrius", "● Quan somrius", "Alfa"]
+    bg = lambda r: d.table.item(r, 1).background().color().name()
+    assert [bg(r) for r in range(3)] == ["#1d2a40"] * 3 and d.table.item(3, 1).background().style() == Qt.NoBrush
+
+
+def test_the_old_renders_of_the_open_video_are_valid_and_say_their_quality(opened, cache):
+    d = dialog(cache, opened.root, opened.mine)
+    rows = {(r.speed, r.quality): [d.table.item(i, c).text() for c in (0, 3, 6)] for i, r in enumerate(d.shown) if r.of_loaded}
+    assert rows == {(0.75, Q.MAX): ["Quan somrius", "Máxima calidad", "Vale"], (0.6, Q.MAX): ["Quan somrius", "Máxima calidad", "Vale"],
+                    (0.6, Q.FAST): ["Quan somrius", "Rápido", "Vale"]}
+
+
+def test_without_an_open_video_nothing_is_marked_and_the_old_ones_stay_unknown(opened, cache):
+    d = dialog(cache, opened.root)
+    assert not any(t.startswith("●") for t in column(d, 1)) and column(d, 6).count("Sin datos") == 2
+
+
+def test_the_one_that_plays_says_so(opened, cache):
+    d = dialog(cache, opened.root, opened.mine, playing=opened.files["p75"])
+    assert [t for t in column(d, 6) if "suena ahora" in t] == ["Vale · suena ahora"]
+    assert "suena ahora" in d.table.item(row_of(d, "● Quan somrius", 0.75), 6).text()
+
+
+def test_nothing_says_it_plays_when_the_original_is_loaded(opened, cache):
+    d = dialog(cache, opened.root, opened.mine, playing=opened.mine)
+    assert not any("suena ahora" in t for t in column(d, 6))
+
+
+def test_the_one_that_plays_is_found_even_if_its_path_is_spelled_differently(opened, cache, tmp_path):
+    link = tmp_path / "enlace-a-la-cache"; link.symlink_to(cache)
+    d = dialog(cache, opened.root, opened.mine, playing=link / opened.files["p75"].name)
+    assert sum("suena ahora" in t for t in column(d, 6)) == 1
+
+
+def test_it_opens_on_the_first_render_of_the_open_video_so_its_path_is_shown(opened, cache):
+    d = dialog(cache, opened.root, opened.mine)
+    assert d.selected()[0].of_loaded and f"Proyecto: <b>{(opened.root / 'Quan somrius').resolve()}</b>" == d.path_line.text()
+
+
+def test_the_tooltip_of_the_open_videos_rows_says_so(opened, cache):
+    d = dialog(cache, opened.root, opened.mine)
+    assert "Del vídeo que tienes abierto." in d.table.item(0, 1).toolTip() and "Del vídeo" not in d.table.item(3, 1).toolTip()
+
+
+def test_deleting_the_one_that_plays_is_allowed(opened, cache, monkeypatch):
+    answer(monkeypatch, QMessageBox.Yes)
+    d = dialog(cache, opened.root, opened.mine, playing=opened.files["p75"])
+    choose(d, row_of(d, "● Quan somrius", 0.75))
+    d.btn_delete.click()
+    assert not opened.files["p75"].exists() and len(list(cache.glob("*.mp4"))) == 3
+    assert not any("suena ahora" in t for t in column(d, 6))
+
+
+def test_the_window_opened_from_the_menu_gets_the_open_video_and_the_file_in_the_player(opened, cache, monkeypatch):
+    from PySide6.QtCore import QUrl
+    w = MainWindow()
+    seen = []
+    monkeypatch.setattr(gui.SlowCacheDialog, "exec", lambda self: seen.append((self.loaded, self.playing)) or 0)
+    w._acts["Caché de ralentización…"].trigger()
+    assert seen == [(None, None)]                                              # sin vídeo ni archivo cargado
+    w.video = opened.mine
+    w.player.setSource(QUrl.fromLocalFile(str(opened.files["p75"])))
+    w._acts["Caché de ralentización…"].trigger()
+    assert seen[1] == (opened.mine, opened.files["p75"])

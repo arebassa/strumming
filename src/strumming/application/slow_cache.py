@@ -8,8 +8,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Optional
 
+from ..domain import quality as Q
 from ..domain.projects import project_of
-from ..domain.slow_cache import UNKNOWN, is_obsolete, parse_name, state_of
+from ..domain.slow_cache import UNKNOWN, VALID, is_obsolete, parse_name, state_of
 from .ports import RenderOrigins
 from .slow_video import SlowVideo
 
@@ -26,6 +27,7 @@ class CachedRender:
     state: str = UNKNOWN                # vale, cambiado, falta o sin datos (ver `domain.slow_cache`)
     source: Optional[Path] = None       # el vídeo del que salió, tal como estaba al renderizarlo, si se sabe
     project: Optional[Path] = None      # la carpeta de su proyecto, si ese vídeo estaba en uno
+    of_loaded: bool = False             # ¿salió del vídeo que está abierto?
 
     @property
     def obsolete(self) -> bool:
@@ -41,15 +43,18 @@ class SlowCache:
     def __init__(self, slow_video: SlowVideo, origins: RenderOrigins):
         self.slow_video, self.origins = slow_video, origins
 
-    def renders(self, cache_dir: Optional[Path] = None, projects_root: Optional[Path] = None) -> list[CachedRender]:
+    def renders(self, cache_dir: Optional[Path] = None, projects_root: Optional[Path] = None,
+                loaded: Optional[Path] = None) -> list[CachedRender]:
         """Los vídeos ralentizados que hay ahora en la caché, con lo que se sabe de cada uno. `projects_root` es la carpeta de proyectos actual
-        (para decir el proyecto de cada vídeo). Orden: por proyecto (los que no están en ninguno, al final), por vídeo y, dentro de cada uno, de la
-        velocidad más rápida a la más lenta."""
+        (para decir el proyecto de cada vídeo) y `loaded` el vídeo abierto: los suyos se reconocen igual que hace el desplegable de velocidades (por
+        la clave de la caché), así que valen y dicen su calidad aunque se hicieran antes de anotar el origen. Orden: los del vídeo abierto, luego por
+        proyecto (los que no están en ninguno, al final), por vídeo y, dentro de cada uno, de la velocidad más rápida a la más lenta."""
         cache = self.slow_video.folder(cache_dir)
         if not cache.is_dir():
             return []
         origins = self.origins.load(cache)
         root = Path(projects_root).resolve() if projects_root else None
+        mine = loaded.resolve() if loaded is not None else None
         out = []
         for f in cache.glob("*.mp4"):
             try:
@@ -59,13 +64,25 @@ class SlowCache:
             video, speed = parse_name(f.name)
             origin = origins.get(f.name)
             source = Path(origin.video) if origin is not None else None
-            out.append(CachedRender(f, video, speed, st.st_size, st.st_mtime,
-                                    quality=origin.quality if origin is not None else None,
-                                    state=state_of(origin, self._now(source)),
-                                    source=source,
-                                    project=project_of(source, root) if source is not None and root is not None else None))
-        return sorted(out, key=lambda r: (r.project is None, r.project.name.lower() if r.project else "", r.video.lower(), -(r.speed or 0.0),
-                                          r.quality or "", r.path.name))
+            quality, state = (origin.quality if origin is not None else None), state_of(origin, self._now(source))
+            of_loaded = source is not None and source == mine
+            q = self._made_from(loaded, speed, f.name, cache) if loaded is not None and speed is not None else None
+            if q is not None:                              # es de este vídeo, tal como está ahora: vale, lo diga o no el registro
+                quality, state, source, of_loaded = q, VALID, mine, True
+            out.append(CachedRender(f, video, speed, st.st_size, st.st_mtime, quality, state, source,
+                                    project_of(source, root) if source is not None and root is not None else None, of_loaded))
+        return sorted(out, key=lambda r: (not r.of_loaded, r.project is None, r.project.name.lower() if r.project else "", r.video.lower(),
+                                          -(r.speed or 0.0), r.quality or "", r.path.name))
+
+    def _made_from(self, video: Path, speed: float, name: str, cache: Path) -> Optional[str]:
+        """La calidad con la que ralentizar `video` a `speed` da un archivo con ese nombre, o None si ese archivo no es de este vídeo tal como está."""
+        for level in Q.LEVELS:
+            try:
+                if self.slow_video.cache_file(video, speed, cache, level).name == name:
+                    return level
+            except OSError:                                # el vídeo abierto ya no está
+                return None
+        return None
 
     @staticmethod
     def _now(source: Optional[Path]) -> Optional[tuple[int, int]]:

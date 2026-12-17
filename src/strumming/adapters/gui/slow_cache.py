@@ -2,7 +2,7 @@
 
 Ver «Vídeo ralentizado» y «Obsoleto» en CONTEXT.md. Es el caso de uso `SlowCache` con una tabla como la de «Versiones anteriores…»: una fila por vídeo
 ralentizado (proyecto, vídeo, velocidad, calidad, tamaño, fecha y estado), el total y la ruta de lo elegido debajo, y los botones Borrar, Borrar todos,
-Borrar obsoletos y Mostrar en Finder (también con clic derecho)."""
+Borrar obsoletos y Mostrar en Finder (también con clic derecho). Los del vídeo abierto salen arriba, con un punto y otro fondo; el que suena lo dice."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -33,6 +33,8 @@ STATE = {VALID: "Vale", CHANGED: "Obsoleto · su vídeo ha cambiado", GONE: "Obs
 STATE_COLOR = {VALID: "#8fcf9a", CHANGED: "#e5a45c", GONE: "#e5a45c", UNKNOWN: "#8d919b"}      # el ámbar y el gris ya son los del tema
 REASON = {GONE: "ya no existe: el vídeo se movió o se borró", CHANGED: "el vídeo ha cambiado"}
 NO_ORIGIN = "Se hizo antes de que la app anotase de qué vídeo salía."
+LOADED_BG = "#1d2a40"                              # el fondo de los vídeos ralentizados del vídeo abierto
+LOADED_TIP = "Del vídeo que tienes abierto."
 TABLE_QSS = ("QTableWidget{background:#1b1c20;color:#e3e5ea;border:1px solid #3a3c44;border-radius:6px;}"        # el de «Versiones anteriores…»
              "QTableWidget::item:selected{background:#2f6fa8;color:#ffffff;}"
              "QHeaderView::section{background:#26272c;color:#9aa0ab;border:0;padding:4px;}")
@@ -43,18 +45,22 @@ def count(n: int, one: str, many: str) -> str:
 
 
 def open_dialog(win) -> None:
-    """Archivo ▸ «Caché de ralentización…»."""
-    SlowCacheDialog(win, bootstrap.services().slow_cache, projects_root=bootstrap.projects_root()).exec()
+    """Archivo ▸ «Caché de ralentización…»: con el vídeo abierto y el archivo que suena ahora (el del reproductor), si los hay."""
+    source = win.player.source()
+    playing = Path(source.toLocalFile()) if not source.isEmpty() else None
+    SlowCacheDialog(win, bootstrap.services().slow_cache, projects_root=bootstrap.projects_root(), loaded=win.video, playing=playing).exec()
 
 
 class SlowCacheDialog(QDialog):
-    """`cache` es el caso de uso `SlowCache`; `cache_dir` la carpeta de la caché (la del sistema si no se dice) y `projects_root` la carpeta de
-    proyectos (para decir el proyecto de cada vídeo)."""
+    """`cache` es el caso de uso `SlowCache`; `cache_dir` la carpeta de la caché (la del sistema si no se dice), `projects_root` la carpeta de
+    proyectos (para decir el proyecto de cada vídeo), `loaded` el vídeo abierto y `playing` el archivo que suena ahora."""
 
-    def __init__(self, parent, cache: SlowCache, cache_dir: Optional[Path] = None, projects_root: Optional[Path] = None):
+    def __init__(self, parent, cache: SlowCache, cache_dir: Optional[Path] = None, projects_root: Optional[Path] = None,
+                 loaded: Optional[Path] = None, playing: Optional[Path] = None):
         super().__init__(parent)
         self.setWindowTitle(TITLE)
         self.cache, self.cache_dir, self.projects_root, self.shown = cache, cache_dir, projects_root, []
+        self.loaded, self.playing = loaded, playing
         t = self.table = QTableWidget(0, len(HEADERS))
         t.setHorizontalHeaderLabels(HEADERS)
         t.setSelectionBehavior(QAbstractItemView.SelectRows); t.setSelectionMode(QAbstractItemView.ExtendedSelection)
@@ -83,18 +89,23 @@ class SlowCacheDialog(QDialog):
         self.refresh()
 
     # ------------------------------------------------------------------ la lista
+    def is_playing(self, r: CachedRender) -> bool:
+        """¿Es el archivo que suena ahora?"""
+        return self.playing is not None and r.path.resolve() == self.playing.resolve()
+
     def cells(self, r: CachedRender) -> list[str]:
-        return [r.project.name if r.project is not None else NONE, r.video, speed_pct(r.speed) if r.speed is not None else NONE,
-                Q.LABELS.get(r.quality, r.quality) if r.quality else NONE, finder.size_text(r.size),
-                datetime.fromtimestamp(r.when).strftime(DATE), STATE[r.state]]
+        return [r.project.name if r.project is not None else NONE, ("● " if r.of_loaded else "") + r.video,
+                speed_pct(r.speed) if r.speed is not None else NONE, Q.LABELS.get(r.quality, r.quality) if r.quality else NONE,
+                finder.size_text(r.size), datetime.fromtimestamp(r.when).strftime(DATE),
+                STATE[r.state] + (" · suena ahora" if self.is_playing(r) else "")]
 
     def refresh(self) -> None:
         """Vuelve a leer la caché y la enseña; queda elegida la primera fila (como en «Versiones anteriores…»), así «Borrar» y la ruta se ven desde el principio."""
-        self.shown = self.cache.renders(self.cache_dir, self.projects_root)
+        self.shown = self.cache.renders(self.cache_dir, self.projects_root, self.loaded)
         t = self.table
         t.setRowCount(len(self.shown))
         for i, r in enumerate(self.shown):
-            tip = str(r.source) if r.source is not None else NO_ORIGIN
+            tip = (str(r.source) if r.source is not None else NO_ORIGIN) + (f"\n{LOADED_TIP}" if r.of_loaded else "")
             for c, text in enumerate(self.cells(r)):
                 item = QTableWidgetItem(text)
                 item.setToolTip(tip)
@@ -102,6 +113,8 @@ class SlowCacheDialog(QDialog):
                     item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                 if c == STATE_COL:
                     item.setForeground(QBrush(QColor(STATE_COLOR[r.state])))
+                if r.of_loaded:
+                    item.setBackground(QBrush(QColor(LOADED_BG)))
                 t.setItem(i, c, item)
         self.total.setText(self.total_text())
         if self.shown:

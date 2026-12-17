@@ -374,3 +374,72 @@ def test_clearing_the_whole_cache_as_before_leaves_a_registry_that_lists_nothing
     note(v, put(v, cache, 0.5))
     assert SlowVideo.clear_cache(cache) == 1
     assert cache_uc().renders(cache) == []
+
+
+# ================================================================ fase 3: el vídeo abierto
+def rows_by_speed(cache, root, loaded):
+    return {(r.video, r.speed, r.quality): r for r in cache_uc().renders(cache, root, loaded)}
+
+
+def test_the_renders_of_the_open_video_are_recognised_by_their_key_even_if_made_before_the_registry(tmp_path):
+    cache, root = tmp_path / "cache", tmp_path / "Proyectos"
+    mine = video_in(root / "Quan somrius", "Quan somrius.mov")
+    put(mine, cache, 0.6, quality=Q.MAX); put(mine, cache, 0.6, quality=Q.BALANCED); put(mine, cache, 0.75, quality=Q.FAST)   # nada anotado
+    rows = rows_by_speed(cache, root, mine)
+    assert set(rows) == {("Quan somrius", 0.6, Q.MAX), ("Quan somrius", 0.6, Q.BALANCED), ("Quan somrius", 0.75, Q.FAST)}
+    assert all(r.of_loaded and r.state == VALID and not r.obsolete and r.project.name == "Quan somrius" and r.source == mine.resolve()
+               for r in rows.values())
+
+
+def test_a_render_of_another_video_with_the_same_name_is_not_the_open_ones(tmp_path):
+    cache = tmp_path / "cache"
+    mine, other = video_in(tmp_path / "a", "Toma.mp4"), video_in(tmp_path / "b", "Toma.mp4", size=200)
+    put(mine, cache, 0.5); put(other, cache, 0.6)
+    rows = rows_by_speed(cache, None, mine)
+    assert rows[("Toma", 0.5, Q.MAX)].of_loaded and not rows[("Toma", 0.6, None)].of_loaded
+    assert rows[("Toma", 0.6, None)].state == UNKNOWN
+
+
+def test_the_renders_of_the_open_video_come_first(tmp_path):
+    cache, root = tmp_path / "cache", tmp_path / "Proyectos"
+    a, z = video_in(root / "Alfa", "Alfa.mp4"), video_in(root / "Zeta", "Zeta.mp4")
+    for v in (a, z):
+        note(v, put(v, cache, 0.5))
+    put(video_in(tmp_path / "x", "Aaa.mp4"), cache, 0.5)
+    assert [r.video for r in cache_uc().renders(cache, root, z)] == ["Zeta", "Alfa", "Aaa"]
+    assert [r.video for r in cache_uc().renders(cache, root)] == ["Alfa", "Zeta", "Aaa"]
+
+
+def test_with_no_open_video_none_is_marked(tmp_path):
+    cache, v = tmp_path / "cache", video_in(tmp_path / "a")
+    note(v, put(v, cache, 0.5)); put(v, cache, 0.6)
+    assert not any(r.of_loaded for r in cache_uc().renders(cache))
+
+
+def test_a_render_noted_from_the_open_video_that_has_since_changed_still_counts_as_its_own_and_is_obsolete(tmp_path):
+    cache, v = tmp_path / "cache", video_in(tmp_path / "a")
+    note(v, put(v, cache, 0.5))
+    v.write_bytes(b"x" * 500)                                                  # el vídeo abierto cambió: la clave de ahora ya no es la suya
+    r = only_loaded(cache, v)
+    assert r.of_loaded and r.state == CHANGED and r.obsolete
+
+
+def only_loaded(cache, loaded):
+    rows = cache_uc().renders(cache, None, loaded)
+    assert len(rows) == 1
+    return rows[0]
+
+
+def test_an_open_video_that_is_no_longer_there_does_not_break_the_list(tmp_path):
+    cache, v = tmp_path / "cache", video_in(tmp_path / "a")
+    put(v, cache, 0.5)
+    v.unlink()
+    r = only_loaded(cache, v)
+    assert not r.of_loaded and r.state == UNKNOWN
+
+
+def test_the_open_video_given_with_a_link_or_a_relative_spelling_is_recognised(tmp_path):
+    cache, v = tmp_path / "cache", video_in(tmp_path / "real", "Toma.mp4")
+    link_dir = tmp_path / "enlace"; link_dir.symlink_to(v.parent)
+    put(v, cache, 0.5)
+    assert only_loaded(cache, link_dir / "Toma.mp4").of_loaded                 # la clave usa la ruta real, igual que el desplegable
