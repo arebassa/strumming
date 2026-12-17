@@ -106,6 +106,14 @@ _Avoid_: Ensayo, modo lento
 Velocidad fija dentro de una subida progresiva de la Práctica (p. ej. 70 %), que se repite un número de vueltas antes de pasar al siguiente. Una vuelta es una pasada por el bucle marcado o, si no hay bucle, por la canción entera.
 _Avoid_: Paso, nivel, etapa
 
+**Vídeo ralentizado**:
+El fichero que Ralentizar genera al renderizar un vídeo a otra velocidad, con una calidad de procesado. Vive en la caché del sistema (no en el proyecto ni en el paquete), para no repetir el trabajo, y recuerda de qué vídeo salió.
+_Avoid_: Versión (una **Versión anterior** es otra cosa), copia, render, temporal
+
+**Obsoleto**:
+Vídeo ralentizado cuyo vídeo original ya no es el mismo (cambió de tamaño o de fecha) o ya no está donde estaba (movido, renombrado o borrado): solo ocupa espacio. Los vídeos ralentizados que se hicieron antes de que la app anotase su origen no se pueden juzgar y se dicen «sin datos»; los demás, mientras su original siga igual, «valen».
+_Avoid_: Huérfano, caducado, antiguo (no depende de la edad)
+
 **Velocidad en caché**:
 Velocidad a la que el vídeo abierto ya está renderizado, con la calidad de procesado actual: cambiar a ella es inmediato, mientras que cualquier otra obliga a renderizarla antes en Ralentizar (una **Tarea larga**). La pastilla de velocidad las ofrece en un desplegable, junto a 100 % (el original, que no necesita render); al elegir una, el vídeo sigue sonando o en pausa, como estaba, desde el mismo punto de la canción.
 _Avoid_: Velocidad cacheada, velocidad guardada, velocidad aplicada (la aplicada es la que suena ahora, esté o no en caché)
