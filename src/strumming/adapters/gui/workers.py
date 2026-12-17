@@ -116,9 +116,9 @@ class TrimWorker(QThread):
     done = Signal(object)
     failed = Signal(str)
 
-    def __init__(self, video, kept, services, parent=None):
+    def __init__(self, video, kept, services, out=None, parent=None):
         super().__init__(parent)
-        self.video, self.kept, self.services = video, kept, services
+        self.video, self.kept, self.services, self.out = video, kept, services, out
         self._cancel = threading.Event()
 
     def cancel(self):
@@ -127,7 +127,7 @@ class TrimWorker(QThread):
     def run(self):
         from ...application.errors import Cancelled
         try:
-            out = self.services.trim.run(self.video, self.kept, progress=lambda f, m: self.progress.emit(m, f), cancel=self._cancel)
+            out = self.services.trim.run(self.video, self.kept, progress=lambda f, m: self.progress.emit(m, f), cancel=self._cancel, out=self.out)
             if not self._cancel.is_set():
                 self.done.emit(out)
         except Cancelled:

@@ -61,3 +61,45 @@ def test_progress_goes_up_to_done_and_cancel_leaves_no_files(clip, tmp_path):
 def test_nothing_to_keep_is_refused(clip):
     with pytest.raises(ValueError):
         bs.services().trim.run(clip, [(1.0, 1.1)])
+
+
+def test_the_chosen_name_and_folder_are_used_and_the_original_stays_untouched(clip, tmp_path):
+    other = tmp_path / "Para enviar"; other.mkdir()
+    before = sha(clip)
+    out = bs.services().trim.run(clip, [(0.5, 2.5)], out=other / "Toma buena")        # sin extensión: lleva la del original
+    assert out == other / "Toma buena.mp4" and out.exists() and sha(clip) == before
+    assert not list(tmp_path.glob("Quan recortado*")) and not list(other.glob("*.part*"))
+    assert abs(stream_durations(out)["v"] - 2.0) < 0.12
+
+
+def test_it_never_takes_the_place_of_the_original_nor_of_a_name_that_has_analysis(clip, tmp_path):
+    t, before = bs.services().trim, sha(clip)
+    with pytest.raises(ValueError, match="original"):
+        t.run(clip, [(0.0, 2.0)], out=clip)
+    if (tmp_path / "quan.MP4").exists():                                              # macOS no distingue mayúsculas: es el mismo fichero
+        with pytest.raises(ValueError, match="original"):
+            t.run(clip, [(0.0, 2.0)], out=tmp_path / "quan.MP4")
+    owner = tmp_path / "Tiene análisis.mp4"
+    bs.services().repository.location(owner).write_text("{}")                          # solo el análisis, sin el vídeo: el nombre ya está cogido
+    with pytest.raises(ValueError, match="análisis"):
+        t.run(clip, [(0.0, 2.0)], out=owner)
+    assert sha(clip) == before and not owner.exists() and not list(tmp_path.glob("*.part*"))
+
+
+def test_it_replaces_another_video_only_when_everything_goes_well(clip, tmp_path):
+    t = bs.services().trim
+    old = tmp_path / "Viejo.mp4"; old.write_bytes(b"viejo")
+    ev = threading.Event(); ev.set()
+    with pytest.raises(Cancelled):
+        t.run(clip, [(0.0, 3.0)], cancel=ev, out=old)
+    assert old.read_bytes() == b"viejo" and not list(tmp_path.glob("*.part*"))        # cancelado: el que había sigue igual
+    assert t.run(clip, [(0.0, 2.0)], out=old) == old
+    assert old.read_bytes() != b"viejo" and abs(stream_durations(old)["v"] - 2.0) < 0.12
+
+
+def test_the_suggestion_skips_names_taken_by_a_video_or_by_an_analysis(clip, tmp_path):
+    t = bs.services().trim
+    assert t.suggested_path(clip) == tmp_path / "Quan recortado.mp4"
+    bs.services().repository.location(tmp_path / "Quan recortado.mp4").write_text("{}")
+    assert t.suggested_path(clip) == tmp_path / "Quan recortado 2.mp4"
+    assert t.resolve(clip, tmp_path / "Toma") == tmp_path / "Toma.mp4" and t.output_problem(clip, tmp_path / "Toma.mp4") is None

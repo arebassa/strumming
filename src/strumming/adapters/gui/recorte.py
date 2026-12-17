@@ -2,7 +2,7 @@
 mientras haya recortes sin aplicar y generar el vídeo recortado. Ver «Recorte» en CONTEXT.md y el PRD 0013.
 
 Las reglas (mínimo de segmento, unir, rangos que se conservan, deshacer) están en `domain/cuts.py`; aquí solo se conectan con la ventana, la
-línea de tiempo y el panel. Las preguntas (`confirm_discard`, `confirm_fresh_start`) se pueden sustituir en las pruebas."""
+línea de tiempo y el panel. Las preguntas (`confirm_discard`, `choose_output`) se pueden sustituir en las pruebas."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -10,11 +10,10 @@ from typing import Optional
 
 from PySide6.QtCore import QObject
 from PySide6.QtMultimedia import QMediaPlayer
-from PySide6.QtWidgets import QMenu, QMessageBox
+from PySide6.QtWidgets import QFileDialog, QMenu, QMessageBox
 
 from ... import bootstrap
-from ...domain.cuts import CutList
-from . import finder
+from ...domain.cuts import CONTAINERS, CutList, container_of
 from .modes import DEFAULT_MODE
 from .recorte_panel import REMOVE, RESTORE
 from .workers import TrimWorker
@@ -30,6 +29,8 @@ class CutsController(QObject):
         self.win, self.panel = win, win.recorte_panel
         self.cuts: Optional[CutList] = None
         self.worker: Optional[TrimWorker] = None
+        self._source: Optional[Path] = None      # el vídeo que se exporta, y si tenía análisis (lo dice el mensaje del final)
+        self._source_analysed = False
         p = self.panel
         p.splitRequested.connect(self.split); p.toggleRequested.connect(self.toggle); p.applyRequested.connect(self.apply)
 
@@ -92,16 +93,26 @@ class CutsController(QObject):
                                  QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         return r == QMessageBox.Yes
 
-    def confirm_create(self, out: Path, has_analysis: bool) -> bool:
-        """Diálogo corto antes de generar: el nombre y dónde se guarda (y, si el vídeo ya tenía análisis, que el nuevo empieza sin él)."""
-        text = f"Se creará «{out.name}» en {finder.pretty(out.parent)}.\nEl original no se toca."
-        if has_analysis:
-            text += "\n\nEl vídeo recortado empieza sin análisis; el análisis de este vídeo no se toca."
-        box = QMessageBox(QMessageBox.Question, "Crear vídeo recortado", text, parent=self.win)
-        ok = box.addButton("Crear vídeo", QMessageBox.AcceptRole); box.addButton("Cancelar", QMessageBox.RejectRole)
-        box.setDefaultButton(ok)
-        box.exec()
-        return box.clickedButton() is ok
+    def _filter(self) -> str:
+        """Los contenedores que admite el recortado, con el del original el primero (el panel de macOS usa el primero con un nombre sin extensión)."""
+        first = container_of(self.win.video).lower()
+        return "Vídeo (" + " ".join("*" + e for e in (first, *[c for c in CONTAINERS if c != first])) + ")"
+
+    def choose_output(self) -> Optional[Path]:
+        """El panel «Guardar como…» del vídeo recortado: empieza en la carpeta del original con «<vídeo> recortado.<ext>». Si lo elegido no vale (el original,
+        un nombre que ya tiene análisis) lo dice y vuelve a preguntar. None si se cancela. Se puede sustituir en las pruebas."""
+        w, trim = self.win, bootstrap.services().trim
+        start = trim.suggested_path(w.video)
+        while True:
+            path, _ = QFileDialog.getSaveFileName(w, "Exportar el vídeo recortado", str(start), self._filter())
+            if not path:
+                return None
+            out = trim.resolve(w.video, Path(path))
+            problem = trim.output_problem(w.video, out)
+            if problem is None:
+                return out
+            QMessageBox.warning(w, "Strumming", problem)
+            start = out
 
     JUMP_EPS = 0.02          # s: el salto cae un poco dentro del segmento conservado (el reproductor redondea a milisegundos)
 
@@ -295,10 +306,12 @@ class CutsController(QObject):
         w, c = self.win, self.cuts
         if c is None or not c.can_apply() or self.worker is not None or w.video is None or w._worker is not None:
             return
-        has_analysis = w.analysis is not None or bootstrap.services().projects.has_sidecar(w.video)
-        if not self.confirm_create(bootstrap.services().trim.output_path(w.video), has_analysis):
+        out = self.choose_output()
+        if out is None:
             return
-        worker = TrimWorker(w.video, c.kept(), bootstrap.services())
+        self._source = w.video                                  # para el mensaje del final: al abrir el recortado, `w.video` ya es otro
+        self._source_analysed = w.analysis is not None or bootstrap.services().projects.has_sidecar(w.video)
+        worker = TrimWorker(w.video, c.kept(), bootstrap.services(), out=out)
         worker.progress.connect(lambda m, f: (w.status.setText(m), w.tasks.progress(m, f)))
         worker.done.connect(self._applied)
         worker.failed.connect(self._apply_failed)
@@ -323,7 +336,8 @@ class CutsController(QObject):
         w.timeline.set_cuts(None)
         w.set_workmode(DEFAULT_MODE)                          # sin cortes pendientes: ya se puede trabajar; el vídeo nuevo empieza de cero
         w.projects.request_open(path)
-        w.status.setText(f"Vídeo recortado: {path.name}")
+        note = f" · empieza sin análisis; el de «{self._source.name}» no se toca" if self._source_analysed and self._source else ""
+        w.status.setText(f"Vídeo recortado: {path.name}{note}")
 
     def cancel(self) -> None:
         w, worker = self.win, self.worker

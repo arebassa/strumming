@@ -24,15 +24,40 @@ class Segment:
         return self.end - self.start
 
 
+def container_of(video: Path) -> str:
+    """La extensión del vídeo recortado: la del original si es mov, mp4 o m4v; si no, mp4."""
+    suffix = Path(video).suffix
+    return suffix if suffix.lower() in CONTAINERS else ".mp4"
+
+
 def trimmed_path(video: Path, exists: Callable[[Path], bool]) -> Path:
-    """Dónde se guarda el vídeo recortado: junto al original, «<nombre> recortado.<ext>» (o «recortado 2»…). Mismo contenedor si es mov/mp4/m4v; si no, mp4."""
+    """Lo que se propone al exportar el recorte: junto al original, «<nombre> recortado.<ext>» (o «recortado 2»… si ya está cogido)."""
     video = Path(video)
-    ext = video.suffix if video.suffix.lower() in CONTAINERS else ".mp4"
+    ext = container_of(video)
     p, i = video.with_name(f"{video.stem} {TRIMMED}{ext}"), 2
     while exists(p):
         p = video.with_name(f"{video.stem} {TRIMMED} {i}{ext}")
         i += 1
     return p
+
+
+def trimmed_output(video: Path, chosen: Path) -> Path:
+    """El fichero que se crea con el nombre que eligió la persona. Si no acaba en mov, mp4 o m4v se le añade el contenedor del original (o mp4),
+    sin quitar nada de lo escrito («Toma 2.1» pasa a «Toma 2.1.mp4»)."""
+    chosen = Path(chosen)
+    if chosen.suffix.lower() in CONTAINERS:
+        return chosen
+    return chosen.with_name(chosen.name.rstrip(" .") + container_of(video))
+
+
+def output_problem(name: str, is_original: bool, has_analysis: bool) -> Optional[str]:
+    """Por qué el vídeo recortado no puede llevar ese nombre (None si puede). El original no se toca, y un nombre que ya tiene análisis se lo
+    quedaría el vídeo nuevo, que empieza de cero. Reemplazar otro vídeo cualquiera sí se puede (lo confirma el panel de guardar)."""
+    if is_original:
+        return "No se puede guardar encima del vídeo original. Elige otro nombre."
+    if has_analysis:
+        return f"Ya hay un análisis guardado con el nombre «{name}», y el vídeo recortado empieza de cero. Elige otro nombre."
+    return None
 
 
 class CutList:

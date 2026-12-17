@@ -1,7 +1,7 @@
 """Recorte: reglas puras de segmentos (dividir, eliminar, restaurar, unir, rangos conservados, deshacer) y nombre del vídeo recortado."""
 from pathlib import Path
 
-from strumming.domain.cuts import MIN_SEGMENT, CutList, trimmed_path
+from strumming.domain.cuts import MIN_SEGMENT, CutList, container_of, output_problem, trimmed_output, trimmed_path
 
 
 def bounds(c):
@@ -115,6 +115,30 @@ def test_trimmed_path_is_next_to_the_original_numbered_and_keeps_the_container()
     taken |= {Path("/v/Quan recortado.MOV"), Path("/v/Quan recortado 2.MOV")}
     assert trimmed_path(Path("/v/Quan.MOV"), taken.__contains__) == Path("/v/Quan recortado 3.MOV")
     assert trimmed_path(Path("/v/clip.mkv"), set().__contains__) == Path("/v/clip recortado.mp4")    # otros contenedores → mp4
+
+
+def test_the_container_is_the_originals_when_it_is_mov_mp4_or_m4v_and_mp4_otherwise():
+    assert container_of(Path("/v/Quan.MOV")) == ".MOV" and container_of(Path("/v/a.m4v")) == ".m4v"
+    assert container_of(Path("/v/clip.mkv")) == ".mp4" and container_of(Path("/v/sin extension")) == ".mp4"
+
+
+def test_a_chosen_name_gets_the_container_only_when_it_has_none_and_keeps_what_was_written():
+    mov, mkv = Path("/v/Quan.MOV"), Path("/v/clip.mkv")
+    assert trimmed_output(mov, Path("/x/Toma")) == Path("/x/Toma.MOV")                 # sin extensión: la del original
+    assert trimmed_output(mkv, Path("/x/Toma")) == Path("/x/Toma.mp4")                 # un contenedor raro: mp4
+    assert trimmed_output(mov, Path("/x/Toma.mp4")) == Path("/x/Toma.mp4")             # lo que se escribe y vale se respeta
+    assert trimmed_output(mov, Path("/x/Toma.M4V")) == Path("/x/Toma.M4V")
+    assert trimmed_output(mov, Path("/x/Toma 2.1")) == Path("/x/Toma 2.1.MOV")         # un punto en el nombre no es una extensión
+    assert trimmed_output(mov, Path("/x/clip.avi")) == Path("/x/clip.avi.MOV")         # ni una que no sea de vídeo de aquí: no se pierde lo escrito
+    assert trimmed_output(mov, Path("/x/Toma .")) == Path("/x/Toma.MOV")               # sin espacios ni puntos sobrantes antes de la extensión
+
+
+def test_the_trimmed_video_cannot_take_the_original_nor_a_name_that_has_analysis():
+    assert output_problem("Toma.mp4", False, False) is None                            # reemplazar otro vídeo cualquiera lo confirma el panel de guardar
+    assert "original" in output_problem("Quan.MOV", True, False)
+    msg = output_problem("Toma.mp4", False, True)
+    assert "«Toma.mp4»" in msg and "análisis" in msg and "Elige otro nombre" in msg
+    assert "original" in output_problem("Quan.MOV", True, True)                        # si coinciden, manda el original
 
 
 def test_jump_from_tells_where_to_skip_to_while_previewing():
