@@ -38,8 +38,10 @@ def video_in(folder, name="Toma.mp4", size=100):
 
 
 def put(video, cache, speed, size=10, quality=None):
+    """Deja en la caché un vídeo ralentizado falso que PESA `size` bytes (un archivo hueco: no ocupa disco de verdad)."""
     f = bootstrap.services().slow_video.cache_file(video, speed, cache, quality) if quality else bootstrap.services().slow_video.cache_file(video, speed, cache)
-    f.write_bytes(b"x" * size)
+    with open(f, "wb") as fh:
+        fh.truncate(size)
     return f
 
 
