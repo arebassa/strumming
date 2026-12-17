@@ -47,7 +47,8 @@ _Avoid_: Parte, segmento, bloque, tramo de acorde
 
 **Proyecto**:
 Carpeta de una canción que reúne su vídeo y su análisis (el `.strum.json`). Viven todos dentro de la carpeta de proyectos que se elige en los ajustes. Al abrir un vídeo nuevo —fuera de esa carpeta y sin análisis al lado— la app ofrece crear el proyecto, copiando el vídeo (por defecto) o moviéndolo; si el usuario elige «Abrir sin proyecto» el vídeo se abre como siempre, con su análisis al lado. Un vídeo que ya está en un proyecto, o que ya tiene análisis al lado, se abre sin preguntar.
-_Avoid_: Biblioteca, carpeta de canción
+«Nuevo proyecto…» crea un proyecto a propósito a partir de un vídeo cualquiera, también uno que ya tiene proyecto: lleva su propia copia del vídeo y el nombre que se elija (el mismo para la carpeta y el vídeo), que no puede ser el de otro proyecto, y empieza siempre de cero, sin análisis. Así una canción puede tener varios proyectos, independientes entre sí; sirve para volver a analizar sin tocar el trabajo hecho.
+_Avoid_: Biblioteca, carpeta de canción, duplicado (el proyecto nuevo no queda ligado al que lo originó), versión (una **Versión anterior** es otra cosa: la copia de seguridad automática dentro de un mismo proyecto)
 
 **Versión anterior**:
 Copia de seguridad del análisis de una canción que la app guarda sola mientras se edita (como mucho una cada 2 minutos, y siempre que un cambio haría perder trabajo; se conservan las últimas 60) o justo antes de restaurar otra. Se pueden ver, restaurar (la versión actual se guarda antes, así que restaurar se puede deshacer) y borrar. En un proyecto viven dentro de su carpeta; empiezan de cero al crearlo.

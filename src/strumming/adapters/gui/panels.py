@@ -422,7 +422,7 @@ class TopBar(QFrame):
     def __init__(self, modes, overlay_cfg):
         super().__init__()
         self.setObjectName("topbar"); self.setFixedHeight(50)
-        self.btn_open = icon_button("open", "Abrir vídeo… (⌘O)")
+        self.btn_open = icon_button("open", "Abrir… (⌘O)")
         self.btn_undo_icon = icon_button("undo", "Deshacer (⌘Z)")
         self.btn_redo_icon = icon_button("redo", "Rehacer (⇧⌘Z)")
         self.chk_overlay = icon_button("metro", "Metrónomo visual sobre el vídeo", True); self.chk_overlay.setChecked(overlay_cfg.enabled)

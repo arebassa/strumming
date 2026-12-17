@@ -40,7 +40,7 @@ def test_menu_bar_has_the_usual_menus_and_items(tmp_path):
     ms = menus(w)
     assert list(ms) == ["Archivo", "Edición", "Modo", "Visualización", "Reproducción", "Ventana", "Ayuda"]
     texts = {t: [a.text() for a in m.actions() if not a.isSeparator()] for t, m in ms.items()}
-    assert "Abrir vídeo…" in texts["Archivo"] and "Exportar vídeo con la superposición…" in texts["Archivo"] and "Abrir reciente" in texts["Archivo"]
+    assert "Abrir…" in texts["Archivo"] and "Exportar vídeo con la superposición…" in texts["Archivo"] and "Abrir reciente" in texts["Archivo"]
     assert "Deshacer" in texts["Edición"][0] and "Rehacer" in texts["Edición"][1]
     assert texts["Modo"] == [label for _k, label in WORK_MODES]
     assert {"Metrónomo visual", "Acordes sobre el vídeo", "Ajustes de la superposición…"} <= set(texts["Visualización"])
