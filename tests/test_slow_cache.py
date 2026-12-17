@@ -9,7 +9,6 @@ import pytest
 from strumming import bootstrap
 from strumming.adapters.render_origins import FILE, JsonRenderOrigins
 from strumming.application.errors import Cancelled
-from strumming.application.slow_cache import SlowCache
 from strumming.application.slow_video import SlowVideo
 from strumming.domain import quality as Q
 from strumming.domain.slow_cache import (CHANGED, GONE, UNKNOWN, VALID, Origin, is_obsolete, parse_name, render_name, state_of)
