@@ -71,6 +71,39 @@ class Projects:
             raise ProjectError("No hay espacio en el disco para copiar el vídeo. Libera espacio o elige «Mover».")
         return self._transfer(None, [(video, dest)], move, dest)
 
+    # ---------- «Nuevo proyecto…»: un proyecto de cero con el nombre elegido ----------
+    def name_problem(self, root: Path, name: str):
+        """Por qué ese nombre no vale para un proyecto nuevo (vacío, no válido o ya usado), o None si vale."""
+        bad = P.name_problem(name)
+        if bad:
+            return bad
+        if self.files.exists(Path(root) / P.clean_name(name)):
+            return "Ya existe un proyecto con ese nombre."
+        return None
+
+    def can_move_new(self, video: Path, root: Path) -> bool:
+        return P.can_move(self.has_sidecar(video), P.is_in_project(video, root))
+
+    def plan_new(self, video: Path, root: Path, name: str) -> ProjectPlan:
+        video, root, name = Path(video), Path(root), P.clean_name(name)
+        folder = root / name
+        return ProjectPlan(folder, folder / (name + video.suffix), self.files.size(video), self.files.free_bytes(root), self.has_sidecar(video))
+
+    def create_new(self, video: Path, root: Path, name: str, move: bool = False) -> Path:
+        """Crea un proyecto de cero llamado `name` con el vídeo (copiado, o movido si es un vídeo nuevo) y devuelve su ruta dentro.
+
+        Nunca lleva ningún análisis. Se niega si el nombre no vale o ya existe, o si se pide mover un vídeo con análisis o de otro proyecto."""
+        video = Path(video)
+        problem = self.name_problem(root, name)
+        if problem:
+            raise ProjectError(problem)
+        if move and not self.can_move_new(video, root):
+            raise ProjectError("Un vídeo con análisis o que ya está en un proyecto solo se puede copiar.")
+        plan = self.plan_new(video, root, name)
+        if not move and not plan.fits:
+            raise ProjectError("No hay espacio en el disco para copiar el vídeo. Libera espacio o elige «Mover».")
+        return self._transfer(plan.folder, [(video, plan.video)], move, plan.video)
+
     def _transfer(self, folder, pairs, move: bool, result: Path) -> Path:
         """Copia o mueve cada (origen, destino); si falla algo, deshace lo hecho (y borra la carpeta si la creó él)."""
         done: list[tuple[Path, Path]] = []

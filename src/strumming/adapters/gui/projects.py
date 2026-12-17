@@ -2,6 +2,7 @@
 Ver «Proyecto» y «Versión anterior» en CONTEXT.md y el PRD 0012."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -12,9 +13,19 @@ from PySide6.QtWidgets import (QApplication, QDialog, QFileDialog, QHBoxLayout, 
 from ... import bootstrap
 from ...application.errors import ProjectError
 from ...domain.projects import VIDEO_EXTS, default_root
-from . import finder
+from . import diagnostics, finder
 from .settings_dialog import SettingsDialog
 from .workers import PackageWorker
+
+
+@dataclass
+class NewProject:
+    """Lo que el diálogo necesita saber para funcionar en modo «Nuevo proyecto…» (ver el PRD 0015)."""
+    name: str                                            # nombre propuesto (el del vídeo)
+    check: Callable[[Path, str], Optional[str]]          # (carpeta de proyectos, nombre) -> por qué no vale, o None
+    has_analysis: bool = False                           # el vídeo ya tiene análisis (al lado o por estar en un proyecto)
+    can_move: bool = True
+    blocked: Optional[str] = None                        # motivo por el que no se puede crear (p. ej. vídeo solo en iCloud)
 
 
 class CreateProjectDialog(QDialog):
@@ -22,13 +33,22 @@ class CreateProjectDialog(QDialog):
 
     `plan_for(carpeta de proyectos) -> ProjectPlan`; `choose_root(actual) -> carpeta | None` abre el selector de «Cambiar carpeta…»."""
 
-    def __init__(self, video: Path, root: Path, plan_for: Callable, choose_root: Callable, parent=None):
+    def __init__(self, video: Path, root: Path, plan_for: Callable, choose_root: Callable, parent=None, new: Optional[NewProject] = None):
         super().__init__(parent)
-        self.setWindowTitle("Crear proyecto")
+        self.new = new
+        self.setWindowTitle("Nuevo proyecto" if new else "Crear proyecto")
         self.root, self._plan_for, self._choose = Path(root), plan_for, choose_root
-        t = QLabel(f"<b>«{video.name}» es un vídeo nuevo</b>"); t.setStyleSheet("font-size:15px")
-        q = QLabel("¿Quieres crear un proyecto para esta canción? Reúne el vídeo y su análisis (acordes, secciones, letra) en una carpeta.")
+        if new:      # en modo «Nuevo» `plan_for(carpeta, nombre)`; el nombre se elige y nunca se numera solo
+            t = QLabel(f"<b>Nuevo proyecto con «{video.name}»</b>")
+            q = QLabel("Se crea un proyecto con su propia copia del vídeo y empieza de cero, sin análisis.")
+        else:
+            t = QLabel(f"<b>«{video.name}» es un vídeo nuevo</b>")
+            q = QLabel("¿Quieres crear un proyecto para esta canción? Reúne el vídeo y su análisis (acordes, secciones, letra) en una carpeta.")
+        t.setStyleSheet("font-size:15px")
         q.setWordWrap(True); q.setObjectName("muted")
+        self.name_edit = QLineEdit(new.name if new else ""); self.name_head = QLabel("NOMBRE"); self.name_head.setObjectName("sect")
+        self.notice = QLabel("Este vídeo ya tiene análisis. El proyecto nuevo empezará de cero: no se lleva ninguno.")
+        self.notice.setWordWrap(True); self.notice.setStyleSheet("color:#e5a45c")
         head = QLabel("SE CREARÁ EN"); head.setObjectName("sect")
         self.dest = QLineEdit(); self.dest.setReadOnly(True)
         self.btn_folder = QPushButton("Cambiar carpeta…")
@@ -36,17 +56,24 @@ class CreateProjectDialog(QDialog):
         self.copy, self.move = QRadioButton(), QRadioButton("Mover el vídeo — no se duplica, deja de estar donde está")
         self.copy.setChecked(True)
         self.warning = QLabel(); self.warning.setWordWrap(True); self.warning.setStyleSheet("color:#e5a45c")
-        self.btn_skip, self.btn_create = QPushButton("Abrir sin proyecto"), QPushButton("Crear proyecto")
+        self.btn_skip, self.btn_create = QPushButton("Cancelar" if new else "Abrir sin proyecto"), QPushButton("Crear proyecto")
         self.btn_create.setDefault(True)
         bottom = QHBoxLayout(); bottom.addStretch(); bottom.addWidget(self.btn_skip); bottom.addWidget(self.btn_create)
         lay = QVBoxLayout(self); lay.setContentsMargins(20, 16, 20, 16); lay.setSpacing(8)
         for w in (t, q):
             lay.addWidget(w)
+        if new:
+            lay.addSpacing(6); lay.addWidget(self.name_head); lay.addWidget(self.name_edit)
+            self.notice.setVisible(new.has_analysis)
+            lay.addWidget(self.notice)
         lay.addSpacing(6); lay.addWidget(head); lay.addLayout(row); lay.addSpacing(4)
         lay.addWidget(self.copy); lay.addWidget(self.move); lay.addWidget(self.warning); lay.addSpacing(8); lay.addLayout(bottom)
         self.btn_skip.clicked.connect(self.reject); self.btn_create.clicked.connect(self.accept)
         self.btn_folder.clicked.connect(self.change_folder)
         self.copy.toggled.connect(self._refresh)
+        self.name_edit.textChanged.connect(self._refresh)
+        if new and not new.can_move:
+            self.move.setEnabled(False)
         self.setMinimumWidth(540)
         self._refresh()
 
@@ -60,15 +87,27 @@ class CreateProjectDialog(QDialog):
             self.root = Path(p)
             self._refresh()
 
-    def _refresh(self) -> None:
-        plan = self._plan_for(self.root)
+    @property
+    def project_name(self) -> str:
+        return self.name_edit.text().strip()
+
+    def _refresh(self, *_) -> None:
+        plan = self._plan_for(self.root, self.project_name) if self.new else self._plan_for(self.root)
         self.plan = plan
         self.dest.setText(finder.pretty(plan.folder)); self.dest.setToolTip(str(plan.folder))
         self.copy.setText(f"Copiar el vídeo ({finder.size_text(plan.size)}) — el original no se toca")
         blocked = self.copy.isChecked() and not plan.fits
-        self.warning.setText(f"No hay espacio para copiar el vídeo ({finder.size_text(plan.size)}; libres {finder.size_text(plan.free)}). "
-                             "Elige «Mover» o cambia de carpeta." if blocked else "")
-        self.btn_create.setEnabled(not blocked)
+        msgs = []
+        if blocked:
+            msgs.append(f"No hay espacio para copiar el vídeo ({finder.size_text(plan.size)}; libres {finder.size_text(plan.free)}). "
+                        + ("Cambia de carpeta." if self.new and not self.new.can_move else "Elige «Mover» o cambia de carpeta."))
+        problem = self.new.check(self.root, self.project_name) if self.new else None
+        if problem:
+            msgs.append(problem)
+        if self.new and self.new.blocked:
+            msgs.append(self.new.blocked)
+        self.warning.setText("\n".join(msgs))
+        self.btn_create.setEnabled(not blocked and not problem and not (self.new and self.new.blocked))
 
 
 class ProjectsController:
@@ -108,6 +147,68 @@ class ProjectsController:
         if dlg.exec() != QDialog.Accepted:
             return None
         return dlg.root, dlg.move_video
+
+    # ---------- «Nuevo proyecto…» (PRD 0015) ----------
+    def choose_video(self) -> Optional[Path]:
+        """Selector de vídeo de «Nuevo proyecto…»: arranca en el vídeo abierto."""
+        w = self.win
+        start = str(w.video) if w.video else str(w.settings.value("last_dir", str(Path.home())))
+        p, _ = QFileDialog.getOpenFileName(w, "Nuevo proyecto: elige el vídeo", start,
+                                           "Vídeo (" + " ".join("*" + x for x in VIDEO_EXTS) + ")")
+        return Path(p) if p else None
+
+    def ask_new(self, video: Path) -> Optional[tuple[Path, str, bool]]:
+        """Diálogo en modo «Nuevo». Devuelve (carpeta de proyectos, nombre, mover) o None si se cancela."""
+        from . import icloud
+        projects = bootstrap.services().projects
+        analysed = projects.has_sidecar(video)
+
+        def choose(current: Path):
+            start = current
+            while not start.is_dir() and start != start.parent:
+                start = start.parent
+            p = QFileDialog.getExistingDirectory(self.win, "Carpeta de proyectos", str(start))
+            return Path(p) if p else None
+        info = NewProject(video.stem, projects.name_problem, analysed, projects.can_move_new(video, self.root()),
+                          "El vídeo está solo en iCloud: descárgalo antes de crear el proyecto." if icloud.is_dataless(video) else None)
+        dlg = CreateProjectDialog(video, self.root(), lambda r, n: projects.plan_new(video, r, n or video.stem), choose, self.win, new=info)
+        if dlg.exec() != QDialog.Accepted:
+            return None
+        return dlg.root, dlg.project_name, dlg.move_video
+
+    def new_project(self) -> None:
+        """Archivo ▸ «Nuevo proyecto…»: elige un vídeo y crea un proyecto de cero con el nombre que se elija; luego lo abre."""
+        w = self.win
+        if w.cutter.pending:
+            w.status.setText("Hay recortes sin aplicar: aplícalos o quítalos antes de crear un proyecto.")
+            diagnostics.LOG.add("acción", "nuevo proyecto: rechazado, hay recortes sin aplicar")
+            return
+        if w._worker is not None:
+            w.status.setText("Hay una tarea en curso: espera a que termine antes de crear un proyecto.")
+            diagnostics.LOG.add("acción", "nuevo proyecto: rechazado, hay una tarea en curso")
+            return
+        video = self.choose_video()
+        if video is None:
+            return
+        answer = self.ask_new(video)
+        if answer is None:
+            return
+        root, name, move = answer
+        if root != self.root():
+            self.set_root(root)
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        w.status.setText("Creando el proyecto…"); QApplication.processEvents()
+        try:
+            new = bootstrap.services().projects.create_new(video, root, name, move)
+        except ProjectError as e:
+            QApplication.restoreOverrideCursor()
+            diagnostics.LOG.add("acción", f"nuevo proyecto «{name}» con {video.name}: falló ({e})")
+            QMessageBox.warning(w, "Strumming", str(e))
+            return
+        QApplication.restoreOverrideCursor()
+        diagnostics.LOG.add("acción", f"nuevo proyecto «{name}» con {video.name} ({'movido' if move else 'copiado'}): {new}")
+        w.open_video(new)
+        w.status.setText(f"Proyecto creado en {finder.pretty(new.parent)}")
 
     def request_open(self, path) -> None:
         """Abrir un vídeo elegido por la persona. Si es nuevo (fuera de un proyecto y sin análisis al lado) ofrece crear su proyecto."""

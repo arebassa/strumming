@@ -56,3 +56,26 @@ def sidecar_stem(names: list[str]) -> Optional[str]:
 def package_video(names: list[str]) -> Optional[str]:
     """El vídeo de la raíz del paquete, si lo trae."""
     return next((n for n in names if "/" not in n and is_video(n)), None)
+
+
+BAD_NAME_CHARS = "/:\\"
+
+
+def clean_name(name: str) -> str:
+    """El nombre escrito para un proyecto, sin espacios al borde (nunca se numera ni se cambia más)."""
+    return (name or "").strip()
+
+
+def name_problem(name: str) -> Optional[str]:
+    """Por qué un nombre no vale para la carpeta de un proyecto (vacío, caracteres no válidos), o None si vale."""
+    n = clean_name(name)
+    if not n or n in (".", ".."):
+        return "Escribe un nombre para el proyecto."
+    if any(c in n for c in BAD_NAME_CHARS) or "\x00" in n or n.startswith("."):
+        return "El nombre no puede llevar «/», «:» ni «\\» ni empezar por un punto."
+    return None
+
+
+def can_move(has_analysis: bool, in_project: bool) -> bool:
+    """Un vídeo solo se puede mover a un proyecto nuevo si no tiene análisis ni está ya en otro proyecto."""
+    return not has_analysis and not in_project

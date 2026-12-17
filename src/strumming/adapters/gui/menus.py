@@ -33,6 +33,7 @@ def build_menu(win) -> None:
         btn.toggled.connect(act.setChecked)
 
     m = mb.addMenu("Archivo")
+    add(m, "Nuevo proyecto…", win.projects.new_project, QKeySequence.New)
     add(m, "Abrir vídeo…", win.open_dialog, QKeySequence.Open)
     win.menu_recent = m.addMenu("Abrir reciente")
     win._fill_recent()
