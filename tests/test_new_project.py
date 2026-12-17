@@ -115,6 +115,7 @@ def test_dialog_new_mode_proposes_the_video_name_and_blocks_existing_empty_and_i
     assert d.name_edit.text() == "Gloria" and d.btn_skip.text() == "Cancelar" and d.btn_create.isEnabled() and not d.notice.isVisibleTo(d)
     assert d.dest.text().endswith("Gloria") and d.copy.isChecked() and d.move.isEnabled()
     svc.create_new(video, root, "Gloria")
+    d._refresh()                                                              # el diálogo estaba abierto antes de que existiera la carpeta
     for name, ok in (("Gloria", False), ("", False), ("a/b", False), ("Gloria 2", True)):
         d.name_edit.setText(name)
         assert d.btn_create.isEnabled() is ok, name

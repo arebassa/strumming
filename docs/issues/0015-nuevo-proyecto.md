@@ -1,14 +1,14 @@
 # Fases (tracer bullets) del PRD 0015 — Nuevo proyecto
 
-Estado a 2026-12-17: implementadas en la rama `nuevo-proyecto`. El dominio y el caso de uso están probados con ficheros reales; las pruebas de ventana (`tests/test_new_project.py`) están escritas pero **no se han podido ejecutar** (ver README de la rama / aviso al revisar). Nada se ha visto en la app real.
+Estado a 2026-12-17: implementadas en la rama `nuevo-proyecto`. El dominio y el caso de uso están probados con ficheros reales; las pruebas de ventana (`tests/test_new_project.py`) también pasan. Nada se ha visto en la app real.
 Padre: `docs/prd/0015-nuevo-proyecto.md`. Vocabulario: `CONTEXT.md` (Proyecto, Versión anterior). Archivo local (`README.md`).
 HITL = necesita que una persona lo juzgue; se deja implementado pero **sin validar a ojo** hasta que lo vea.
 
 | # | Fase | Tipo | Bloqueada por | Historias | Estado |
 |---|------|------|---------------|-----------|--------|
-| 1 | Nuevo proyecto de un vídeo nuevo | HITL | — | 1–16, 21, 25, 27–29 | Hecha; pruebas de ventana sin ejecutar. **Sin validar a ojo** |
-| 2 | Nuevo proyecto de un vídeo que ya tiene análisis | AFK | 1 | 17–20 | Hecha; pruebas de ventana sin ejecutar |
-| 3 | Fallos y comprobaciones previas | AFK | 1 | 22–24, 26 | Hecha; pruebas de ventana sin ejecutar |
+| 1 | Nuevo proyecto de un vídeo nuevo | HITL | — | 1–16, 21, 25, 27–29 | Hecha y probada. **Sin validar a ojo** |
+| 2 | Nuevo proyecto de un vídeo que ya tiene análisis | AFK | 1 | 17–20 | Hecha y probada |
+| 3 | Fallos y comprobaciones previas | AFK | 1 | 22–24, 26 | Hecha y probada |
 
 ---
 
