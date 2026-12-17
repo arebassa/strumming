@@ -54,8 +54,7 @@ class CutsController(QObject):
         fresh = self.cuts is None or abs(self.cuts.duration - dur) > 0.5
         if fresh:
             self.cuts = CutList(dur)
-        if w.analysis is None and abs(w.timeline.duration - dur) > 1e-6:
-            w.timeline.set_data(dur, [], None)                   # sin análisis la línea de tiempo no conoce la duración
+        w._sync_timeline_duration()                              # sin análisis la línea de tiempo no conoce la duración
         if w.timeline.cuts is not self.cuts:
             w.timeline.set_cuts(self.cuts)
         if fresh:

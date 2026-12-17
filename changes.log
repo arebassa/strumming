@@ -9,6 +9,11 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+### Corregido
+- **Línea de tiempo de un vídeo sin análisis (por ejemplo, el de un proyecto nuevo):** pulsar sobre ella llevaba la línea de reproducción al segundo 0 y no se podía arrastrar.
+  La línea de tiempo no sabía cuánto duraba el vídeo hasta que se analizaba (por eso acotaba todo a 0) y el zoom tampoco pasaba de 3 s. Ahora toma la duración del reproductor,
+  también al ralentizar o al abrir otra vez el mismo vídeo, y la barra de desplazamiento y el deslizador de zoom se ponen al día.
+
 
 ## [0.9.0] - 2026-12-17
 

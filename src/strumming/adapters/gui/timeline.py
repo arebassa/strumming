@@ -184,9 +184,12 @@ class Timeline(QWidget):
         self.update()
 
     def set_data(self, duration, strums, grid):
+        changed = abs(duration - self.duration) > 1e-6
         self.duration, self.strums, self.grid = duration, strums, grid
         self.gt = GridTime(strums, grid, duration)
         self.update()
+        if changed:
+            self.viewChanged.emit()          # el desplazamiento y el zoom dependen de la duración: la barra y el deslizador se ponen al día
 
     def position_at(self, t: float):
         """Compás / pulso / subdivisión en el instante t (None si no hay cuadrícula)."""

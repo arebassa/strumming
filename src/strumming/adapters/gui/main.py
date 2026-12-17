@@ -1153,6 +1153,7 @@ class MainWindow(QMainWindow):
         else:
             self.analysis = None
             self.timeline.set_data(0, [], None)
+            self._sync_timeline_duration()                          # el mismo vídeo otra vez: el reproductor no vuelve a avisar de su duración
             self.timeline.set_chords([])
             self._sel_seg = -1
             self.timeline.set_start(None, 0.0)
@@ -1456,9 +1457,17 @@ class MainWindow(QMainWindow):
     def _set_play_icon(self, playing: bool):
         self.btn_play.setIcon(icons.icon("pause" if playing else "play", "#ffffff"))
 
+    def _sync_timeline_duration(self) -> None:
+        """Sin análisis la línea de tiempo no tiene duración propia: la toma del reproductor. Sin ella un clic o un arrastre se quedaban en el
+        segundo 0 (se acota a la duración) y el zoom no pasaba de 3 s."""
+        dur = self.duration
+        if self.analysis is None and dur > 0 and abs(self.timeline.duration - dur) > 1e-6:
+            self.timeline.set_data(dur, [], None)
+
     def _on_duration(self, ms):
         self.pos_slider.setRange(0, ms)
         if ms > 0:
+            self._sync_timeline_duration()
             self.cutter.on_duration()
             self._load_watch.stop()
             if self.status.text() in (self.LOADING,) or self.status.text().startswith("El vídeo tarda"):
