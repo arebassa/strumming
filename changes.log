@@ -10,6 +10,17 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 ## [Sin publicar]
 
 
+## [0.9.0] - 2026-12-17
+
+### Añadido
+- **Archivo ▸ «Nuevo…» (⌘N): crea un proyecto de cero con el nombre que elijas**, también de un vídeo que ya tiene análisis o está en otro proyecto (antes ese vídeo se abría directamente con su análisis y no había forma de empezar otro).
+  Eliges el vídeo (el selector arranca en el que tengas abierto) y sale el diálogo de «Crear proyecto» en modo «Nuevo»: un nombre editable que arranca con el del vídeo, la carpeta de proyectos, y Copiar o Mover.
+  Si ya existe un proyecto con ese nombre, o el nombre está vacío o lleva «/» o «:», avisa y no deja crear (aquí el nombre nunca se numera solo). Si el vídeo ya tiene análisis, avisa de que el proyecto nuevo empezará de cero y solo permite copiarlo.
+  Crear deja una carpeta con la copia del vídeo con ese nombre, sin ningún análisis, y la abre. El proyecto de partida no se toca. Sin espacio, con recortes sin aplicar, con una tarea en marcha o con un vídeo solo en iCloud no se crea nada, y un fallo a mitad no deja ficheros a medias.
+
+### Cambiado
+- **Menú Archivo:** «Abrir vídeo…» pasa a llamarse «Abrir…» (y su botón de la barra superior), junto a «Nuevo…».
+
 ## [0.8.0] - 2026-12-17
 
 ### Añadido
