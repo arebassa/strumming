@@ -110,6 +110,10 @@ _Avoid_: Paso, nivel, etapa
 El fichero que Ralentizar genera al renderizar un vídeo a otra velocidad, con una calidad de procesado. Vive en la caché del sistema (no en el proyecto ni en el paquete), para no repetir el trabajo, y recuerda de qué vídeo salió.
 _Avoid_: Versión (una **Versión anterior** es otra cosa), copia, render, temporal
 
+**Origen (de un vídeo ralentizado)**:
+El vídeo del que salió, tal como era al renderizarlo (dónde estaba, su tamaño y su fecha), y la calidad de procesado con la que se hizo. La app lo anota al renderizar; con él se sabe de qué proyecto viene y si el vídeo ralentizado sigue sirviendo. Los vídeos ralentizados hechos antes de anotarlo no lo tienen («sin datos»), salvo los del vídeo abierto, que se reconocen igual que las **Velocidades en caché**.
+_Avoid_: Procedencia, metadatos
+
 **Obsoleto**:
 Vídeo ralentizado cuyo vídeo original ya no es el mismo (cambió de tamaño o de fecha) o ya no está donde estaba (movido, renombrado o borrado): solo ocupa espacio. Los vídeos ralentizados que se hicieron antes de que la app anotase su origen no se pueden juzgar y se dicen «sin datos»; los demás, mientras su original siga igual, «valen».
 _Avoid_: Huérfano, caducado, antiguo (no depende de la edad)

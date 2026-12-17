@@ -24,7 +24,7 @@ from .overlay import speed_pct
 
 TITLE = "Caché de ralentización"
 HEADERS = ["Proyecto", "Vídeo", "Velocidad", "Calidad", "Tamaño", "Fecha", "Estado"]
-STRETCH = (0, 1)                                  # las columnas que se reparten el ancho; las demás se ajustan a su contenido
+PROJECT_WIDTH = 190                               # ancho de partida de «Proyecto» (se puede cambiar arrastrando); «Vídeo» se lleva el resto
 RIGHT = (4,)                                      # columnas con el texto a la derecha
 STATE_COL = 6
 DATE = "%d/%m/%Y %H:%M"
@@ -68,7 +68,8 @@ class SlowCacheDialog(QDialog):
         t.setWordWrap(False); t.setStyleSheet(TABLE_QSS); t.setMinimumHeight(260)
         hh = t.horizontalHeader()
         for c in range(len(HEADERS)):
-            hh.setSectionResizeMode(c, QHeaderView.Stretch if c in STRETCH else QHeaderView.ResizeToContents)
+            hh.setSectionResizeMode(c, QHeaderView.Stretch if c == 1 else QHeaderView.Interactive if c == 0 else QHeaderView.ResizeToContents)
+        t.setColumnWidth(0, PROJECT_WIDTH)
         self.total = QLabel(); self.total.setObjectName("muted")
         self.path_line = QLabel(); self.path_line.setObjectName("muted"); self.path_line.setTextFormat(Qt.RichText)
         self.path_line.setWordWrap(True); self.path_line.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -182,14 +183,15 @@ class SlowCacheDialog(QDialog):
         freed = sum(r.size for r in done)
         diagnostics.LOG.add("acción", f"borrar {count(len(done), 'vídeo ralentizado', 'vídeos ralentizados')} de la caché ({freed} bytes)")
         self.refresh()
-        self.status.setText(self.done_text(done, freed))
+        self.status.setText(self.done_text(done, freed, len(rows)))
 
     @staticmethod
-    def done_text(done: list[CachedRender], freed: int) -> str:
+    def done_text(done: list[CachedRender], freed: int, asked: int) -> str:
         if not done:
-            return "No se borró nada: esos vídeos ya no estaban."
+            return "No se borró nada: esos vídeos ya no estaban o no se pudieron borrar."
         what = "Borrado 1 vídeo ralentizado" if len(done) == 1 else f"Borrados {len(done)} vídeos ralentizados"
-        return f"{what} · {finder.size_text(freed)} liberados."
+        text = f"{what} · {finder.size_text(freed)} liberados."
+        return text + (f" {count(asked - len(done), 'más ya no estaba o no se pudo borrar', 'más ya no estaban o no se pudieron borrar')}." if asked > len(done) else "")
 
     # ------------------------------------------------------------------ Finder y clic derecho
     def show_in_finder(self) -> None:

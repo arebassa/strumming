@@ -120,6 +120,29 @@ def test_one_that_is_already_gone_is_skipped_without_failing(tmp_path):
     assert [r.path for r in done] == [g] and not g.exists()
 
 
+def test_a_folder_that_happens_to_be_called_something_dot_mp4_is_not_a_slowed_video(tmp_path):
+    cache = tmp_path / "cache"; cache.mkdir()
+    (cache / "carpeta.mp4").mkdir()
+    put(video_in(tmp_path / "a"), cache, 0.5)
+    assert [r.speed for r in cache_uc().renders(cache)] == [0.5]
+
+
+def test_one_that_cannot_be_deleted_is_skipped_and_does_not_break_the_rest(tmp_path, monkeypatch):
+    from pathlib import Path
+    cache = tmp_path / "cache"
+    v = video_in(tmp_path / "a")
+    stuck, free = put(v, cache, 0.5), put(v, cache, 0.6)
+    real_unlink = Path.unlink
+
+    def unlink(self, *a, **k):
+        if self == stuck:
+            raise PermissionError("no se puede")
+        return real_unlink(self, *a, **k)
+    monkeypatch.setattr(Path, "unlink", unlink)
+    done = cache_uc().delete(cache_uc().renders(cache), cache)
+    assert [r.path for r in done] == [free] and stuck.exists() and not free.exists()
+
+
 def test_it_never_deletes_anything_outside_the_cache_folder_nor_what_is_not_an_mp4(tmp_path):
     from strumming.application.slow_cache import CachedRender
     cache = tmp_path / "cache"; cache.mkdir()
@@ -443,3 +466,14 @@ def test_the_open_video_given_with_a_link_or_a_relative_spelling_is_recognised(t
     link_dir = tmp_path / "enlace"; link_dir.symlink_to(v.parent)
     put(v, cache, 0.5)
     assert only_loaded(cache, link_dir / "Toma.mp4").of_loaded                 # la clave usa la ruta real, igual que el desplegable
+
+
+def test_with_the_real_tools_a_render_leaves_its_origin_and_shows_up_as_valid(tmp_path, tone_video):
+    """De punta a punta (ffmpeg y rubberband de verdad): ralentizar anota el origen y la lista lo reconoce."""
+    from support import slow_video
+    cache = tmp_path / "cache"
+    out = slow_video(tone_video, 0.5, cache_dir=cache, quality=Q.FAST)
+    assert out.exists() and out.parent == cache
+    assert JsonRenderOrigins().load(cache)[out.name] == SlowVideo.origin_of(tone_video, Q.FAST)
+    (r,) = cache_uc().renders(cache)
+    assert (r.path, r.video, r.speed, r.quality, r.state, r.source) == (out, "tone", 0.5, Q.FAST, VALID, tone_video.resolve())

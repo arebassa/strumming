@@ -61,6 +61,8 @@ class SlowCache:
                 st = f.stat()
             except OSError:
                 continue                                  # se borró mientras se leía la carpeta
+            if not f.is_file():
+                continue
             video, speed = parse_name(f.name)
             origin = origins.get(f.name)
             source = Path(origin.video) if origin is not None else None
@@ -97,7 +99,8 @@ class SlowCache:
 
     def delete(self, renders: Iterable[CachedRender], cache_dir: Optional[Path] = None) -> list[CachedRender]:
         """Borra esos vídeos ralentizados y devuelve los que de verdad se borraron. Solo toca archivos `.mp4` que estén directamente en la
-        carpeta de la caché (nunca nada fuera de ella ni en sus subcarpetas, como la caché de stems de la Práctica); uno que ya no está se salta."""
+        carpeta de la caché (nunca nada fuera de ella ni en sus subcarpetas, como la caché de stems de la Práctica); uno que ya no está o que no se
+        puede borrar se salta."""
         cache = self.slow_video.folder(cache_dir).resolve()
         done = []
         for r in renders:
@@ -105,8 +108,8 @@ class SlowCache:
                 continue
             try:
                 r.path.unlink()
-            except FileNotFoundError:
-                continue
+            except OSError:
+                continue                                  # ya no estaba, o no se puede borrar: no cuenta como borrado
             done.append(r)
         if done:
             try:

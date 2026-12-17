@@ -190,7 +190,7 @@ def test_one_that_disappeared_meanwhile_is_reported_without_failing(three, cache
     choose(d, 0)
     three["a60"].unlink()                                                  # alguien lo borró con la ventana abierta
     d.btn_delete.click()
-    assert d.status.text() == "No se borró nada: esos vídeos ya no estaban." and d.table.rowCount() == 2
+    assert d.status.text() == "No se borró nada: esos vídeos ya no estaban o no se pudieron borrar." and d.table.rowCount() == 2
 
 
 def test_deleting_is_written_in_the_debug_report(three, cache, monkeypatch):
@@ -493,3 +493,12 @@ def test_the_window_opened_from_the_menu_gets_the_open_video_and_the_file_in_the
     w.player.setSource(QUrl.fromLocalFile(str(opened.files["p75"])))
     w._acts["Caché de ralentización…"].trigger()
     assert seen[1] == (opened.mine, opened.files["p75"])
+
+
+def test_when_only_some_could_be_deleted_the_message_says_how_many_were_not(three, cache, monkeypatch):
+    answer(monkeypatch, QMessageBox.Yes)
+    d = dialog(cache)
+    choose(d, 0, 1)
+    three["b80"].unlink()                                                      # uno de los dos desaparece antes de borrar
+    d.btn_delete.click()
+    assert d.status.text() == "Borrado 1 vídeo ralentizado · 40,0 MB liberados. 1 más ya no estaba o no se pudo borrar."
