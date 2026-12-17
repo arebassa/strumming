@@ -14,6 +14,12 @@ def reveal(path: Path) -> None:
     QProcess.startDetached("open", ["-R", str(path)])
 
 
+def reveal_all(paths: list[Path]) -> None:
+    """Muestra varios archivos en el Finder, elegidos todos a la vez."""
+    if paths:
+        QProcess.startDetached("open", ["-R", *map(str, paths)])
+
+
 def pretty(path: Path) -> str:
     """Ruta con `~` en lugar de la carpeta personal."""
     p, home = str(path), str(Path.home())

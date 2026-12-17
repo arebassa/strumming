@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from ..domain import quality as Q
+from ..domain.slow_cache import render_name
 from ..domain.speeds import MAX_PCT, MIN_PCT
 from .errors import Cancelled
 from .ports import AudioStretcher, MediaTool, VideoProbe
@@ -31,10 +32,14 @@ class SlowVideo:
             raw += f"|{self.stretcher.name}"
         return hashlib.sha1(raw.encode()).hexdigest()[:16]
 
+    @staticmethod
+    def folder(cache_dir: Optional[Path] = None) -> Path:
+        """La carpeta de la caché de ralentización: la dada o la del sistema."""
+        return Path(cache_dir) if cache_dir else DEFAULT_CACHE
+
     def cache_file(self, video: Path, speed: float, cache_dir: Optional[Path] = None, quality: str = Q.DEFAULT) -> Path:
         """Dónde queda en la caché (o ya está) `video` a `speed`: el nombre que usa `run`."""
-        cache = Path(cache_dir) if cache_dir else DEFAULT_CACHE
-        return cache / f"{video.stem}_{speed:g}x_{self.cache_key(video, speed, quality)}.mp4"
+        return self.folder(cache_dir) / render_name(video.stem, speed, self.cache_key(video, speed, quality))
 
     def cached(self, video: Path, speed: float, cache_dir: Optional[Path] = None, quality: str = Q.DEFAULT) -> Optional[Path]:
         """El vídeo ya renderizado a `speed` con esa calidad, o None si aún no está en la caché (`run` lo renderizaría)."""
@@ -66,7 +71,7 @@ class SlowVideo:
         video = Path(video)
         if not (0.1 <= speed <= 4.0):
             raise ValueError("speed debe estar entre 0.1 y 4.0")
-        cache = Path(cache_dir) if cache_dir else DEFAULT_CACHE
+        cache = self.folder(cache_dir)
         cache.mkdir(parents=True, exist_ok=True)
         out = self.cache_file(video, speed, cache, quality)
         if out.exists():
@@ -123,7 +128,7 @@ class SlowVideo:
 
     @staticmethod
     def clear_cache(cache_dir: Optional[Path] = None) -> int:
-        cache = Path(cache_dir) if cache_dir else DEFAULT_CACHE
+        cache = SlowVideo.folder(cache_dir)
         n = 0
         if cache.exists():
             for f in cache.glob("*.mp4"):

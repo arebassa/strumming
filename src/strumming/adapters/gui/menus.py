@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QApplication
 
 from ... import bootstrap
 from ...domain import quality as Q
+from . import slow_cache
 from .modes import SHORTCUT_NUMBER, WORK_MODES
 
 
@@ -48,6 +49,7 @@ def build_menu(win) -> None:
     add(m, "Importar proyecto…", win.projects.import_package)
     m.aboutToShow.connect(win.projects.refresh_actions)
     m.addSeparator()
+    add(m, "Caché de ralentización…", lambda *_: slow_cache.open_dialog(win))
     add(m, "Vaciar la caché de ralentización", win.clear_cache_clicked)
     mq = m.addMenu("Calidad de procesado")
     mq.setToolTipsVisible(True)

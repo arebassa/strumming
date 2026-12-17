@@ -32,6 +32,7 @@ from .application.package import SongPackage
 from .application.projects import Projects
 from .application.separate_stems import SeparateStems
 from .application.trim_video import TrimVideo
+from .application.slow_cache import SlowCache
 from .application.slow_video import SlowVideo
 from .application.song_service import SongService
 from .application.versions import Versions
@@ -96,6 +97,7 @@ class Services:
     tempo: object
     analyze: AnalyzeSong
     slow_video: SlowVideo
+    slow_cache: SlowCache
     export_video: ExportVideo
     export_practice: ExportPractice
     songs: SongService
@@ -122,10 +124,11 @@ def build(stretch: Optional[str] = None, tempo: Optional[str] = None) -> Service
     files = SoundFileAudio()
     demucs = DemucsStems(files.level_db)
     export = ExportVideo(ff, ff, stretcher, ff, files)
+    slow_video = SlowVideo(ff, ff, stretcher, DEFAULTS[STRETCH])
     return Services(
         probe=ff, inspector=video, audio=audio, hand=hand, repository=repository, stretcher=stretcher, tempo=tempo_est,
         analyze=AnalyzeSong(ff, video, audio, hand, tempo_est),
-        slow_video=SlowVideo(ff, ff, stretcher, DEFAULTS[STRETCH]),
+        slow_video=slow_video, slow_cache=SlowCache(slow_video),
         export_video=export, export_practice=ExportPractice(ff, export, ff, files),
         songs=SongService(repository, tempo_est), desktop=MacDesktop(),
         stems=SeparateStems(ff, demucs, demucs), stem_installer=demucs, audio_files=files, live=LivePlayers(rubberband_live.RubberBandStreams()),
