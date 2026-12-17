@@ -234,6 +234,9 @@ class ProjectFiles(Protocol):
 
     def exists(self, path: Path) -> bool: ...
 
+    def same_file(self, a: Path, b: Path) -> bool:
+        """¿Son el mismo archivo en el disco (aunque se escriban distinto, por mayúsculas o enlaces)? False si alguno no existe."""
+
     def size(self, path: Path) -> int:
         """Bytes de un archivo o de todo lo que hay dentro de una carpeta."""
 

@@ -132,7 +132,7 @@ def build(stretch: Optional[str] = None, tempo: Optional[str] = None) -> Service
         lyrics_sheet=LyricsSheet(PlainTextFiles()),
         diagnostic_report=DiagnosticReport(PlainTextFiles()),
         projects=Projects(project_files, repository), versions=Versions(repository),
-        package=SongPackage(project_files, ZipArchive(), repository), trim=TrimVideo(ff, ff, project_files),
+        package=SongPackage(project_files, ZipArchive(), repository), trim=TrimVideo(ff, ff, project_files, repository),
     )
 
 

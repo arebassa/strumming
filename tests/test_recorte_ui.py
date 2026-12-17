@@ -10,7 +10,7 @@ import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 import strumming.bootstrap as bs
 from strumming.adapters.gui.main import MainWindow
@@ -238,10 +238,29 @@ def wait_done(w, secs=30):
     QApplication.processEvents()
 
 
+def save_as(monkeypatch, *answers):
+    """Sustituye el panel «Guardar como…»: contesta con cada ruta (o "" = cancelar) y apunta lo que se le pidió (título, dónde empieza, filtro)."""
+    asked, it = [], iter(answers)
+
+    def fake(parent, caption, start, flt, *a, **k):
+        asked.append((caption, start, flt))
+        return str(next(it)), ""
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", fake)
+    return asked
+
+
+def cut_first_second(real):
+    """Divide en 1 s y elimina el primer segmento: queda algo que exportar."""
+    w = real["w"]; p = w.recorte_panel
+    w.orig_pos = lambda: 1.0; p.btn_split.click()
+    tl = w.timeline; tl.resize(1000, 140)
+    QTest.mouseClick(tl, Qt.LeftButton, Qt.NoModifier, QPoint(int(tl._x(0.5)), 5)); p.btn_remove.click()
+    return p
+
+
 def test_apply_generates_the_trimmed_video_and_opens_it_with_no_analysis_question_when_there_is_none(real, monkeypatch):
     w = real["w"]
-    asked = []
-    monkeypatch.setattr(w.cutter, "confirm_create", lambda out, has: (asked.append((out.name, has)), True)[1])
+    asked = save_as(monkeypatch, real["tmp"] / "Quan recortado.mp4")                 # el panel acepta lo que propone
     p = w.recorte_panel
     assert not p.btn_apply.isVisibleTo(p)
     w.orig_pos = lambda: 1.0; p.btn_split.click()                                # divide en 1 s: [0-1][1-4]
@@ -250,45 +269,70 @@ def test_apply_generates_the_trimmed_video_and_opens_it_with_no_analysis_questio
     p.btn_remove.click()
     assert p.btn_apply.isVisibleTo(p)
     p.btn_apply.click()
-    assert asked == [("Quan recortado.mp4", False)]                              # el diálogo corto dice el nombre y que no hay análisis
+    assert asked == [("Exportar el vídeo recortado", str(real["tmp"] / "Quan recortado.mp4"), "Vídeo (*.mp4 *.mov *.m4v)")]     # propone el nombre junto al original
+    w.video = real["tmp"] / "Toma.MOV"
+    assert w.cutter._filter() == "Vídeo (*.mov *.mp4 *.m4v)"                      # el contenedor del original, el primero
+    w.video = real["video"]
     assert w.cutter.worker is not None
     wait_done(w)
     out = real["tmp"] / "Quan recortado.mp4"
     assert out.exists() and real["opened"] == [out]
     assert w.workmode == DEFAULT_MODE and w.cutter.cuts is None and w.btn_export.isEnabled()
-    assert "Vídeo recortado" in w.status.text() and real["video"].exists()
+    assert "Vídeo recortado" in w.status.text() and "sin análisis" not in w.status.text() and real["video"].exists()
     info = bs.services().probe.info(out)
     assert abs(info.duration - 3.0) < 0.15
 
 
-def test_a_video_with_analysis_asks_once_before_generating(real, monkeypatch):
+def test_cancelling_the_save_panel_generates_nothing_and_a_video_with_analysis_says_it_starts_without_it(real, monkeypatch):
     w = real["w"]
     w.analysis = Analysis(str(real["video"]), 4.0, 30.0, [Strum(1.0)])
-    answers = []
-    monkeypatch.setattr(w.cutter, "confirm_create", lambda out, has: (answers.append(has), False)[1])
-    p = w.recorte_panel
-    p.btn_split.click()
-    tl = w.timeline; tl.resize(1000, 140)
-    QTest.mouseClick(tl, Qt.LeftButton, Qt.NoModifier, QPoint(int(tl._x(0.5)), 5)); p.btn_remove.click()
+    asked = save_as(monkeypatch, "", real["tmp"] / "Quan recortado.mp4")             # primero «Cancelar» en el panel, luego acepta
+    p = cut_first_second(real)
     p.btn_apply.click()
-    assert answers == [True] and w.cutter.worker is None                         # con análisis lo dice; «Cancelar»: no se genera nada
-    assert not list(real["tmp"].glob("*recortado*"))
-    monkeypatch.setattr(w.cutter, "confirm_create", lambda out, has: True)
+    assert len(asked) == 1 and w.cutter.worker is None and w.cutter.pending           # cancelado: no se genera nada y los cortes siguen
+    assert not list(real["tmp"].glob("*recortado*")) and p.btn_apply.isVisibleTo(p)
     p.btn_apply.click(); wait_done(w)
     assert (real["tmp"] / "Quan recortado.mp4").exists()
+    assert "empieza sin análisis" in w.status.text() and "«Quan.mp4»" in w.status.text()      # el aviso que antes iba en el diálogo, ahora al terminar
+
+
+def test_the_trimmed_video_gets_the_name_and_folder_the_person_chooses(real, monkeypatch):
+    w = real["w"]
+    other = real["tmp"] / "Para enviar"; other.mkdir()
+    save_as(monkeypatch, other / "Toma buena")                                         # sin extensión: se le pone la del original
+    p = cut_first_second(real)
+    p.btn_apply.click(); wait_done(w)
+    out = other / "Toma buena.mp4"
+    assert out.exists() and real["opened"] == [out] and not list(real["tmp"].glob("*recortado*"))
+    assert real["video"].exists() and abs(bs.services().probe.info(out).duration - 3.0) < 0.15
+
+
+def test_the_panel_asks_again_when_the_choice_is_the_original_or_a_name_with_analysis(real, monkeypatch):
+    w, tmp = real["w"], real["tmp"]
+    before = real["video"].read_bytes()
+    taken = tmp / "Con análisis.mp4"
+    bs.services().repository.location(taken).write_text("{}")
+    asked = save_as(monkeypatch, real["video"], taken, tmp / "Buena.mp4")
+    warned = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: warned.append(a[2]))
+    p = cut_first_second(real)
+    p.btn_apply.click(); wait_done(w)
+    assert len(asked) == 3 and asked[1][1] == str(real["video"]) and asked[2][1] == str(taken)      # cada vez vuelve a empezar donde lo dejó
+    assert "original" in warned[0] and "análisis" in warned[1] and len(warned) == 2
+    assert (tmp / "Buena.mp4").exists() and not taken.exists() and real["video"].read_bytes() == before
 
 
 def test_cancel_stops_the_generation_and_keeps_the_cuts(real, monkeypatch):
     w = real["w"]
     started = threading.Event()
 
-    def slow(video, kept, progress=None, cancel=None):
+    def slow(video, kept, progress=None, cancel=None, out=None):
         started.set()
         while not cancel.is_set():
             time.sleep(0.01)
         raise Cancelled()
     monkeypatch.setattr(bs.services().trim, "run", slow)
-    monkeypatch.setattr(w.cutter, "confirm_create", lambda out, has: True)
+    save_as(monkeypatch, real["tmp"] / "Quan recortado.mp4")
     monkeypatch.setattr(w.tasks, "DELAY_MS", 0)
     p = w.recorte_panel
     p.btn_split.click()
@@ -312,7 +356,7 @@ def test_a_failure_is_reported_and_the_cuts_stay(real, monkeypatch):
     monkeypatch.setattr(bs.services().trim, "run", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("ffmpeg no pudo")))
     warned = []
     monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: warned.append(a[2]))
-    monkeypatch.setattr(w.cutter, "confirm_create", lambda out, has: True)
+    save_as(monkeypatch, real["tmp"] / "Quan recortado.mp4")
     p = w.recorte_panel
     p.btn_split.click()
     tl = w.timeline; tl.resize(1000, 140)

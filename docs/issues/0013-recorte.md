@@ -61,8 +61,8 @@ entero. Abrir otro vídeo o salir de la app con segmentos eliminados pregunta an
 `docs/prd/0013-recorte.md`
 
 ### What to build
-El icono de exportar (tras un diálogo corto con el nombre y la carpeta, y el aviso de que empieza sin análisis si el original lo tenía) genera, con ffmpeg y en segundo plano, un vídeo nuevo con lo que se conserva: corte exacto, H.264 de calidad alta, audio AAC sincronizado, junto
-al original y con el nombre «<vídeo> recortado» (numerado si existe). Con barra de progreso y cancelación, sin dejar ficheros a medias. Al terminar la app abre
+El icono de exportar (tras elegir el nombre y la carpeta en el panel «Guardar como…»; el aviso de que empieza sin análisis, si el original lo tenía, sale al terminar) genera, con ffmpeg y en segundo plano, un vídeo nuevo con lo que se conserva: corte exacto, H.264 de calidad alta, audio AAC sincronizado, con el nombre y en la carpeta elegidos (se propone «<vídeo> recortado» junto
+al original, numerado si existe; nunca encima del original ni con un nombre que ya tiene análisis). Con barra de progreso y cancelación, sin dejar ficheros a medias. Al terminar la app abre
 el vídeo nuevo (sin análisis) por el flujo normal de abrir. El original no se toca.
 
 ### Acceptance criteria

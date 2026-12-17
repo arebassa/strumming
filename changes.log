@@ -9,6 +9,13 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+### Cambiado
+- **Exportar el vídeo recortado: eliges el nombre y la carpeta.** El icono de exportar abre el panel «Guardar como…» (como las demás exportaciones), que propone «<vídeo> recortado» junto al original;
+  puedes escribir otro nombre y guardarlo donde quieras. Si el nombre no lleva extensión (o no es mov, mp4 ni m4v) se le pone la del original (o mp4). No se puede guardar encima del original ni con el nombre de
+  un vídeo que ya tiene análisis (el recortado empieza de cero y heredaría ese análisis): la app lo dice y vuelve a preguntar. Sobre otro vídeo cualquiera, el panel pregunta si reemplazarlo.
+  El recortado se abre al terminar, como antes (si queda fuera de un proyecto, sale «Crear proyecto»), y el aviso de que empieza sin análisis pasa al mensaje de estado del final.
+  Desaparece el diálogo corto «Crear vídeo recortado».
+
 ### Corregido
 - **Línea de tiempo de un vídeo sin análisis (por ejemplo, el de un proyecto nuevo):** pulsar sobre ella llevaba la línea de reproducción al segundo 0 y no se podía arrastrar.
   La línea de tiempo no sabía cuánto duraba el vídeo hasta que se analizaba (por eso acotaba todo a 0) y el zoom tampoco pasaba de 3 s. Ahora toma la duración del reproductor,

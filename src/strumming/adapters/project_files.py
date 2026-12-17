@@ -1,6 +1,7 @@
 """Adaptadores de los puertos `ProjectFiles` y `Archive`: copiar/mover/medir en disco y `.zip`."""
 from __future__ import annotations
 
+import os
 import shutil
 import zipfile
 from pathlib import Path
@@ -13,6 +14,12 @@ CHUNK = 1 << 20          # se copia por trozos de 1 MB para poder avisar del ava
 class DiskProjectFiles:
     def exists(self, path):
         return Path(path).exists()
+
+    def same_file(self, a, b):
+        try:
+            return os.path.samefile(a, b)
+        except OSError:
+            return False
 
     def size(self, path):
         p = Path(path)

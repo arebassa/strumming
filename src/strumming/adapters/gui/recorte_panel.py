@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 from .widgets import icon_button
 
 REMOVE, RESTORE = "Eliminar segmento", "Restaurar segmento"
-APPLY_TIP = "Exportar el vídeo recortado: crea un vídeo nuevo con lo que queda; el original no se toca"
+APPLY_TIP = "Exportar el vídeo recortado: eliges cómo se llama y dónde se guarda; el original no se toca"
 
 
 def _small(b):
