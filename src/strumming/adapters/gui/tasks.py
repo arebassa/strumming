@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Callable, Optional
 
-from PySide6.QtCore import QObject, QTimer
+from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtMultimedia import QMediaPlayer
 
 from .progress_overlay import ProgressOverlay
@@ -14,6 +14,7 @@ from .progress_overlay import ProgressOverlay
 
 class TaskProgress(QObject):
     DELAY_MS = 400
+    changed = Signal()                  # empieza o acaba una tarea: lo que depende de que no haya ninguna (la pastilla de velocidad) se pone al día
 
     def __init__(self, win):
         super().__init__(win)
@@ -34,6 +35,7 @@ class TaskProgress(QObject):
         self.phase, self.fraction, self._cancel_fn = "", None, cancel
         self.win.player.pause()
         self._delay.start(self.DELAY_MS)
+        self.changed.emit()
 
     def progress(self, phase: str, fraction: Optional[float]) -> None:
         if not self.active:
@@ -42,8 +44,11 @@ class TaskProgress(QObject):
         self.overlay.set_progress(phase, fraction)
 
     def end(self) -> None:
+        was_active = self.active
         self._delay.stop(); self.active = False; self._cancel_fn = None
         self.overlay.hide_task()
+        if was_active:
+            self.changed.emit()
 
     # ------------------------------------------------------------------ internos
     def _show(self) -> None:

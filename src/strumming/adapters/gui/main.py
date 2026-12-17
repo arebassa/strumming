@@ -27,8 +27,9 @@ from .menus import build_menu
 from .modes import DEFAULT_MODE, MODE_ICONS, WORK_MODES
 from .practice import PracticeController
 from .practice_panel import PracticePanel
-from .panels import (AnalysisPanel, BarsPanel, BlockEditPanel, GridPanel, MarkPanel, NamePanel, NowPanel, PatternLabel, SegmentsPanel,
-                     SpeedPanel, TopBar, TransportStrip)
+from .panels import (MODE_FAST, MODE_QUALITY, AnalysisPanel, BarsPanel, BlockEditPanel, GridPanel, MarkPanel, NamePanel, NowPanel, PatternLabel,
+                     SegmentsPanel, SpeedPanel, TopBar, TransportStrip)
+from .speed_menu import SpeedMenu
 from .widgets import section
 from ...domain import chords as chordlib
 from ...domain.chord_reading import chord_info, song_start
@@ -65,7 +66,6 @@ from .lyrics import LyricsController
 from .sections_panel import SectionsPanel
 from .workers import AnalyzeWorker, SlowWorker
 
-MODE_QUALITY, MODE_FAST = 0, 1
 VIDEO_EXTS = (".mov", ".mp4", ".m4v", ".avi", ".mkv")
 MAX_RECENT = 8
 def undoable(label: str, key: Optional[str] = None):
@@ -102,6 +102,8 @@ class MainWindow(QMainWindow):
         self.video: Optional[Path] = None
         self.analysis: Optional[Analysis] = None
         self.media_speed = 1.0      # velocidad del archivo cargado (modo calidad)
+        self._seek_when_loaded: Optional[int] = None    # ms a los que ir en cuanto cargue el archivo que acaba de pedir `set_media`
+        self._setting_source = False                    # dentro de `setSource`: Qt avisa al instante de lo anterior (posición 0, «cargado»), que no es del archivo nuevo
         self._worker = None
         self._last_beat = -1
         self._acts, self._tip_bound = {}, {}          # acciones del menú por nombre; widget -> (acción, tooltip sin atajo)
@@ -181,6 +183,8 @@ class MainWindow(QMainWindow):
         self.cutter = CutsController(self)              # el recorte del vídeo (modo «Recortar»)
         self.lyrics = LyricsController(self)            # la letra de la canción y «Pegar acordes»
         self.practice = PracticeController(self)        # el modo Práctica: audio propio, mezclador y subida de velocidad
+        self.speed_menu = SpeedMenu(self)               # la pastilla de velocidad como desplegable (velocidades en caché)
+        self.tasks.changed.connect(self._update_speed_ui)   # con una tarea en curso la pastilla no cambia la velocidad
 
         self.timeline = Timeline()
         self.timeline.seekRequested.connect(self.seek_orig)
@@ -293,7 +297,7 @@ class MainWindow(QMainWindow):
         self.transport.skipRequested.connect(self.skip)
         self.transport.startRequested.connect(self.go_start)
         self.transport.jumpChanged.connect(lambda b, f: (self.settings.setValue("jump_back", b), self.settings.setValue("jump_fwd", f)))
-        self.transport.speedPillClicked.connect(lambda: self.set_workmode("ralentizar"))
+        self.transport.speedPillClicked.connect(lambda: self.speed_menu.pill_clicked())
         self.pos_slider.sliderPressed.connect(lambda: setattr(self, "_seeking", True))
         self.pos_slider.sliderReleased.connect(self._slider_released)
         self.vol.valueChanged.connect(self._volume_changed)
@@ -350,7 +354,8 @@ class MainWindow(QMainWindow):
     def orig_pos(self) -> float:
         if self.practice.active:                 # manda el audio propio
             return self.practice.position()
-        return self.player.position() / 1000.0 * self._factor()
+        ms = self.player.position() if self._seek_when_loaded is None else self._seek_when_loaded       # recién cambiado de archivo: el punto pedido, no el 0 de antes de cargar
+        return ms / 1000.0 * self._factor()
 
     def seek_orig(self, t: float):
         if self.practice.active:
@@ -991,9 +996,10 @@ class MainWindow(QMainWindow):
         """Pastilla de la franja y etiqueta sobre el vídeo: la velocidad real, y la pendiente si la hay."""
         v, pend = self._real_speed(), self._pending_speed()
         slow = abs(v - 1.0) > 1e-6
+        menu = self.speed_menu.sync()                     # desplegable de velocidades en caché, o enlace a Ralentizar si ahora no se puede
         self.speed_pill.setText(speed_pct(v) + (f"  ·  {speed_pct(pend)} pendiente" if pend is not None else ""))
         self.speed_pill.setToolTip("Velocidad con la que suena ahora" + (f". Pedida: {speed_pct(pend)}, sin aplicar todavía" if pend is not None else "")
-                                   + ". Clic: ir a Ralentizar")
+                                   + (". Clic: elegir una velocidad ya renderizada, o «Otra velocidad…» para ir a Ralentizar" if menu else ". Clic: ir a Ralentizar"))
         if self.speed_pill.property("slow") != slow:
             self.speed_pill.setProperty("slow", slow)
             self.speed_pill.style().unpolish(self.speed_pill); self.speed_pill.style().polish(self.speed_pill)
@@ -1144,6 +1150,7 @@ class MainWindow(QMainWindow):
         self.media_speed = 1.0
         self.speed.setValue(100)
         self.set_media(self.video)
+        self._update_speed_ui()                                     # la pastilla: 100 % y, si se puede, desplegable (sin esperar a que suene)
         self._load_watch.start()
         self.status.setText(self.LOADING)                           # también con análisis guardado: si no, seguía el «Abre un vídeo para empezar.» del arranque
         self.setWindowTitle(f"Strumming — {self.video.name}")
@@ -1479,6 +1486,8 @@ class MainWindow(QMainWindow):
     def _on_position(self, ms):
         if self.practice.active:                 # en la Práctica el reloj es el audio propio (ver practice.py)
             return
+        if self._setting_source or self._seek_when_loaded is not None:   # cambiando de archivo: el 0 de antes de cargar no es la posición (la línea de tiempo no salta al principio)
+            return
         t = ms / 1000.0 * self._factor()
         loop = self.timeline.loop
         if loop and self.player.playbackState() == QMediaPlayer.PlayingState and t >= loop[1]:
@@ -1625,6 +1634,12 @@ class MainWindow(QMainWindow):
         self.repeat_dots.setToolTip("Modo de repetición: sin repetir · repetir todo · bucle")
 
     def _media_status(self, st):
+        if self._seek_when_loaded is not None and self.player.mediaStatus() == st:
+            if st in (QMediaPlayer.LoadedMedia, QMediaPlayer.BufferingMedia, QMediaPlayer.BufferedMedia, QMediaPlayer.StalledMedia):
+                ms, self._seek_when_loaded = self._seek_when_loaded, None
+                self.player.setPosition(ms)                          # cargó el archivo que pidió `set_media`: ahora sí vale su posición
+            elif st in (QMediaPlayer.InvalidMedia, QMediaPlayer.NoMedia):
+                self._seek_when_loaded = None                        # no se pudo abrir: no hay posición que recuperar (y los eventos de posición vuelven a valer)
         if st != QMediaPlayer.EndOfMedia:
             return
         if self.repeat_all and not self.timeline.loop:
@@ -1632,12 +1647,24 @@ class MainWindow(QMainWindow):
         elif not self.practice.active and not self.timeline.loop:
             self.player.setPosition(0); self.player.pause()          # al acabar, el primer fotograma (con el reproductor detenido Qt deja la pantalla en negro)
 
-    def set_media(self, path, position_ms: int = 0) -> None:
-        """Cambia el vídeo del reproductor y lo deja EN PAUSA en esa posición. Con el reproductor detenido Qt no dibuja ningún fotograma (el vídeo se
-        queda en negro hasta el primer play); en pausa sí dibuja el de la posición pedida. Todo cambio de vídeo pasa por aquí."""
-        self.player.setSource(QUrl.fromLocalFile(str(path)))
-        self.player.setPosition(position_ms)
-        self.player.pause()
+    def set_media(self, path, position_ms: int = 0, play: bool = False) -> None:
+        """Cambia el vídeo del reproductor y lo deja en esa posición, EN PAUSA (o sonando, con `play`: elegir otra velocidad mientras suena). Con el
+        reproductor detenido Qt no dibuja ningún fotograma (el vídeo se queda en negro hasta el primer play); en pausa sí dibuja el de la posición
+        pedida. Todo cambio de vídeo pasa por aquí.
+
+        Con otro archivo Qt descarta el `setPosition` que se hace antes de que cargue (el vídeo empezaría en 0): se pide al estar cargado
+        (`_media_status`) y mientras tanto `orig_pos` dice ese punto. El `play`/pausa sí se piden ya: Qt los guarda hasta que carga."""
+        self._seek_when_loaded = None
+        self._setting_source = True
+        try:
+            self.player.setSource(QUrl.fromLocalFile(str(path)))
+        finally:
+            self._setting_source = False
+        if self.player.mediaStatus() == QMediaPlayer.LoadingMedia:
+            self._seek_when_loaded = position_ms
+        else:                                                        # el mismo archivo ya cargado (o uno que no se puede abrir): no hay que esperar
+            self.player.setPosition(position_ms)
+        self.player.play() if play else self.player.pause()
 
     # ---------- velocidad ----------
     def _mode_changed(self):
@@ -1652,11 +1679,31 @@ class MainWindow(QMainWindow):
             self.player.setPlaybackRate(self.speed.value() / 100)
         else:
             self.player.setPlaybackRate(1.0)
+        if self.video:
+            self.status.setText(self._speed_message())             # el pie seguía diciendo la velocidad del modo anterior
         self._update_speed_ui()
 
     def _speed_label(self, v):
         if self.mode.currentIndex() == MODE_FAST:
             self.player.setPlaybackRate(v / 100)
+            if self.video:
+                self.status.setText(self._speed_message())
+        self._update_speed_ui()
+
+    def _speed_message(self) -> str:
+        """Lo que dice el pie de la velocidad con la que suena ahora: igual tras renderizar, volver al original o cambiar de modo."""
+        if self.mode.currentIndex() == MODE_FAST:
+            return f"Reproduciendo a {self.speed.value()} % (en tiempo real)"
+        if abs(self.media_speed - 1.0) < 1e-6:
+            return "Reproduciendo a 100 % (el vídeo original)"
+        return f"Reproduciendo a {speed_pct(self.media_speed)} (tono conservado)"
+
+    def _load_speed(self, path, speed: float, play: bool = False) -> None:
+        """Carga el vídeo que suena a `speed` (el original si es 1) en el mismo punto de la canción, en pausa o sonando, y lo dice en el pie."""
+        pos = self.orig_pos()
+        self.media_speed = speed
+        self.set_media(path, int(pos / speed * 1000), play=play)
+        self.status.setText(self._speed_message())
         self._update_speed_ui()
 
     def apply_speed(self):
@@ -1664,10 +1711,7 @@ class MainWindow(QMainWindow):
             return
         speed = self.speed.value() / 100
         if abs(speed - 1.0) < 1e-6:
-            pos = self.orig_pos()
-            self.media_speed = 1.0
-            self.set_media(self.video, int(pos * 1000))
-            self._update_speed_ui()
+            self._load_speed(self.video, 1.0)
             return
         self._busy("Renderizando a %d %%…" % self.speed.value(), f"Renderizando a {self.speed.value()} %",
                    cancel=lambda: self.cancel_worker("Renderizado cancelado."))
@@ -1697,11 +1741,7 @@ class MainWindow(QMainWindow):
 
     def _slow_done(self, path, speed):
         self._idle()
-        pos = self.orig_pos()
-        self.media_speed = speed
-        self.set_media(path, int(pos / speed * 1000))
-        self.status.setText(f"Reproduciendo a {int(speed * 100)} % (tono conservado)")
-        self._update_speed_ui()
+        self._load_speed(path, speed)
 
     # ---------- exportar ----------
     def export_dialog(self):
