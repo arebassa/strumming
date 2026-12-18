@@ -31,6 +31,8 @@ mismos zooms están en Visualización (⌘+ acercar, ⌘− alejar, ⌘0 todo el
 quitan las subdivisiones y los números de pulso, luego los rasgueos pasan a trazos cortos y después desaparecen, y los números de compás se
 espacian para no solaparse. Arrastrar el borde superior de la línea de tiempo (el cursor cambia a doble flecha) cambia su altura (doble clic:
 la de por defecto; se recuerda), y el botón junto al volumen (⌥⌘T) la oculta del todo para dar el sitio al vídeo.
+Los rasgueos que no se entienden solos dicen qué son al dejar el cursor encima: el punto (•, dirección desconocida: se oyó en el audio pero no
+se vio moverse la mano en el vídeo), el fantasma (entre paréntesis y en gris) y los corregidos a mano (✎).
 
 ### Modos de trabajo (pasadas)
 Una barra arriba (⌘1…⌘5) elige qué ves; cada modo muestra solo sus controles. Arranca en **Rasgueos** y recuerda el último.

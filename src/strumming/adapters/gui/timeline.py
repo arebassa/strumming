@@ -569,12 +569,33 @@ class Timeline(QWidget):
         self.seekRequested.emit(max(0.0, min(t, self.duration)))
 
     MANUAL_TIP = "✎ Rasgueo corregido o añadido a mano. Se conserva al reanalizar con «Reanalizar»."
+    UNKNOWN_TIP = ("• Rasgueo de dirección desconocida\n"
+                   "Se oyó en el audio, pero no se vio moverse la mano en el vídeo,\n"
+                   "así que no se sabe si fue hacia abajo o hacia arriba.")
+    UNKNOWN_MANUAL_TIP = "• Rasgueo de dirección desconocida\nNo se sabe si fue hacia abajo o hacia arriba."
+    GHOST_TIP = ("{sym} Rasgueo fantasma\n"
+                 "La mano se movió pero no tocó las cuerdas:\n"
+                 "hay movimiento en el vídeo y ningún ataque en el audio.")
+
+    @classmethod
+    def strum_tip(cls, s: Strum) -> Optional[str]:
+        """Lo que explica el cursor sobre un rasgueo cuyo dibujo no se entiende solo: el punto (dirección desconocida), el fantasma
+        y el corregido a mano. Las flechas normales no llevan tooltip."""
+        parts = []
+        if s.kind == FANTASMA:
+            parts.append(cls.GHOST_TIP.format(sym={DOWN: "(↓)", UP: "(↑)"}.get(s.direction, "(•)")))
+        elif s.direction is None:
+            parts.append(cls.UNKNOWN_MANUAL_TIP if s.manual else cls.UNKNOWN_TIP)
+        if s.manual:
+            parts.append(cls.MANUAL_TIP)
+        return "\n\n".join(parts) or None
 
     def event(self, e):
         if e.type() == QEvent.ToolTip:
             i = self._hit(e.pos().x())
-            if 0 <= i < len(self.strums) and self.strums[i].manual and self.arrow_mode() == "arrow":
-                QToolTip.showText(e.globalPos(), self.MANUAL_TIP, self)
+            tip = self.strum_tip(self.strums[i]) if 0 <= i < len(self.strums) and self.arrow_mode() == "arrow" else None
+            if tip:
+                QToolTip.showText(e.globalPos(), tip, self)
             else:
                 QToolTip.hideText(); e.ignore()
             return True

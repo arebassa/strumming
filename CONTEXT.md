@@ -9,7 +9,7 @@ Un movimiento completo de la mano de rasgueo sobre las cuerdas, hacia abajo o ha
 _Avoid_: Strum, golpe, stroke
 
 **Dirección**:
-Sentido de un rasgueo: abajo (↓) o arriba (↑).
+Sentido de un rasgueo: abajo (↓) o arriba (↑). Es **desconocida** (•) cuando no se vio moverse la mano: un ataque que se oye en el audio sin movimiento en el vídeo, o un rasgueo añadido a mano sin elegirle dirección.
 _Avoid_: Sentido, orientación
 
 **Rasgueo sonoro**:

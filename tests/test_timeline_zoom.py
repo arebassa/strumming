@@ -119,8 +119,10 @@ def test_manual_strum_marker_has_a_tooltip(monkeypatch):
     from PySide6.QtCore import QEvent, QPoint, QPointF
     from PySide6.QtGui import QHelpEvent
     from PySide6.QtWidgets import QToolTip
+    from PySide6.QtWidgets import QApplication
     from strumming.domain.models import DOWN, SONORO, Strum
     from strumming.adapters.gui.timeline import Timeline
+    QApplication.instance() or QApplication([])
     tl = Timeline(); tl.resize(800, 200)
     tl.set_data(10.0, [Strum(2.0, SONORO, DOWN, manual=True), Strum(4.0, SONORO, DOWN)], None)
     tl.start, tl.window = 0.0, 8.0
@@ -131,6 +133,40 @@ def test_manual_strum_marker_has_a_tooltip(monkeypatch):
     shown.clear()
     tl.event(QHelpEvent(QEvent.ToolTip, QPoint(int(tl._x(4.0)), 60), QPoint(0, 0)))
     assert not shown
+
+
+def test_strum_markers_that_do_not_explain_themselves_have_a_tooltip(monkeypatch):
+    """El punto (dirección desconocida) y el fantasma dicen qué son; una flecha normal no lleva tooltip; solo con flechas (no con trazos)."""
+    from PySide6.QtCore import QEvent, QPoint
+    from PySide6.QtGui import QHelpEvent
+    from PySide6.QtWidgets import QToolTip
+    from PySide6.QtWidgets import QApplication
+    from strumming.domain.models import DOWN, FANTASMA, SONORO, UP, Strum
+    from strumming.adapters.gui.timeline import Timeline
+    QApplication.instance() or QApplication([])
+    tl = Timeline(); tl.resize(800, 200)
+    tl.set_data(10.0, [Strum(1.0, SONORO, None), Strum(2.0, FANTASMA, UP), Strum(3.0, SONORO, DOWN),
+                       Strum(4.0, SONORO, None, manual=True), Strum(5.0, FANTASMA, None)], None)
+    tl.start, tl.window = 0.0, 6.0
+    assert tl.arrow_mode() == "arrow"
+    shown = []
+    monkeypatch.setattr(QToolTip, "showText", lambda pos, text, *a: shown.append(text))
+
+    def tip_at(t):
+        shown.clear()
+        tl.event(QHelpEvent(QEvent.ToolTip, QPoint(int(tl._x(t)), 60), QPoint(0, 0)))
+        return shown[0] if shown else None
+
+    dot = tip_at(1.0)
+    assert dot and dot.startswith("• Rasgueo de dirección desconocida") and "Se oyó en el audio" in dot and "✎" not in dot
+    ghost = tip_at(2.0)
+    assert ghost and ghost.startswith("(↑) Rasgueo fantasma") and "ningún ataque en el audio" in ghost and "✎" not in ghost
+    assert tip_at(3.0) is None                                           # una flecha normal se entiende sola
+    mine = tip_at(4.0)                                                   # el punto que se añadió a mano no «se oyó»: dice las dos cosas
+    assert mine and "dirección desconocida" in mine and "Se oyó" not in mine and "✎" in mine
+    assert tip_at(5.0).startswith("(•) Rasgueo fantasma")
+    tl.start, tl.window = 0.0, 20.0                                      # más lejos: trazos cortos, y ahí no hay tooltip
+    assert tl.arrow_mode() == "tick" and tip_at(1.0) is None
 
 
 def _wheel(tl, dy, mods=Qt.NoModifier, dx=0):
