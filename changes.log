@@ -10,6 +10,13 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 ## [Sin publicar]
 
 ### Añadido
+- **La línea de tiempo explica los rasgueos que no se entienden solos.** Al dejar el cursor sobre un punto (•: un rasgueo de dirección desconocida, que se oyó en el audio pero del que no se vio moverse la mano en el vídeo)
+  o sobre un rasgueo fantasma, un tooltip dice qué es; antes solo lo tenían los corregidos a mano (que ahora lo suman al del punto o el fantasma). Las flechas normales no lo llevan, ni tampoco los rasgueos tan juntos que se dibujan como trazos.
+- **Archivo → «Caché de ralentización…»: ver y borrar los vídeos ralentizados.** Hasta ahora la caché (`~/Library/Caches/strumming`) solo se podía vaciar entera. La ventana nueva lista cada vídeo ralentizado
+  con su proyecto, vídeo, velocidad, calidad, tamaño, fecha y estado —«Vigente», «Obsoleto · su vídeo ha cambiado», «Obsoleto · su vídeo ya no está» (por ejemplo, tras mover un proyecto) o «Sin datos»— y lo que ocupan en total.
+  Se pueden borrar los elegidos, todos o solo los obsoletos (siempre con una confirmación que dice cuántos son y cuánto liberan) y mostrarlos en el Finder, también con clic derecho. Los del vídeo abierto salen arriba,
+  marcados, y el que suena lo dice; al elegir uno se ve la ruta de su proyecto. Para saber de dónde salió cada vídeo ralentizado, Ralentizar ahora anota el origen de los que renderiza (un `origenes.json` junto a ellos);
+  los que ya había quedan «Sin datos», salvo los del vídeo abierto, que se reconocen igual que hace el desplegable de velocidades. No cambian los nombres ni lo ya renderizado, y «Vaciar la caché de ralentización» sigue como antes.
 - **La pastilla de velocidad es un desplegable con las velocidades que el vídeo ya tiene renderizadas.** Antes, para volver al 100 % o a otra velocidad había que ir a «Ralentizar», y no se veía cuáles tenías ya en la caché.
   Ahora un clic en la pastilla (junto al tiempo) abre el 100 % y las velocidades de este vídeo ya renderizadas con la calidad de procesado actual, de la más rápida a la más lenta y con la que suena marcada, y una última
   entrada, «Otra velocidad…», que lleva a «Ralentizar» para renderizar una nueva. Elegir una la aplica al momento (sin «Aplicar velocidad») en el mismo punto de la canción: si sonaba, sigue sonando (con un pequeño corte

@@ -31,6 +31,8 @@ mismos zooms están en Visualización (⌘+ acercar, ⌘− alejar, ⌘0 todo el
 quitan las subdivisiones y los números de pulso, luego los rasgueos pasan a trazos cortos y después desaparecen, y los números de compás se
 espacian para no solaparse. Arrastrar el borde superior de la línea de tiempo (el cursor cambia a doble flecha) cambia su altura (doble clic:
 la de por defecto; se recuerda), y el botón junto al volumen (⌥⌘T) la oculta del todo para dar el sitio al vídeo.
+Los rasgueos que no se entienden solos dicen qué son al dejar el cursor encima: el punto (•, dirección desconocida: se oyó en el audio pero no
+se vio moverse la mano en el vídeo), el fantasma (entre paréntesis y en gris) y los corregidos a mano (✎).
 
 ### Modos de trabajo (pasadas)
 Una barra arriba (⌘1…⌘5) elige qué ves; cada modo muestra solo sus controles. Arranca en **Rasgueos** y recuerda el último.
@@ -68,6 +70,17 @@ Medido con un vídeo HEVC 10 bits 1080p de 84 s: Ralentizar al 50 % 56 → 27 s,
 31 → 11 s (Equilibrado); Analizar en Rápido tarda 5 s pero puede elegir otra región de la mano. El CRF no cambia: lo que se
 cambia por tiempo es la eficiencia del codificador (archivos algo mayores o diferencias de ~1 dB de PSNR). Cada nivel de Ralentizar
 tiene su propio archivo en la caché. En todos los niveles el audio se estira en paralelo a la codificación del vídeo.
+
+## La caché de ralentización
+
+Cada velocidad y calidad que renderizas con Ralentizar queda en `~/Library/Caches/strumming` como un **vídeo ralentizado**, para no repetir el
+trabajo. **Archivo → Caché de ralentización…** los lista todos (proyecto, vídeo, velocidad, calidad, tamaño, fecha y estado) con el espacio que
+ocupan. El estado es **Vigente** (su vídeo sigue igual), **Obsoleto** (su vídeo ha cambiado o ya no está donde estaba, por ejemplo tras mover el
+proyecto: solo ocupa espacio) o **Sin datos** (se hizo antes de que la app anotase de qué vídeo salía; nunca se trata como obsoleto). Los del
+vídeo abierto salen arriba, marcados con un punto, y el que suena lo dice; al elegir uno, bajo la lista sale la ruta de su proyecto. Puedes borrar
+los elegidos (⌘ o ⇧ para varios), todos o solo los **obsoletos**, y mostrarlos en el Finder (también con clic derecho). Borrar pide confirmación
+y no toca tu vídeo ni tu análisis: un vídeo ralentizado se puede volver a renderizar. **Archivo → Vaciar la caché de ralentización** sigue
+borrándolos todos sin preguntar.
 
 ## Mover un cambio de acorde por pulsos
 

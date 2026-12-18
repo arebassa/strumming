@@ -7,12 +7,13 @@ from __future__ import annotations
 import threading
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Optional, Protocol
+from typing import Callable, Iterable, Optional, Protocol
 
 import numpy as np
 
 from ..domain.models import Analysis, Grid, Strum
 from ..domain.practice import StemSet
+from ..domain.slow_cache import Origin
 from ..domain.strokes import HandTrack
 from ..domain.timecodes import VideoInfo
 
@@ -227,6 +228,19 @@ class StreamStretcherFactory(Protocol):
 class TextFiles(Protocol):
     def write(self, path: Path, text: str) -> Path:
         """Escribe `text` (UTF-8) en `path`, creando la carpeta si falta, y devuelve la ruta."""
+
+
+class RenderOrigins(Protocol):
+    """El registro de qué vídeo hay detrás de cada vídeo ralentizado de la caché (un único archivo junto a ellos)."""
+
+    def load(self, cache: Path) -> dict[str, Origin]:
+        """Lo anotado, por nombre de archivo; vacío si no hay registro o no se puede leer."""
+
+    def remember(self, cache: Path, name: str, origin: Origin) -> None:
+        """Anota (o corrige) el origen del archivo `name` y de paso olvida el de los que ya no están en `cache`."""
+
+    def forget(self, cache: Path, names: Iterable[str]) -> None:
+        """Olvida el origen de esos archivos."""
 
 
 class ProjectFiles(Protocol):

@@ -11,16 +11,19 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from ..domain import quality as Q
+from ..domain.slow_cache import Origin, render_name
 from ..domain.speeds import MAX_PCT, MIN_PCT
 from .errors import Cancelled
-from .ports import AudioStretcher, MediaTool, VideoProbe
+from .ports import AudioStretcher, MediaTool, RenderOrigins, VideoProbe
 
 DEFAULT_CACHE = Path.home() / "Library" / "Caches" / "strumming"
 
 
 class SlowVideo:
-    def __init__(self, probe: VideoProbe, media: MediaTool, stretcher: AudioStretcher, default_stretcher: str):
+    def __init__(self, probe: VideoProbe, media: MediaTool, stretcher: AudioStretcher, default_stretcher: str,
+                 origins: Optional[RenderOrigins] = None):
         self.probe, self.media, self.stretcher, self.default_stretcher = probe, media, stretcher, default_stretcher
+        self.origins = origins              # donde anotar de qué vídeo sale cada vídeo ralentizado nuevo (sin él no se anota)
 
     def cache_key(self, video: Path, speed: float, quality: str = Q.DEFAULT) -> str:
         st = video.stat()
@@ -31,10 +34,29 @@ class SlowVideo:
             raw += f"|{self.stretcher.name}"
         return hashlib.sha1(raw.encode()).hexdigest()[:16]
 
+    @staticmethod
+    def folder(cache_dir: Optional[Path] = None) -> Path:
+        """La carpeta de la caché de ralentización: la dada o la del sistema."""
+        return Path(cache_dir) if cache_dir else DEFAULT_CACHE
+
     def cache_file(self, video: Path, speed: float, cache_dir: Optional[Path] = None, quality: str = Q.DEFAULT) -> Path:
         """Dónde queda en la caché (o ya está) `video` a `speed`: el nombre que usa `run`."""
-        cache = Path(cache_dir) if cache_dir else DEFAULT_CACHE
-        return cache / f"{video.stem}_{speed:g}x_{self.cache_key(video, speed, quality)}.mp4"
+        return self.folder(cache_dir) / render_name(video.stem, speed, self.cache_key(video, speed, quality))
+
+    @staticmethod
+    def origin_of(video: Path, quality: str = Q.DEFAULT) -> Origin:
+        """De qué vídeo sale lo que se renderiza ahora: su ruta, tamaño y fecha (lo mismo que entra en la clave de la caché) y la calidad."""
+        st = video.stat()
+        return Origin(str(video.resolve()), st.st_size, int(st.st_mtime), Q.normalize(quality))
+
+    def _remember(self, cache: Path, out: Path, origin: Origin) -> None:
+        """Anota el origen de `out`, un vídeo ralentizado recién hecho. Es un extra: si no se puede escribir, el vídeo vale igual (queda «sin datos»)."""
+        if self.origins is None:
+            return
+        try:
+            self.origins.remember(cache, out.name, origin)
+        except OSError:
+            pass
 
     def cached(self, video: Path, speed: float, cache_dir: Optional[Path] = None, quality: str = Q.DEFAULT) -> Optional[Path]:
         """El vídeo ya renderizado a `speed` con esa calidad, o None si aún no está en la caché (`run` lo renderizaría)."""
@@ -66,11 +88,12 @@ class SlowVideo:
         video = Path(video)
         if not (0.1 <= speed <= 4.0):
             raise ValueError("speed debe estar entre 0.1 y 4.0")
-        cache = Path(cache_dir) if cache_dir else DEFAULT_CACHE
+        cache = self.folder(cache_dir)
         cache.mkdir(parents=True, exist_ok=True)
         out = self.cache_file(video, speed, cache, quality)
         if out.exists():
             return out
+        origin = self.origin_of(video, quality)
 
         say = progress or (lambda _m: None)
         frac = on_fraction or (lambda _f: None)
@@ -111,6 +134,7 @@ class SlowVideo:
             check()
             if not audio:
                 vid_slow.replace(out)
+                self._remember(cache, out, origin)
                 frac(1.0)
                 return out
             say("Uniendo audio y vídeo…"); frac(0.95)
@@ -118,12 +142,13 @@ class SlowVideo:
             self.media.mux(vid_slow, wav_out, part)
             check()
             part.replace(out)
+            self._remember(cache, out, origin)
         say("Listo"); frac(1.0)
         return out
 
     @staticmethod
     def clear_cache(cache_dir: Optional[Path] = None) -> int:
-        cache = Path(cache_dir) if cache_dir else DEFAULT_CACHE
+        cache = SlowVideo.folder(cache_dir)
         n = 0
         if cache.exists():
             for f in cache.glob("*.mp4"):
