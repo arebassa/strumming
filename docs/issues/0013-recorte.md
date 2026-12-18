@@ -29,7 +29,7 @@ línea de tiempo usa la duración del vídeo.
 
 ### Acceptance criteria
 - [ ] Dividir, eliminar, restaurar y unir funcionan con los iconos, el clic derecho y los atajos y se reflejan en la franja y en la duración que quedará.
-- [ ] Solo hay tres iconos (dividir, eliminar/restaurar, exportar) en la fila del zoom; no hay párrafos de ayuda (solo tooltips).
+- [ ] Solo hay tres iconos (dividir, eliminar/restaurar, exportar) en la fila del zoom (la fase 4 suma el de guardar un segmento); no hay párrafos de ayuda (solo tooltips).
 - [ ] Dividir repetido o demasiado cerca no hace nada (con mensaje); unir con estados distintos está desactivado en el menú y explica por qué.
 - [ ] Deshacer/rehacer los cortes funciona dentro del modo. Pruebas de dominio y de ventana sin pantalla; el aspecto se valida a ojo.
 
