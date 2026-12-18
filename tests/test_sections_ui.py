@@ -74,15 +74,20 @@ def test_overlap_is_rejected_naming_the_clashing_section(win):
     assert secs(w) == [("Verso", 3, 4)] and "«Verso»" in w.warnings[0] and w.names == ["Puente"]
 
 
-def test_without_a_grid_there_are_no_sections(win):
+def test_without_a_grid_a_section_in_bars_has_no_place_on_the_strip_but_one_in_seconds_still_does(win):
     w = win
+    w.analysis.sections = [Section("Verso", 3, 4), Section.in_seconds("Riff", 2.0, 3.0)]
     w.analysis.grid = None
     w.timeline.grid = None
     w.timeline.refresh(); w._update_pattern()
-    loop(w, 2.0, 6.0)
-    assert not w.sections_panel.btn_save_section.isEnabled() and "cuadrícula" in w.sections_panel.hint.text()
-    w.sections.save_loop()
-    assert w.analysis.sections == []
+    assert [b[2] for b in w.timeline.sections] == ["Verso", "Riff"]              # la lista y la franja siguen siendo la misma (los índices coinciden)
+    assert w.timeline.sections[0][0] == w.timeline.sections[0][1] == 0.0         # la de compases no tiene dónde ponerse: sin ancho
+    assert w.timeline.sections[1][:3] == (2.0, 3.0, "Riff")
+    w.timeline.grab()                                                            # pintar la franja con un bloque sin ancho no falla
+    w.timeline.sectionClicked.emit(1)
+    assert w.sections.chosen.name == "Riff"
+    w.sections.save_loop()                                                       # sin bucle no hay nada que guardar
+    assert [s.name for s in w.analysis.sections] == ["Verso", "Riff"]
 
 
 def test_click_goes_to_the_start_and_double_click_makes_the_loop(win):

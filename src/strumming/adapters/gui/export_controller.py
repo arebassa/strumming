@@ -67,8 +67,11 @@ class ExportController:
         names = [s.name for s in secs]
         out = []
         for s in secs:
-            rng = f"{s.first}-{s.last}" if s.first != s.last else str(s.first)
-            file_name = s.name if names.count(s.name) == 1 else f"{s.name} compases {rng}"
+            if s.timed:
+                file_name = s.name if names.count(s.name) == 1 else f"{s.name} {s.start:.0f}-{s.end:.0f} s"
+            else:
+                rng = f"{s.first}-{s.last}" if s.first != s.last else str(s.first)
+                file_name = s.name if names.count(s.name) == 1 else f"{s.name} compases {rng}"
             out.append((f"{s.name} · {describe(s)}", sc.start_of(s), sc.end_of(s), file_name))
         return out
 

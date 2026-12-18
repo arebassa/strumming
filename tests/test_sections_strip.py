@@ -123,3 +123,15 @@ def test_an_empty_strip_in_practice_explains_what_it_is_for():
     quiet = t.grab().toImage().copy(0, 0, 1000, SEC_H)
     t.EMPTY_STRIP_HINT = hint
     assert t.grab().toImage().copy(0, 0, 1000, SEC_H) == quiet                 # con secciones no hay pista
+
+
+def test_a_section_without_a_place_is_not_drawn():
+    """Una sección de compases sin cuadrícula no tiene dónde ponerse: llega a la franja sin ancho y no deja ni una raya."""
+    QApplication.instance() or QApplication([])
+    t = Timeline(); t.resize(600, 160); t.set_data(60.0, [], None); t.view.start, t.view.window = 0.0, 60.0
+    t.set_sections([(0.0, 0.0, "Sin sitio", 0)])
+    img = t.grab().toImage()
+    bg = img.pixelColor(300, 6)
+    assert all(img.pixelColor(x, y) == bg for x in range(0, 6) for y in range(1, 20)), "se dibujó algo en la franja"
+    t.set_sections([(0.0, 20.0, "Con sitio", 0)])
+    assert any(t.grab().toImage().pixelColor(x, 10) != bg for x in range(1, 40))      # y una con sitio sí

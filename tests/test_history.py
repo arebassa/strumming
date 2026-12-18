@@ -190,3 +190,15 @@ def test_strums_are_only_editable_in_the_rasgueos_mode(tmp_path):
         assert len(w.analysis.strums) == n and state(w) == s0 and not w._undo, mode          # ni arrastrar ni doble clic tocan los rasgueos
     w.set_workmode("rasgueos"); assert tl.edit_strums
     w.close()
+
+
+def test_undo_restores_sections_in_seconds():
+    from strumming.application.edit_history import EditHistory
+    from strumming.domain.sections import Section
+    h = EditHistory()
+    a = Analysis("v", 10.0, 0.0)
+    h.reset(a)
+    a.sections.append(Section.in_seconds("Bucle 1", 3.0, 4.5))
+    assert h.record(a, "crear la sección «Bucle 1»")
+    assert h.undo(a) == "crear la sección «Bucle 1»" and a.sections == []
+    assert h.redo(a) and [(s.name, s.start, s.end) for s in a.sections] == [("Bucle 1", 3.0, 4.5)]

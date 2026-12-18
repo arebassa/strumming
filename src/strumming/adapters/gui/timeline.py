@@ -516,7 +516,7 @@ class Timeline(QWidget):
             p.setFont(f)
         for i, (t0, t1, name, slot) in enumerate(self.sections):
             x0, x1 = self._x(t0), self._x(t1)
-            if x1 < 0 or x0 > w:
+            if t1 <= t0 or x1 < 0 or x0 > w:                 # sin ancho: una sección de compases sin cuadrícula donde ponerla
                 continue
             c = section_color(slot)
             chosen, now = i == self.sec_sel, i == self.cur_section

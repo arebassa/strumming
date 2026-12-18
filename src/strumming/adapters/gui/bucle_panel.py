@@ -1,6 +1,6 @@
 """Herramientas de los bucles en la Práctica, en la fila del zoom bajo la línea de tiempo, junto al zoom: «Marcar bucle» (dos clics: el primero marca
-el inicio y el segundo el final, y guarda el bucle como una sección, o lo deja libre si no hay cuadrícula) y la papelera (borra la sección elegida, quita un
-bucle libre o descarta un inicio marcado a medias). Sin textos explicativos: los nombres salen al pasar el ratón.
+el inicio y el segundo el final, y guarda el bucle como una sección: en compases, o en segundos si no hay cuadrícula) y la papelera (borra la sección elegida,
+quita un bucle libre, el de Mayús+arrastrar, o descarta un inicio marcado a medias). Sin textos explicativos: los nombres salen al pasar el ratón.
 
 Es una vista: no conoce las secciones ni el reproductor; la ventana (`sections.py`) le da el estado con `show_state(...)` y recibe sus señales.
 El panel es el grupo de iconos (`ZoomRow.attach_loops` lo coloca); solo se ve en la Práctica."""

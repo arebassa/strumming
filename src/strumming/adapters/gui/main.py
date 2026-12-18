@@ -372,7 +372,8 @@ class MainWindow(QMainWindow):
 
     @property
     def duration(self) -> float:
-        return self.analysis.duration if self.analysis else self.player.duration() / 1000.0 * self._factor()
+        """Lo que dura el vídeo (s del original): lo sabe el análisis; sin analizar (aunque ya tenga guardados sus bucles), el reproductor."""
+        return self.analysis.duration if (self.analysis and self.analysis.analyzed) else self.player.duration() / 1000.0 * self._factor()
 
     @staticmethod
     def _fmt(t):
@@ -1482,7 +1483,7 @@ class MainWindow(QMainWindow):
         """Sin análisis la línea de tiempo no tiene duración propia: la toma del reproductor. Sin ella un clic o un arrastre se quedaban en el
         segundo 0 (se acota a la duración) y el zoom no pasaba de 3 s."""
         dur = self.duration
-        if self.analysis is None and dur > 0 and abs(self.timeline.duration - dur) > 1e-6:
+        if not (self.analysis and self.analysis.analyzed) and dur > 0 and abs(self.timeline.duration - dur) > 1e-6:
             self.timeline.set_data(dur, [], None)
 
     def _on_duration(self, ms):
@@ -1492,7 +1493,7 @@ class MainWindow(QMainWindow):
             self.cutter.on_duration()
             self._load_watch.stop()
             if self.status.text() in (self.LOADING,) or self.status.text().startswith("El vídeo tarda"):
-                self.status.setText(self.OPENED if self.analysis is None else "")
+                self.status.setText(self.OPENED if not (self.analysis and self.analysis.analyzed) else "")
         if not self.practice.active:
             self.lbl_time.setText(f"{self._fmt(self.orig_pos())} / {self._fmt(self.duration)}")      # el total llega con el vídeo
 

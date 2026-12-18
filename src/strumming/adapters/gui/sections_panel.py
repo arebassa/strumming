@@ -9,7 +9,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QLabel, QMenu, QPushButton, QVBoxLayout
 
-from ...domain.sections import Section, color_slots, describe, ordered
+from ...domain.sections import Section, color_slots, describe
 from .panels import Panel
 from .tables import RowItem, RowTable
 from .widgets import hbox
@@ -59,11 +59,13 @@ class SectionsPanel(Panel):
         self.set_sections([])
 
     def set_sections(self, sections: list[Section], current: Optional[Section] = None) -> None:
-        secs = ordered(sections)
+        """Las filas, en el orden en que vienen (la ventana las da por instante: las de compases y las de segundos juntas)."""
+        secs = list(sections)
         self._rows = secs
         t = self.sections_table
         t.blockSignals(True)
         t.clear()
+        t.setHeaderLabels(["Sección", "Tramo" if any(s.timed for s in secs) else "Compases"])     # una en segundos no tiene compases
         for s, slot in zip(secs, color_slots(secs)):
             it = RowItem([s.name, describe(s).replace("compases ", "").replace("compás ", "")])
             it.setForeground(0, section_color(slot))
