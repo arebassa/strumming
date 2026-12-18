@@ -119,6 +119,8 @@ def test_without_a_grid_two_marks_make_a_free_loop_in_seconds_that_is_not_saved(
     assert w.timeline.pending == 2.2 and "libre" in w.status.text() and "0:02.2" in w.status.text()      # el inicio queda donde se marcó, sin redondear
     w.sections.refresh()
     assert w.timeline.pending == 2.2                                            # y sobrevive a ponerse al día la franja
+    tip = w.bucle_panel.btn_mark.toolTip()
+    assert "final" in tip and "sección" not in tip                              # el botón espera el final, y no promete guardar una sección
     assert w.timeline.loop is None
     mark_at(w, 5.0)
     assert w.timeline.loop == (2.2, 5.0) and w.timeline.pending is None         # se repite entre las dos marcas…
