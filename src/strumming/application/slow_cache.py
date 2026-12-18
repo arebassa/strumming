@@ -24,7 +24,7 @@ class CachedRender:
     size: int                           # bytes
     when: float                         # segundos desde 1970: cuándo se hizo
     quality: Optional[str] = None       # None si no se sabe (se hizo antes de anotar el origen)
-    state: str = UNKNOWN                # vale, cambiado, falta o sin datos (ver `domain.slow_cache`)
+    state: str = UNKNOWN                # vigente, cambiado, falta o sin datos (ver `domain.slow_cache`)
     source: Optional[Path] = None       # el vídeo del que salió, tal como estaba al renderizarlo, si se sabe
     project: Optional[Path] = None      # la carpeta de su proyecto, si ese vídeo estaba en uno
     of_loaded: bool = False             # ¿salió del vídeo que está abierto?
@@ -47,7 +47,7 @@ class SlowCache:
                 loaded: Optional[Path] = None) -> list[CachedRender]:
         """Los vídeos ralentizados que hay ahora en la caché, con lo que se sabe de cada uno. `projects_root` es la carpeta de proyectos actual
         (para decir el proyecto de cada vídeo) y `loaded` el vídeo abierto: los suyos se reconocen igual que hace el desplegable de velocidades (por
-        la clave de la caché), así que valen y dicen su calidad aunque se hicieran antes de anotar el origen. Orden: los del vídeo abierto, luego por
+        la clave de la caché), así que están vigentes y dicen su calidad aunque se hicieran antes de anotar el origen. Orden: los del vídeo abierto, luego por
         proyecto (los que no están en ninguno, al final), por vídeo y, dentro de cada uno, de la velocidad más rápida a la más lenta."""
         cache = self.slow_video.folder(cache_dir)
         if not cache.is_dir():
@@ -69,7 +69,7 @@ class SlowCache:
             quality, state = (origin.quality if origin is not None else None), state_of(origin, self._now(source))
             of_loaded = source is not None and source == mine
             q = self._made_from(loaded, speed, f.name, cache) if loaded is not None and speed is not None else None
-            if q is not None:                              # es de este vídeo, tal como está ahora: vale, lo diga o no el registro
+            if q is not None:                              # es de este vídeo, tal como está ahora: vigente, lo diga o no el registro
                 quality, state, source, of_loaded = q, VALID, mine, True
             out.append(CachedRender(f, video, speed, st.st_size, st.st_mtime, quality, state, source,
                                     project_of(source, root) if source is not None and root is not None else None, of_loaded))

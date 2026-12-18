@@ -40,14 +40,14 @@ None - can start immediately
 `docs/prd/0016-cache-de-ralentizacion.md`
 
 ### What to build
-Ralentizar anota, al terminar de renderizar un vídeo ralentizado nuevo, de qué vídeo salió (ruta, tamaño, fecha) y con qué calidad, en un único registro junto a los vídeos ralentizados. Con él la ventana añade las columnas **Proyecto**, **Calidad** y **Estado**: «Vale» si el vídeo sigue igual; «Obsoleto · su vídeo ha cambiado» o «Obsoleto · su vídeo ya no está»; y «Sin datos» para lo hecho antes del registro (que nunca cuenta como obsoleto). Debajo de la lista sale la ruta de la carpeta del vídeo elegido (la del proyecto si está en uno), en ámbar y con el motivo si ya no existe o ha cambiado, y también en el tooltip. El total dice cuántos son obsoletos y cuánto ocupan, y el botón **Borrar obsoletos** (desactivado si no hay) los borra con la misma confirmación. Anotar el origen nunca estropea un renderizado; un registro ilegible equivale a «todo sin datos»; los nombres y claves de la caché no cambian.
+Ralentizar anota, al terminar de renderizar un vídeo ralentizado nuevo, de qué vídeo salió (ruta, tamaño, fecha) y con qué calidad, en un único registro junto a los vídeos ralentizados. Con él la ventana añade las columnas **Proyecto**, **Calidad** y **Estado**: «Vigente» si el vídeo sigue igual; «Obsoleto · su vídeo ha cambiado» o «Obsoleto · su vídeo ya no está»; y «Sin datos» para lo hecho antes del registro (que nunca cuenta como obsoleto). Debajo de la lista sale la ruta de la carpeta del vídeo elegido (la del proyecto si está en uno), en ámbar y con el motivo si ya no existe o ha cambiado, y también en el tooltip. El total dice cuántos son obsoletos y cuánto ocupan, y el botón **Borrar obsoletos** (desactivado si no hay) los borra con la misma confirmación. Anotar el origen nunca estropea un renderizado; un registro ilegible equivale a «todo sin datos»; los nombres y claves de la caché no cambian.
 
 ### Acceptance criteria
 - [ ] Tras ralentizar un vídeo (con herramientas falsas), el registro tiene su ruta, tamaño, fecha y calidad; si ya estaba en la caché, ralentizar no lo toca; si no se puede escribir el registro, el renderizado se devuelve igual.
-- [ ] El estado sale de las reglas: sin origen «Sin datos»; vídeo ausente «ya no está»; tamaño o fecha distintos «ha cambiado»; si no, «Vale». Se comprueba con ficheros reales, moviendo, cambiando y borrando el vídeo.
+- [ ] El estado sale de las reglas: sin origen «Sin datos»; vídeo ausente «ya no está»; tamaño o fecha distintos «ha cambiado»; si no, «Vigente». Se comprueba con ficheros reales, moviendo, cambiando y borrando el vídeo.
 - [ ] La columna Proyecto dice la carpeta del proyecto del vídeo (o «—» si no está en uno o no se sabe) y Calidad la etiqueta de calidad (o «—»).
 - [ ] La ruta bajo la lista dice «Proyecto: …» o «Carpeta del vídeo: …»; en ámbar con el motivo si es obsoleto; «desconocida» para «Sin datos»; «La selección abarca N rutas distintas» con varias; una ayuda sin selección.
-- [ ] «Borrar obsoletos» borra solo los obsoletos (nunca los «Sin datos» ni los que valen), pide confirmación con número y tamaño y está desactivado si no hay obsoletos; el total los cuenta.
+- [ ] «Borrar obsoletos» borra solo los obsoletos (nunca los «Sin datos» ni los vigentes), pide confirmación con número y tamaño y está desactivado si no hay obsoletos; el total los cuenta.
 - [ ] Un registro corrupto o ausente no rompe la lista; al borrar un vídeo ralentizado su entrada desaparece del registro.
 - [ ] Los vídeos ralentizados de antes siguen funcionando (mismos nombres y claves): el desplegable de velocidades los ofrece como siempre.
 - [ ] Pruebas de reglas puras, del caso de uso con ficheros reales y de ventana sin pantalla.
@@ -63,10 +63,10 @@ Ralentizar anota, al terminar de renderizar un vídeo ralentizado nuevo, de qué
 `docs/prd/0016-cache-de-ralentizacion.md`
 
 ### What to build
-Los vídeos ralentizados del vídeo abierto salen los primeros, con un punto delante del nombre y un fondo distinto, y se reconocen con la misma clave que usa Ralentizar para cada velocidad y calidad, también los hechos antes del registro: salen como «Vale», con su calidad y su proyecto, y coinciden con lo que ofrece el desplegable de velocidades. Si el registro dice que un vídeo ralentizado salió de la misma ruta pero ese vídeo cambió, también cuenta como del abierto (y es obsoleto). El que suena ahora (la velocidad y calidad cargadas en el reproductor) añade «· suena ahora» a su estado.
+Los vídeos ralentizados del vídeo abierto salen los primeros, con un punto delante del nombre y un fondo distinto, y se reconocen con la misma clave que usa Ralentizar para cada velocidad y calidad, también los hechos antes del registro: salen como «Vigente», con su calidad y su proyecto, y coinciden con lo que ofrece el desplegable de velocidades. Si el registro dice que un vídeo ralentizado salió de la misma ruta pero ese vídeo cambió, también cuenta como del abierto (y es obsoleto). El que suena ahora (la velocidad y calidad cargadas en el reproductor) añade «· suena ahora» a su estado.
 
 ### Acceptance criteria
-- [ ] Con un vídeo abierto, sus vídeos ralentizados (incluidos los hechos antes del registro) salen arriba, marcados y con estado «Vale» y su calidad; los de otro vídeo con el mismo nombre en otra carpeta no.
+- [ ] Con un vídeo abierto, sus vídeos ralentizados (incluidos los hechos antes del registro) salen arriba, marcados y con estado «Vigente» y su calidad; los de otro vídeo con el mismo nombre en otra carpeta no.
 - [ ] Un vídeo ralentizado cuyo registro apunta a la ruta del abierto pero con otro tamaño o fecha sale entre los del abierto, como obsoleto.
 - [ ] El que suena (velocidad y calidad cargadas) lo dice en su estado; con el vídeo original cargado (100 %) ninguno lo dice.
 - [ ] Sin vídeo abierto no hay ninguno marcado y el orden es por proyecto, vídeo y velocidad.

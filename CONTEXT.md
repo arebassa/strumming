@@ -115,7 +115,7 @@ El vídeo del que salió, tal como era al renderizarlo (dónde estaba, su tamañ
 _Avoid_: Procedencia, metadatos
 
 **Obsoleto**:
-Vídeo ralentizado cuyo vídeo original ya no es el mismo (cambió de tamaño o de fecha) o ya no está donde estaba (movido, renombrado o borrado): solo ocupa espacio. Los vídeos ralentizados que se hicieron antes de que la app anotase su origen no se pueden juzgar y se dicen «sin datos»; los demás, mientras su original siga igual, «valen».
+Vídeo ralentizado cuyo vídeo original ya no es el mismo (cambió de tamaño o de fecha) o ya no está donde estaba (movido, renombrado o borrado): solo ocupa espacio. Los vídeos ralentizados que se hicieron antes de que la app anotase su origen no se pueden juzgar y se dicen «sin datos»; los demás, mientras su original siga igual, están «vigentes».
 _Avoid_: Huérfano, caducado, antiguo (no depende de la edad)
 
 **Velocidad en caché**:

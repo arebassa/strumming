@@ -73,7 +73,7 @@ tiene su propio archivo en la caché. En todos los niveles el audio se estira en
 
 Cada velocidad y calidad que renderizas con Ralentizar queda en `~/Library/Caches/strumming` como un **vídeo ralentizado**, para no repetir el
 trabajo. **Archivo → Caché de ralentización…** los lista todos (proyecto, vídeo, velocidad, calidad, tamaño, fecha y estado) con el espacio que
-ocupan. El estado es **Vale** (su vídeo sigue igual), **Obsoleto** (su vídeo ha cambiado o ya no está donde estaba, por ejemplo tras mover el
+ocupan. El estado es **Vigente** (su vídeo sigue igual), **Obsoleto** (su vídeo ha cambiado o ya no está donde estaba, por ejemplo tras mover el
 proyecto: solo ocupa espacio) o **Sin datos** (se hizo antes de que la app anotase de qué vídeo salía; nunca se trata como obsoleto). Los del
 vídeo abierto salen arriba, marcados con un punto, y el que suena lo dice; al elegir uno, bajo la lista sale la ruta de su proyecto. Puedes borrar
 los elegidos (⌘ o ⇧ para varios), todos o solo los **obsoletos**, y mostrarlos en el Finder (también con clic derecho). Borrar pide confirmación

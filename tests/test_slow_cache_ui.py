@@ -252,7 +252,7 @@ def test_close_closes_the_window(three, cache):
 # ================================================================ fase 2: proyecto, calidad, estado, ruta y obsoletos
 @pytest.fixture
 def mixed(tmp_path, cache):
-    """Cuatro vídeos ralentizados: uno que vale, uno cuyo vídeo se movió, uno cuyo vídeo cambió y uno de antes del registro."""
+    """Cuatro vídeos ralentizados: uno vigente, uno cuyo vídeo se movió, uno cuyo vídeo cambió y uno de antes del registro."""
     root = tmp_path / "Proyectos"
     ok, moved = video_in(root / "Gloria", "Gloria.mp4"), video_in(root / "Ets Nadal", "Ets Nadal.mp4")
     changed, old = video_in(tmp_path / "Movies", "clip.mp4"), video_in(tmp_path / "Movies", "viejo.mp4")
@@ -279,7 +279,7 @@ def test_the_columns_are_project_video_speed_quality_size_date_and_state(mixed, 
 def test_each_row_says_its_project_quality_and_state(mixed, cache):
     d = dialog(cache, mixed.root)
     rows = {d.table.item(r, 1).text(): [d.table.item(r, c).text() for c in (0, 2, 3, 4, 6)] for r in range(d.table.rowCount())}
-    assert rows == {"Gloria": ["Gloria", "80 %", "Equilibrado", "10,0 MB", "Vale"],
+    assert rows == {"Gloria": ["Gloria", "80 %", "Equilibrado", "10,0 MB", "Vigente"],
                     "Ets Nadal": ["Ets Nadal", "70 %", "Máxima calidad", "20,0 MB", "Obsoleto · su vídeo ya no está"],
                     "clip": ["—", "60 %", "Máxima calidad", "30,0 MB", "Obsoleto · su vídeo ha cambiado"],
                     "viejo": ["—", "50 %", "—", "40,0 MB", "Sin datos"]}
@@ -439,8 +439,8 @@ def test_the_renders_of_the_open_video_come_first_marked_with_a_dot_and_a_differ
 def test_the_old_renders_of_the_open_video_are_valid_and_say_their_quality(opened, cache):
     d = dialog(cache, opened.root, opened.mine)
     rows = {(r.speed, r.quality): [d.table.item(i, c).text() for c in (0, 3, 6)] for i, r in enumerate(d.shown) if r.of_loaded}
-    assert rows == {(0.75, Q.MAX): ["Quan somrius", "Máxima calidad", "Vale"], (0.6, Q.MAX): ["Quan somrius", "Máxima calidad", "Vale"],
-                    (0.6, Q.FAST): ["Quan somrius", "Rápido", "Vale"]}
+    assert rows == {(0.75, Q.MAX): ["Quan somrius", "Máxima calidad", "Vigente"], (0.6, Q.MAX): ["Quan somrius", "Máxima calidad", "Vigente"],
+                    (0.6, Q.FAST): ["Quan somrius", "Rápido", "Vigente"]}
 
 
 def test_without_an_open_video_nothing_is_marked_and_the_old_ones_stay_unknown(opened, cache):
@@ -450,7 +450,7 @@ def test_without_an_open_video_nothing_is_marked_and_the_old_ones_stay_unknown(o
 
 def test_the_one_that_plays_says_so(opened, cache):
     d = dialog(cache, opened.root, opened.mine, playing=opened.files["p75"])
-    assert [t for t in column(d, 6) if "suena ahora" in t] == ["Vale · suena ahora"]
+    assert [t for t in column(d, 6) if "suena ahora" in t] == ["Vigente · suena ahora"]
     assert "suena ahora" in d.table.item(row_of(d, "● Quan somrius", 0.75), 6).text()
 
 

@@ -11,7 +11,7 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ### Añadido
 - **Archivo → «Caché de ralentización…»: ver y borrar los vídeos ralentizados.** Hasta ahora la caché (`~/Library/Caches/strumming`) solo se podía vaciar entera. La ventana nueva lista cada vídeo ralentizado
-  con su proyecto, vídeo, velocidad, calidad, tamaño, fecha y estado —«Vale», «Obsoleto · su vídeo ha cambiado», «Obsoleto · su vídeo ya no está» (por ejemplo, tras mover un proyecto) o «Sin datos»— y lo que ocupan en total.
+  con su proyecto, vídeo, velocidad, calidad, tamaño, fecha y estado —«Vigente», «Obsoleto · su vídeo ha cambiado», «Obsoleto · su vídeo ya no está» (por ejemplo, tras mover un proyecto) o «Sin datos»— y lo que ocupan en total.
   Se pueden borrar los elegidos, todos o solo los obsoletos (siempre con una confirmación que dice cuántos son y cuánto liberan) y mostrarlos en el Finder, también con clic derecho. Los del vídeo abierto salen arriba,
   marcados, y el que suena lo dice; al elegir uno se ve la ruta de su proyecto. Para saber de dónde salió cada vídeo ralentizado, Ralentizar ahora anota el origen de los que renderiza (un `origenes.json` junto a ellos);
   los que ya había quedan «Sin datos», salvo los del vídeo abierto, que se reconocen igual que hace el desplegable de velocidades. No cambian los nombres ni lo ya renderizado, y «Vaciar la caché de ralentización» sigue como antes.

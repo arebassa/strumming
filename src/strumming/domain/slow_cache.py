@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Optional
 
 # Estado de un vídeo ralentizado (ver «Obsoleto» en CONTEXT.md)
-VALID = "vale"              # su vídeo sigue siendo el mismo, en el mismo sitio
+VALID = "vigente"           # su vídeo sigue siendo el mismo, en el mismo sitio
 CHANGED = "cambiado"        # su vídeo cambió de tamaño o de fecha: obsoleto
 GONE = "falta"              # su vídeo ya no está donde estaba (movido, renombrado o borrado): obsoleto
 UNKNOWN = "sin datos"       # se hizo antes de anotar el origen: no se puede juzgar
