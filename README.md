@@ -92,6 +92,21 @@ desfase que se arrastra. No se puede pasar por encima de otro cambio ni salirse 
 del inicio de la canción no se mueve. Cada pulsación es un paso de ⌘Z, y el vídeo salta al nuevo instante para que lo compruebes.
 Las columnas de la lista se pueden ensanchar arrastrando el borde de su cabecera.
 
+## Recortar el vídeo
+
+El modo **Recortar** (⌘8) quita lo que no interesa de un vídeo (el principio, el final o un trozo del medio) antes de trabajar con él. No tiene panel lateral: sus herramientas son los iconos de la fila del zoom, bajo la línea de tiempo.
+
+- **✂ Dividir** (Ctrl+B) parte el vídeo en el cursor en **segmentos**, que se ven en una franja sobre la línea de tiempo; un clic elige uno (borde amarillo) o una división. No se crean segmentos de menos de 0,5 s.
+- **🗑 Eliminar o restaurar** (Supr) marca el segmento elegido como eliminado (gris y tachado). Para unir dos segmentos, Supr sobre la división o clic derecho → «Unir con el anterior / el siguiente»;
+  Edición → «Quitar todos los cortes», y ⌘Z / ⇧⌘Z deshacen y rehacen los cortes. Al reproducir, lo eliminado se salta, para ver cómo quedará.
+- **⤓ Guardar el segmento** (el icono junto a la papelera, clic derecho → «Guardar segmento como…» o Edición → «Guardar el segmento como vídeo…») guarda el segmento elegido, eliminado o no, como un vídeo aparte.
+  El panel «Guardar como…» propone «<vídeo> - 0.18_8-1.05_3.mp4» (el inicio y el fin del segmento) junto al original. **La app se queda en el mismo vídeo, en Recortar y con los mismos cortes**,
+  así que puedes guardar otro segmento a continuación.
+- **⇪ Exportar el vídeo recortado** (el icono aparece cuando hay algo eliminado) genera un vídeo con todo lo que queda, con el nombre y en la carpeta que elijas (propone «<vídeo> recortado»), y lo abre como un vídeo nuevo, sin análisis.
+- Los dos salen con el corte exacto al fotograma, calidad alta y el audio sincronizado, con el tamaño y los fotogramas del original; sin superposición ni cambio de velocidad (eso es de «Exportar vídeo con la superposición…»).
+  Nunca se guarda encima del original ni con el nombre de un vídeo que ya tiene análisis. Se ve el progreso y se puede cancelar sin dejar ficheros a medias.
+- Mientras haya segmentos eliminados sin aplicar, el resto de modos y la exportación con superposición están bloqueados (el pie dice cómo continuar). Los cortes no se guardan: la app avisa si intentas salir o abrir otro vídeo con ellos.
+
 ## Exportar el vídeo con la superposición
 
 **Archivo → Exportar vídeo con la superposición…** (⌘E) o el botón **Exportar…** de la barra superior genera un `.mp4`

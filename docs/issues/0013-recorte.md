@@ -1,6 +1,6 @@
 # Fases (tracer bullets) del PRD 0013 — Recortar el vídeo
 
-Estado a 2026-12-16: implementadas en la rama `recorte` y probadas sin pantalla; el modo «Recortar» no se ha visto en la app real.
+Estado a 2026-12-16: implementadas en la rama `recorte` y probadas sin pantalla; el modo «Recortar» no se ha visto en la app real. La fase 4 (2026-12-18) está en la rama `recorte-guardar-segmento`, también sin ver en la app real.
 Padre: `docs/prd/0013-recorte.md`. Vocabulario: `CONTEXT.md` (Recorte). Archivo local (`README.md`).
 HITL = necesita que una persona lo juzgue; se deja implementado pero **sin validar a ojo** hasta que lo vea.
 
@@ -9,6 +9,7 @@ HITL = necesita que una persona lo juzgue; se deja implementado pero **sin valid
 | 1 | Modo «Recortar»: dividir, eliminar, restaurar y unir segmentos | HITL | — | 1–11, 25 (parcial) | Hecha y probada. **Sin validar a ojo** |
 | 2 | Bloquear el resto de la app con recortes sin aplicar y avisar al salir | AFK | 1 | 12–15 | Hecha y probada |
 | 3 | Crear el vídeo recortado | AFK | 1 | 16–25 | Hecha y probada |
+| 4 | Guardar un segmento como vídeo aparte | HITL | 1, 3 | 29–36 | Hecha y probada. **El icono, sin ver en la app real** |
 
 ---
 
@@ -72,3 +73,27 @@ el vídeo nuevo (sin análisis) por el flujo normal de abrir. El original no se 
 
 ### Blocked by
 - 1
+
+---
+
+## 4. Guardar un segmento como vídeo aparte
+
+### Parent
+`docs/prd/0013-recorte.md`
+
+### What to build
+Con un segmento elegido en la franja, un icono nuevo junto a la papelera (y «Guardar segmento como…» en el clic derecho sobre el segmento y «Guardar el segmento como vídeo…» en Edición) abre el panel «Guardar como…», que propone «<vídeo> - <inicio>-<fin>»
+junto al original, y genera ese segmento como vídeo aparte con el generador del recortado (un solo rango): corte exacto, calidad alta, sin superposición ni cambio de velocidad. Es una tarea larga, con progreso y «Cancelar» sin ficheros a medias.
+Al terminar la app **no abre** el vídeo guardado: se queda en el mismo vídeo, en Recortar y con los mismos cortes, y el pie dice «Guardado: <nombre>». Vale cualquier segmento, también uno eliminado; nunca se guarda encima del original ni con el nombre de un vídeo
+que ya tiene análisis.
+
+### Acceptance criteria
+- [ ] El icono solo está activo con un segmento elegido; el clic derecho sobre un segmento y Edición ofrecen lo mismo; sobre una división, no.
+- [ ] El vídeo guardado dura lo que el segmento, con el audio sincronizado, y el original no cambia (prueba con ffmpeg real).
+- [ ] Al terminar, los cortes, el bloqueo y el vídeo abierto siguen igual, no se abre nada y se pueden guardar varios segmentos seguidos.
+- [ ] Cancelar el panel no hace nada; cancelar o un fallo mientras guarda no dejan ficheros ni tocan los cortes.
+- [ ] El aspecto del icono (flecha hacia una bandeja, junto a la papelera) se valida a ojo.
+
+### Blocked by
+- 1
+- 3
