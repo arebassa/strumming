@@ -83,6 +83,10 @@ class ZoomRow(QFrame):
         """Pone las herramientas de «Recortar» (dividir, eliminar, exportar) en esta fila, entre el zoom y la barra de desplazamiento."""
         self._lay.insertWidget(self._lay.indexOf(self.btn_loop) + 1, panel)
 
+    def attach_loops(self, panel) -> None:
+        """Pone las herramientas de los bucles de la Práctica (marcar y borrar) en el mismo sitio que las de «Recortar»: cada una solo se ve en su modo."""
+        self._lay.insertWidget(self._lay.indexOf(self.btn_loop) + 1, panel)
+
     @staticmethod
     def _button(kind, tip, slot):
         b = icon_button(kind, tip); b.setIconSize(QSize(20, 20)); b.setFixedSize(28, 28)

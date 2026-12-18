@@ -51,6 +51,7 @@ from .lyrics_export import LyricsExportController
 from .projects import ProjectsController
 from .recorte import BLOCKED as CUTS_BLOCKED, CutsController
 from .recorte_panel import RecortePanel
+from .bucle_panel import BuclePanel
 from .tasks import TaskProgress
 from .export_controller import ExportController
 from .settings_window import SettingsWindow
@@ -166,6 +167,7 @@ class MainWindow(QMainWindow):
         self.segs_panel, self.now_panel = SegmentsPanel(), NowPanel()
         self.sections_panel = SectionsPanel()
         self.recorte_panel = RecortePanel()
+        self.bucle_panel = BuclePanel()
         self.letra_panel = LetraPanel(int(self.settings.value("letra/per_line", 2)), str(self.settings.value("letra/mode", "en línea")))
         self.practice_panel = PracticePanel(self.settings.value("practice/show_video", True, type=bool),
                                             self.settings.value("practice/count_in", False, type=bool),
@@ -252,6 +254,7 @@ class MainWindow(QMainWindow):
         self.btn_panel.setChecked(_vis not in (False, "false", "0", 0))
         self.inspector.setVisible(self.btn_panel.isChecked())
         self.zoom_row.attach_cuts(self.recorte_panel)
+        self.zoom_row.attach_loops(self.bucle_panel)
         self._tl_extras = [self.grip, self.zoom_row]          # lo que se oculta con la línea de tiempo
         _tv = self.settings.value("timeline_visible", True)
         self.btn_timeline.setChecked(_tv not in (False, "false", "0", 0))
@@ -859,8 +862,10 @@ class MainWindow(QMainWindow):
         self._update_recorte_bar()
 
     def _update_recorte_bar(self):
-        """Las herramientas de «Recortar» van en la fila del zoom, bajo la línea de tiempo, y solo se ven en ese modo."""
-        self.recorte_panel.setVisible(self.workmode == "recortar" and self.timeline.isVisibleTo(self))
+        """Las herramientas de «Recortar» y las de los bucles de la Práctica van en la fila del zoom, bajo la línea de tiempo, cada una solo en su modo."""
+        shown = self.timeline.isVisibleTo(self)
+        self.recorte_panel.setVisible(self.workmode == "recortar" and shown)
+        self.bucle_panel.setVisible(self.workmode == "practica" and shown)
 
     def _overlay_toggled(self, on):
         self._set_overlay_flag("enabled", on)

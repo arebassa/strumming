@@ -104,3 +104,22 @@ def test_the_chosen_block_and_a_half_marked_loop_are_drawn(tl):
     tl.set_chosen_section(-1); tl.set_pending(None)
     assert tl.sec_sel == -1 and tl.pending is None
     tl.grab()
+
+
+def test_an_empty_strip_in_practice_explains_what_it_is_for():
+    QApplication.instance() or QApplication([])
+    t = Timeline(); t.resize(1000, 200); t.set_data(100.0, [], None); t.view.start, t.view.window = 0.0, 100.0
+    t.set_sections_always(True)
+    with_hint = t.grab().toImage().copy(0, 0, 1000, SEC_H)
+    hint, t.EMPTY_STRIP_HINT = t.EMPTY_STRIP_HINT, ""
+    without = t.grab().toImage().copy(0, 0, 1000, SEC_H)
+    t.EMPTY_STRIP_HINT = hint
+    assert with_hint != without                                                # la pista se dibuja en la franja vacía…
+    t.set_pending(10.0); t.set_playhead(20.0)
+    assert t.grab().toImage().copy(0, 0, 1000, SEC_H) != with_hint             # …y cede el sitio al bloque «Marcando…» en cuanto hay un inicio marcado
+    t.set_pending(None)
+    t.set_sections([(10.0, 30.0, "Intro", 0)])
+    t.EMPTY_STRIP_HINT = ""
+    quiet = t.grab().toImage().copy(0, 0, 1000, SEC_H)
+    t.EMPTY_STRIP_HINT = hint
+    assert t.grab().toImage().copy(0, 0, 1000, SEC_H) == quiet                 # con secciones no hay pista

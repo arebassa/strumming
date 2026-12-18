@@ -10,7 +10,7 @@ FG = "#d7d9de"
 KINDS = {"play", "pause", "undo", "redo", "open", "export", "gear", "metro", "note", "next", "volume", "mute", "eye", "slow",
          "strum", "pin", "tag", "pulse", "loop", "cancel", "panel", "flag", "grid", "back", "hit", "dot", "resnap", "plus", "trash",
          "repeat", "repeat_off", "repeat_loop", "panel_bottom", "zoom_fit", "zoom_loop", "scissors", "to_start", "rewind", "forward", "sliders", "click",
-         "save"}
+         "save", "loop_in", "loop_out"}
 
 
 # ───────────────────────────── iconos dibujados (un único estilo de trazo) ─────────────────────────────
@@ -158,6 +158,16 @@ def icon(kind: str, color: str = FG, size: int = 22, on_color=None) -> QIcon:
         elif kind == "tag":
             path.moveTo(L, T + 2); path.lineTo(cx + 2, T + 2); path.lineTo(R, cy + 1); path.lineTo(cx + 3, B); path.lineTo(L, cy + 1); path.closeSubpath(); p.drawPath(path)
             p.drawEllipse(QPointF(L + 3.5, T + 5.5), 1.3, 1.3)
+        elif kind == "loop_in":         # «el bucle empieza aquí»: un corchete de apertura y una flecha que sigue hacia delante
+            p.drawLine(QPointF(L + 2.5, T), QPointF(L + 2.5, B))
+            p.drawLine(QPointF(L + 2.5, T), QPointF(L + 6.5, T)); p.drawLine(QPointF(L + 2.5, B), QPointF(L + 6.5, B))
+            p.drawLine(QPointF(L + 6.5, cy), QPointF(R, cy))
+            p.drawLine(QPointF(R, cy), QPointF(R - 3.2, cy - 3)); p.drawLine(QPointF(R, cy), QPointF(R - 3.2, cy + 3))
+        elif kind == "loop_out":        # «el bucle acaba aquí»: una flecha que llega a un corchete de cierre
+            p.drawLine(QPointF(R - 2.5, T), QPointF(R - 2.5, B))
+            p.drawLine(QPointF(R - 2.5, T), QPointF(R - 6.5, T)); p.drawLine(QPointF(R - 2.5, B), QPointF(R - 6.5, B))
+            p.drawLine(QPointF(L, cy), QPointF(R - 6, cy))
+            p.drawLine(QPointF(R - 6, cy), QPointF(R - 9.2, cy - 3)); p.drawLine(QPointF(R - 6, cy), QPointF(R - 9.2, cy + 3))
         elif kind in ("zoom_fit", "zoom_loop"):     # lupa; dentro, un punto (ver todo) o unos corchetes (bucle)
             zx, zy = cx - 1.5, cy - 1.5
             p.drawEllipse(QPointF(zx, zy), 6, 6); p.drawLine(QPointF(zx + 4.4, zy + 4.4), QPointF(R + 1, B + 1))

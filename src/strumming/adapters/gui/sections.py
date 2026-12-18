@@ -27,6 +27,7 @@ class SectionsController(QObject):
         p.clicked.connect(self.choose); p.activated.connect(self.practice)
         p.prevRequested.connect(lambda: self.step(-1)); p.nextRequested.connect(lambda: self.step(1))
         p.renameRequested.connect(self.rename); p.adjustRequested.connect(self.adjust); p.deleteRequested.connect(self.delete)
+        win.bucle_panel.markRequested.connect(self.mark); win.bucle_panel.deleteRequested.connect(self.delete_chosen)
         self._current: Optional[Section] = None
         self.chosen: Optional[Section] = None      # la sección elegida (borde amarillo en la franja): la que borra la papelera
         self._mark: Optional[float] = None         # instante en que se marcó el inicio de un bucle con «Marcar bucle» (None: no hay ninguno a medias)
@@ -164,6 +165,7 @@ class SectionsController(QObject):
     def _show_chosen(self) -> None:
         secs = self.sections
         self.win.timeline.set_chosen_section(secs.index(self.chosen) if self.chosen in secs else -1)
+        self._sync_buttons()                                 # lo elegido decide si la papelera sirve y qué borraría
 
     def practice(self, i: int) -> None:
         """Doble clic: practicarla en bucle."""
@@ -260,6 +262,7 @@ class SectionsController(QObject):
             self._begin_mark(t)
         else:
             self._finish_mark(t)
+        self._sync_buttons()
 
     def _begin_mark(self, t: float) -> None:
         w = self.win
@@ -299,6 +302,23 @@ class SectionsController(QObject):
             return
         self._mark = None
         self.win.timeline.set_pending(None)
+        self._sync_buttons()
+
+    def mark_state(self) -> dict:
+        """Lo que enseñan los botones de los bucles: si se puede marcar (y si no, por qué), si el siguiente clic marca el final, y qué haría la papelera."""
+        ok, why = self.can_mark()
+        pending = self._mark is not None
+        chosen = self.chosen if self.chosen in self.sections else None
+        if pending:
+            can_delete, tip = True, "Descartar el inicio marcado (el bucle no se crea)"
+        elif chosen is not None:
+            can_delete, tip = True, f"Borrar «{chosen.name}» (⌘Z la recupera)"
+        else:
+            can_delete, tip = False, "Borrar el bucle elegido (elígelo antes en la franja de la línea de tiempo)"
+        return {"pending": pending, "can_mark": ok, "why": why, "can_delete": can_delete, "delete_tip": tip}
+
+    def _sync_buttons(self) -> None:
+        self.win.bucle_panel.show_state(**self.mark_state())
 
     # ------------------------------------------------------------------ menú de la franja (clic derecho)
     def build_menu(self, i: int) -> Optional[QMenu]:

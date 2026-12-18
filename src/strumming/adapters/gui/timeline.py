@@ -503,6 +503,11 @@ class Timeline(QWidget):
         """Franja de las secciones, con el aspecto de la del recorte: bloques redondeados, la elegida con borde amarillo y, si hay un bucle a
         medio marcar, su bloque punteado."""
         f = QFont(self.font()); f.setPointSize(9); f.setBold(True); p.setFont(f)
+        if not self.sections and self.pending is None:       # franja vacía (en la Práctica): una pista tenue de para qué sirve
+            f2 = QFont(self.font()); f2.setPointSize(9); f2.setItalic(True); p.setFont(f2)
+            p.setPen(QColor(150, 154, 163, 150 if dark else 200))
+            p.drawText(QRectF(6, 2, w - 12, SEC_H - 5), Qt.AlignVCenter | Qt.AlignLeft, self.EMPTY_STRIP_HINT)
+            p.setFont(f)
         for i, (t0, t1, name, slot) in enumerate(self.sections):
             x0, x1 = self._x(t0), self._x(t1)
             if x1 < 0 or x0 > w:
@@ -633,6 +638,7 @@ class Timeline(QWidget):
         self.seekRequested.emit(max(0.0, min(t, self.duration)))
 
     MANUAL_TIP = "✎ Rasgueo corregido o añadido a mano. Se conserva al reanalizar con «Reanalizar»."
+    EMPTY_STRIP_HINT = "Aquí aparecerán tus bucles: márcalos con el botón «Marcar bucle» de abajo o con la tecla B"
     SECTION_TIP = "Clic: elegirla (en Práctica, repetirla) · doble clic: repetirla · clic derecho: renombrar, ajustar o borrar"
     UNKNOWN_TIP = ("• Rasgueo de dirección desconocida\n"
                    "Se oyó en el audio, pero no se vio moverse la mano en el vídeo,\n"
