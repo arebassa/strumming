@@ -25,7 +25,7 @@ Las secciones se guardan con la canción y siguen a los compases si cambia la cu
 2. Como guitarrista, quiero que los extremos de la sección se ajusten al compás más cercano, para que empiece siempre en el pulso 1.
 3. Como guitarrista, quiero ver antes de guardar en qué compases quedaría el bucle, para saber qué voy a guardar.
 4. Como guitarrista, quiero que el botón de guardar esté desactivado cuando no hay bucle, y que me diga por qué.
-5. Como guitarrista, quiero que sin cuadrícula no se puedan crear secciones y que la app lo explique, para no guardar algo sin compases.
+5. Como guitarrista, quiero que sin cuadrícula no se puedan crear secciones y que la app lo explique, para no guardar algo sin compases. *(Actualizado el 2026-12-18, PRD 0017: sin cuadrícula se pueden guardar bucles como secciones en segundos.)*
 6. Como guitarrista, quiero que al guardar me sugiera los nombres usados y los típicos (Intro, Verso, Estribillo, Puente, Solo, Final), para escribir menos.
 7. Como guitarrista, quiero poder repetir un nombre (varios «Estribillo»), para reflejar que la canción lo repite.
 8. Como guitarrista, quiero que una sección no pueda cruzarse con otra, y que si lo intento me diga con cuál choca, para no tener estructuras incoherentes.
@@ -72,7 +72,7 @@ Las secciones se guardan con la canción y siguen a los compases si cambia la cu
   la sección se mueve con ella. Si hay menos compases, se recorta o se borra con aviso en la barra de estado; si cambian los pulsos
   por compás, no se toca nada.
 - **Redondeo:** el inicio se lleva al compás más cercano y el final, al compás que contiene su último instante más cercano; una sección
-  ocupa al menos un compás. Sin cuadrícula no hay sección.
+  ocupa al menos un compás. Sin cuadrícula no hay sección. *(Actualizado el 2026-12-18, PRD 0017: sí la hay, en segundos, para los bucles de «Marcar bucle» y «Guardar el bucle como sección…».)*
 - **Datos:** `Analysis` gana una lista de secciones, guardada en el fichero de la canción. Compatibilidad hacia atrás: sin el campo, lista
   vacía. Reanalizar conserva las secciones, igual que conserva acordes y correcciones manuales.
 - **Edición:** crear, renombrar, ajustar compases y borrar pasan por el historial de deshacer existente (mismo mecanismo que los acordes).
@@ -89,7 +89,7 @@ Las secciones se guardan con la canción y siguen a los compases si cambia la cu
   (inicio y fin en segundos) y el resto del diálogo no cambia; el nombre propuesto incluye la sección.
 - **Arquitectura:** reglas en `domain`, sin Qt; el guardado en el almacén JSON existente; la interfaz solo traduce a widgets. Lo que
   decide qué cambia (crear, validar solape, recortar tras un cambio de cuadrícula) vive en dominio o aplicación, no en la ventana.
-- **Fuera del modelo:** el bucle sigue siendo libre y sin guardar; guardar una sección solo copia sus extremos redondeados. *(Actualizado el 2026-12-18, PRD 0017: en la Práctica, «Marcar bucle» crea directamente una sección «Bucle N»; el bucle libre de Mayús+arrastrar sigue sin guardarse.)*
+- **Fuera del modelo:** el bucle sigue siendo libre y sin guardar; guardar una sección solo copia sus extremos redondeados. *(Actualizado el 2026-12-18, PRD 0017: en la Práctica, «Marcar bucle» crea directamente una sección «Bucle N»; el bucle libre de Mayús+arrastrar sigue sin guardarse; sin cuadrícula la sección va en segundos.)*
 
 ## Testing Decisions
 

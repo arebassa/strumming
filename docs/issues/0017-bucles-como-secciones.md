@@ -6,9 +6,10 @@ HITL = necesita que una persona lo juzgue; se deja implementado pero **sin valid
 
 | # | Fase | Tipo | Bloqueada por | Historias | Estado |
 |---|------|------|---------------|-----------|--------|
-| 1 | Marcar un bucle con dos clics: botón «Marcar bucle» y tecla B | HITL | — | 1–6, 8–11, 14–16, 20, 29 | Hecha y probada. **Sin validar a ojo** |
+| 1 | Marcar un bucle con dos clics: botón «Marcar bucle» y tecla B | HITL | — | 1–6, 8–10, 14–16, 20, 29 | Hecha y probada. **Sin validar a ojo** |
 | 2 | La franja de los bucles, como la de Recortar | HITL | — | 21–26, 28, 32 | Hecha y probada. **Sin validar a ojo** |
 | 3 | Papelera, clic derecho y coherencia del bucle | AFK | 1, 2 | 7, 12, 13, 17–19, 27, 30, 31, 33 | Hecha y probada |
+| 4 | Sin cuadrícula el bucle se guarda en segundos | HITL | 1, 2, 3 | 11, 34–40 | Hecha y probada. **Sin validar a ojo** |
 
 ---
 
@@ -18,13 +19,13 @@ HITL = necesita que una persona lo juzgue; se deja implementado pero **sin valid
 `docs/prd/0017-bucles-como-secciones.md`
 
 ### What to build
-En la Práctica, un botón «Marcar bucle» en la fila del zoom, bajo la línea de tiempo (donde Recortar pone sus herramientas, y solo visible en la Práctica con la línea de tiempo visible), y la entrada «Marcar el inicio o el final del bucle» en Reproducción con la tecla B (activa solo en la Práctica; sale en la ayuda de atajos). El primer clic marca el inicio en el compás más cercano al cursor, suelta el bucle que se repetía y quita la elección; el icono pasa a ser el del final, en ámbar, y el tooltip lo dice. El segundo clic marca el final y crea al instante la sección «Bucle N» (el primer número libre), con los compases que quedan entre las dos marcas en cualquier orden (mínimo un compás; dos marcas en el mismo compás dan ese compás); queda elegida y se repite desde su inicio (en la Práctica, la subida de velocidad vuelve a su primer escalón), se guarda en el archivo del análisis como cualquier sección, se deshace con ⌘Z y sale en la lista «Secciones». Si el bucle se cruza con una sección existente no se crea y la barra de estado dice con cuál. Sin cuadrícula (o sin análisis) el mismo botón hace un **bucle libre**: el inicio queda donde se marcó, el segundo clic lo crea entre las dos marcas (en cualquier orden; a menos de 0,15 s no se crea), se repite y no se guarda; el tooltip lo dice. Sin vídeo el botón queda apagado («Abre un vídeo primero.»).
+En la Práctica, un botón «Marcar bucle» en la fila del zoom, bajo la línea de tiempo (donde Recortar pone sus herramientas, y solo visible en la Práctica con la línea de tiempo visible), y la entrada «Marcar el inicio o el final del bucle» en Reproducción con la tecla B (activa solo en la Práctica; sale en la ayuda de atajos). El primer clic marca el inicio en el compás más cercano al cursor, suelta el bucle que se repetía y quita la elección; el icono pasa a ser el del final, en ámbar, y el tooltip lo dice. El segundo clic marca el final y crea al instante la sección «Bucle N» (el primer número libre), con los compases que quedan entre las dos marcas en cualquier orden (mínimo un compás; dos marcas en el mismo compás dan ese compás); queda elegida y se repite desde su inicio (en la Práctica, la subida de velocidad vuelve a su primer escalón), se guarda en el archivo del análisis como cualquier sección, se deshace con ⌘Z y sale en la lista «Secciones». Si el bucle se cruza con una sección existente no se crea y la barra de estado dice con cuál. Sin cuadrícula (o sin análisis) el mismo botón hace el bucle entre las dos marcas, sin redondear (fase 4). Sin vídeo el botón queda apagado («Abre un vídeo primero.»).
 
 ### Acceptance criteria
 - [ ] Dos marcas crean «Bucle 1» (compases redondeados al compás más cercano), elegida, repitiéndose desde su inicio, guardada en el JSON y deshacible; el segundo bucle es «Bucle 2» y, si se borra uno, su número vuelve a usarse.
 - [ ] Marcas en orden inverso salen ordenadas; dos marcas en el mismo compás dan ese compás.
 - [ ] El primer clic suelta el bucle que se repetía y quita la elección sin borrar la sección; un bucle que se cruza con otra sección no se crea, se descarta el inicio y el estado nombra la sección con la que choca.
-- [ ] Sin cuadrícula, y también en un vídeo sin análisis, dos marcas hacen un bucle libre en segundos exactos (en cualquier orden), que se repite desde su inicio y no se guarda; el inicio marcado se ve donde se marcó, también tras ponerse al día la franja; marcas a menos de 0,15 s no crean nada.
+- [ ] Sin cuadrícula, y también en un vídeo sin análisis, dos marcas hacen el bucle en segundos exactos, como se detalla en la fase 4.
 - [ ] Sin vídeo no se puede marcar (botón apagado y la tecla B lo dice en la barra de estado: «Abre un vídeo primero.»).
 - [ ] El botón y la entrada de menú solo valen en la Práctica; el botón cambia de icono y de tooltip tras el primer clic; en la Práctica, crear un bucle reinicia la subida de velocidad.
 - [ ] La tecla B y la entrada salen en la ayuda de atajos; los iconos nuevos se dibujan en todos los estados.
@@ -72,7 +73,7 @@ Junto al botón «Marcar bucle», la papelera de Recortar: borra la sección ele
 - [ ] Ajustar la sección que se repite mueve el bucle a los compases nuevos; ajustar otra no lo toca; borrar una sección que no se repite deja el bucle como estaba.
 - [ ] Las formas de cambiar el bucle (L, Mayús+arrastrar, elegir una sección o un bloque, salir de la Práctica y abrir otro vídeo) descartan el inicio marcado, y el clic siguiente empieza otro en lugar de terminar el descartado.
 - [ ] «Guardar el bucle como sección…» y Mayús+arrastrar siguen funcionando como antes (las pruebas de secciones y de repetición siguen en verde).
-- [ ] Con un bucle libre (Mayús+arrastrar, o marcado sin cuadrícula) la papelera se activa («Quitar el bucle (L)»), lo quita sin borrar ninguna sección y se apaga; un clic en la franja vacía de la Práctica también lo quita.
+- [ ] Con un bucle libre (Mayús+arrastrar) la papelera se activa («Quitar el bucle (L)»), lo quita sin borrar ninguna sección y se apaga; un clic en la franja vacía de la Práctica también lo quita.
 - [ ] Mayús+arrastrar deja sin elegir la sección que hubiera; quitar el bucle (L, el botón de repetición) deja sin elegir la sección que se repetía, y una sección solo elegida (sin repetirse) sigue elegida.
 - [ ] Fuera de la Práctica un clic en un hueco de la franja solo quita la elección y el bucle sigue.
 - [ ] Pruebas de ventana sin pantalla.
@@ -80,3 +81,29 @@ Junto al botón «Marcar bucle», la papelera de Recortar: borra la sección ele
 ### Blocked by
 - 1
 - 2
+
+---
+
+## 4. Sin cuadrícula el bucle se guarda en segundos
+
+### Parent
+`docs/prd/0017-bucles-como-secciones.md`
+
+### What to build
+Sin cuadrícula (un vídeo sin analizar, por ejemplo), «Marcar bucle» guarda el bucle igual que con compases, pero **en segundos**: entre los dos instantes marcados, sin redondear (el inicio queda donde se marcó: «Bucle: empieza en 0:02.2. Marca el final.»), con el nombre «Bucle N», elegido, repitiéndose, deshacible y como un bloque más de la franja (el aspecto de Recortar). La sección guarda su inicio y su final en el archivo (`start` y `end`, con `first` y `last` a 0 para que una
+versión anterior de la app siga abriendo el archivo). Un vídeo sin analizar crea su archivo con el primer bucle (sin rasgueos ni cuadrícula inventados); abrirlo después no estima la cuadrícula, y analizarlo conserva los bucles. Las secciones en segundos se mezclan por instante con las de compases en la franja y en la lista (columna «Tramo»), no se cruzan con ninguna, no salen en la Letra (va por compases), sí en «Una sección» al exportar, y su menú no ofrece «Ajustar compases…». «Guardar el bucle como sección…» también vale sin cuadrícula.
+
+### Acceptance criteria
+- [ ] Dos marcas sin cuadrícula crean «Bucle 1» entre esos instantes (cualquier orden, sin redondear), elegida, repitiéndose desde su inicio, con su bloque en la franja, guardada en el JSON con `start` y `end` y deshacible; marcas a menos de 0,15 s, el vídeo sin cargar o un choque con otra sección no crean nada.
+- [ ] En un vídeo sin analizar, marcar solo el inicio no crea archivo; el primer bucle crea el JSON junto al vídeo con solo ese bucle (sin rasgueos ni cuadrícula); se puede deshacer y rehacer; al abrir otro vídeo y volver, el bucle sigue ahí, no se le inventa una cuadrícula y la barra de estado vuelve a decir que falta analizarlo.
+- [ ] Analizar después un vídeo con solo bucles conserva los bucles; con la cuadrícula nueva, un bucle de compases que choque con uno en segundos no se crea, y el resto se ordena por instante.
+- [ ] Las dos clases comparten franja y lista con los mismos índices: elegir un bloque, «siguiente» y la sección en la que estoy valen para ambas; una sección de compases sin dónde ponerse (sin cuadrícula) no se dibuja pero no desajusta los índices.
+- [ ] El menú de la franja de una en segundos ofrece «Renombrar…» y «Borrar»; «Ajustar compases…» desde la lista lo explica y no hace nada; renombrar, borrar y deshacer funcionan y se guardan.
+- [ ] «Guardar el bucle como sección…» sin cuadrícula (también sin análisis) guarda el bucle de Mayús+arrastrar entre sus dos instantes, avisa de los cruces y no crea el archivo si se cancela el nombre.
+- [ ] La Letra no ofrece las secciones en segundos; «Una sección» al exportar sí, con el nombre del archivo con segundos si el nombre se repite; un vídeo con solo bucles recorre todos los modos sin fallos.
+- [ ] Pruebas de dominio, servicio de canciones, historial, controlador y ventana sin pantalla; la prueba de arquitectura sigue en verde. El aspecto del bloque se valida a ojo (captura sin pantalla hecha).
+
+### Blocked by
+- 1
+- 2
+- 3

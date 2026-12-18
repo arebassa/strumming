@@ -213,9 +213,9 @@ cualquier velocidad en vivo y con la calidad del estirado fino. Requiere `rubber
 Detalles y decisiones: `docs/prd/0008-practica-con-stems.md`, `docs/adr/0004-practica-con-stems-y-audio-propio.md`.
 
 **Bucles en la Práctica.** El botón **Marcar bucle** (fila del zoom, bajo la línea de tiempo; tecla **B**) se usa con dos clics: el primero marca el inicio y el
-segundo el final. El bucle se redondea al compás más cercano, se guarda como una **sección** llamada «Bucle 1», «Bucle 2»… (con el análisis, como las demás; hace falta
-cuadrícula), queda elegido y se repite. Sin cuadrícula (un vídeo sin analizar, por ejemplo) el mismo botón hace un **bucle libre**: entre los dos instantes marcados, sin redondear ni guardar. La franja sobre la línea de tiempo enseña los bucles como los segmentos de Recortar: un clic en un bloque lo elige y lo repite, el doble
-clic lo repite, el clic derecho ofrece «Renombrar…», «Ajustar compases…» y «Borrar»; la papelera junto al botón borra el elegido (⌘Z lo recupera), quita un bucle libre o descarta un inicio marcado a medias, y un clic en la franja vacía de la Práctica quita el bucle (también se quita con `L`). Un
+segundo el final. El bucle se redondea al compás más cercano, se guarda como una **sección** llamada «Bucle 1», «Bucle 2»… (con el análisis, como las demás), queda elegido y se repite. Sin cuadrícula (un vídeo sin analizar, por ejemplo) se guarda igual, **en segundos**: entre los dos
+instantes marcados, sin redondear; el vídeo sin analizar crea su archivo con solo sus bucles, y analizarlo después no los pierde. La franja sobre la línea de tiempo enseña los bucles como los segmentos de Recortar: un clic en un bloque lo elige y lo repite, el doble
+clic lo repite, el clic derecho ofrece «Renombrar…», «Ajustar compases…» (no en uno en segundos) y «Borrar»; la papelera junto al botón borra el elegido (⌘Z lo recupera), quita un bucle libre (el de Mayús+arrastrar) o descarta un inicio marcado a medias, y un clic en la franja vacía de la Práctica quita el bucle (también se quita con `L`). Un
 bucle guardado no puede cruzarse con otra sección. Detalles: `docs/prd/0017-bucles-como-secciones.md`.
 
 ## Arquitectura
