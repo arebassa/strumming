@@ -30,12 +30,15 @@ def test_the_mark_button_follows_the_two_clicks_and_the_trash_follows_what_is_ch
     e, n = bars(w)
     w.orig_pos = lambda: e[3] + 0.2
     assert p.btn_mark.isEnabled() and "inicio" in p.btn_mark.toolTip() and not p.btn_delete.isEnabled()
+    start_icon = p.btn_mark.icon().pixmap(20, 20).toImage()
     p.btn_mark.click()                                                          # primer clic: el inicio
     assert w.timeline.pending == e[3] and "final" in p.btn_mark.toolTip() and p.btn_mark.accessibleName() == "Marcar el final del bucle"
+    assert p.btn_mark.icon().pixmap(20, 20).toImage() != start_icon             # el icono pasa a ser el del final
     assert p.btn_delete.isEnabled() and "Descartar" in p.btn_delete.toolTip()   # la papelera puede descartar lo marcado a medias
     w.orig_pos = lambda: e[5] - 0.1
     p.btn_mark.click()                                                          # segundo clic: el final
     assert secs(w) == [("Bucle 1", 3, 4)] and "inicio" in p.btn_mark.toolTip()
+    assert p.btn_mark.icon().pixmap(20, 20).toImage() == start_icon             # y vuelve al del inicio
     assert p.btn_delete.isEnabled() and "«Bucle 1»" in p.btn_delete.toolTip()   # y la nueva queda elegida
     p.btn_delete.click()
     assert secs(w) == [] and not p.btn_delete.isEnabled() and w.timeline.loop is None

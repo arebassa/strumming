@@ -216,9 +216,12 @@ def test_in_practice_the_strip_is_always_there_and_a_new_loop_restarts_the_ramp(
 def test_opening_another_video_discards_a_half_marked_loop(win, tmp_path):
     w = win
     e, n = bars(w)
+    w.set_workmode("practica")
     mark_at(w, e[3])
     assert w.timeline.pending == e[3]
+    w._mode_after_open = None                                                   # no es el primer vídeo de la sesión: abrir otro no cambia de modo (y no lo descarta por esa vía)
     other = tmp_path / "Otra.mp4"; other.write_bytes(b"x")
     w.open_video(other)
-    assert w.video == other and w.timeline.pending is None and w.sections._mark is None
+    assert w.workmode == "practica" and w.video == other
+    assert w.timeline.pending is None and w.sections._mark is None
     assert not w.bucle_panel.btn_mark.isEnabled() and "analízalo" in w.bucle_panel.btn_mark.toolTip()     # el vídeo nuevo aún no tiene análisis
