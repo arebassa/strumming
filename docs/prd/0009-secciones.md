@@ -60,7 +60,7 @@ Las secciones se guardan con la canción y siguen a los compases si cambia la cu
 37. Como guitarrista, quiero que exportar una sección admita lo mismo que cualquier otro tramo (velocidad, stems, subida completa, superposición), para no tener casos especiales.
 38. Como guitarrista, quiero que la opción «Una sección» esté desactivada si no hay secciones, para no confundirme.
 39. Como guitarrista, quiero que el panel de secciones no aparezca en los modos de marcar y nombrar acordes, donde estorba.
-40. Como guitarrista, quiero que el bucle libre de siempre siga funcionando igual, para no perder lo que ya uso.
+40. Como guitarrista, quiero que el bucle temporal de siempre siga funcionando igual, para no perder lo que ya uso.
 
 ## Implementation Decisions
 
@@ -89,7 +89,7 @@ Las secciones se guardan con la canción y siguen a los compases si cambia la cu
   (inicio y fin en segundos) y el resto del diálogo no cambia; el nombre propuesto incluye la sección.
 - **Arquitectura:** reglas en `domain`, sin Qt; el guardado en el almacén JSON existente; la interfaz solo traduce a widgets. Lo que
   decide qué cambia (crear, validar solape, recortar tras un cambio de cuadrícula) vive en dominio o aplicación, no en la ventana.
-- **Fuera del modelo:** el bucle sigue siendo libre y sin guardar; guardar una sección solo copia sus extremos redondeados. *(Actualizado el 2026-12-18, PRD 0017: en la Práctica, «Marcar bucle» crea directamente una sección «Bucle N»; el bucle libre de Mayús+arrastrar sigue sin guardarse; sin cuadrícula la sección va en segundos.)*
+- **Fuera del modelo:** el bucle sigue siendo libre y sin guardar; guardar una sección solo copia sus extremos redondeados. *(Actualizado el 2026-12-18, PRD 0017: en la Práctica, «Marcar bucle» crea directamente una sección «Bucle N»; el bucle temporal de Mayús+arrastrar sigue sin guardarse; sin cuadrícula la sección va en segundos.)*
 
 ## Testing Decisions
 

@@ -42,7 +42,7 @@ Un tramo que aún no tiene nombre está **sin asignar**; no es lo mismo que `N.C
 _Avoid_: Sección, segmento
 
 **Sección**:
-Tramo de la canción con un nombre que pone la persona (Intro, Verso, Estribillo…). Normalmente es un intervalo de compases consecutivos: se crea a mano a partir de un bucle, cuyos extremos se redondean al compás más cercano, y va anclada a compases, no a segundos (si cambia la cuadrícula, se mueve con ella). Un bucle marcado en la Práctica con «Marcar bucle» ya nace como sección, con el nombre provisional «Bucle 1», «Bucle 2»… que la persona cambia cuando quiere. Sin cuadrícula (un vídeo sin analizar) esa sección va **en segundos**: entre los dos instantes marcados, sin redondear y sin depender de ninguna cuadrícula; no tiene compases, así que la Letra no la ofrece. Cada aparición es una sección distinta: el nombre se puede repetir (varios «Estribillo»), no puede cruzarse con otra y puede haber huecos sin sección. Se puede ir a su inicio, saltar a la anterior o la siguiente y convertirla en bucle.
+Tramo de la canción con un nombre que pone la persona (Intro, Verso, Estribillo…). Se crea a mano a partir de un bucle y es **de compases** (un intervalo de compases consecutivos, anclada a ellos: si cambia la cuadrícula, se mueve con ella) o **en segundos** (entre dos instantes, sin depender de ninguna cuadrícula; no tiene compases, así que la Letra no la ofrece). Lo decide el Modo de los bucles con el que se marcó: *Compases* da una sección de compases; *Libre* y *Pulsos*, una en segundos. Un bucle marcado en la Práctica con «Marcar bucle» ya nace como sección, con el nombre provisional «Bucle 1», «Bucle 2»… que la persona cambia cuando quiere. Cada aparición es una sección distinta: el nombre se puede repetir (varios «Estribillo»), no puede cruzarse con otra y puede haber huecos sin sección. Se puede ir a su inicio, saltar a la anterior o la siguiente y convertirla en bucle.
 _Avoid_: Parte, segmento, bloque, tramo de acorde
 
 **Proyecto**:
@@ -63,8 +63,12 @@ Texto libre de la canción que se escribe en el panel «Letra» y se guarda con 
 _Avoid_: Cifrado, karaoke, subtítulos
 
 **Repetición**:
-Qué pasa al llegar al final: *sin repetir* (se para), *repetir todo* (el vídeo vuelve a empezar) o **bucle** (se repite un tramo: uno libre, que se crea con Mayús+arrastrar en la línea de tiempo y no se guarda, o una Sección elegida, que en la Práctica se crea con «Marcar bucle»; elegir un compás o un tramo de acorde solo salta a él, y el bucle manda sobre los otros dos). Quitar el bucle devuelve al modo de antes.
-_Avoid_: Loop (salvo «bucle» para el tramo)
+Qué pasa al llegar al final: *sin repetir* (se para), *repetir todo* (el vídeo vuelve a empezar) o **bucle** (se repite un tramo: uno **temporal**, que se crea con Mayús+arrastrar en la línea de tiempo y no se guarda, o una Sección elegida, que en la Práctica se crea con «Marcar bucle»; elegir un compás o un tramo de acorde solo salta a él, y el bucle manda sobre los otros dos). Quitar el bucle devuelve al modo de antes.
+_Avoid_: Loop (salvo «bucle» para el tramo), bucle libre (Libre es un modo de los bucles, no un tipo de bucle)
+
+**Modo de los bucles**:
+Cómo se colocan los extremos de un bucle nuevo: *Libre* (donde está la línea de reproducción o donde se suelta el ratón, sin redondear; es el de entrada), *Pulsos* (en el pulso más cercano, un pulso como mínimo) o *Compases* (en la raya de compás más cercana, un compás como mínimo). Lo obedecen los tres gestos que crean un bucle: «Marcar bucle», Mayús+arrastrar en la línea de tiempo y «Guardar el bucle como sección…». *Pulsos* y *Compases* piden cuadrícula: sin ella se aplica *Libre*, y la elección vuelve cuando la hay. Vale para toda la aplicación (no se guarda con la canción) y se recuerda. Solo manda sobre los bucles nuevos: una Sección ya guardada no cambia.
+_Avoid_: Imán (pega los cambios de acorde, no los bucles), modo de marcado
 
 **Clic**:
 El metrónomo sonoro: un sonido que suena en cada hueco del compás mientras se reproduce el vídeo (y que puede incluirse en el vídeo exportado, a la velocidad de la imagen). No es el metrónomo visual, que se dibuja en la superposición. Cada hueco del compás tiene su propio sonido (Clic, Madera, Cencerro, Pitido o Silencio) y su propio volumen; un «acento» es solo un hueco con otro sonido. Sus ajustes son de cada canción; si no los tiene, se usa la preferencia global. Su volumen no depende del volumen general del vídeo.
