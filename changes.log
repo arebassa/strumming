@@ -9,6 +9,15 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+### Añadido
+- **Recortar: guardar un segmento como vídeo aparte.** Con un segmento elegido en la franja, un icono nuevo junto a la papelera (y «Guardar segmento como…» con el clic derecho sobre el segmento, o Edición → «Guardar el segmento como vídeo…»)
+  abre el panel «Guardar como…», que propone «<vídeo> - 0.18_8-1.05_3» (el inicio y el fin del segmento, como los nombres de ⌘E) junto al original, y guarda ese segmento como un vídeo aparte: corte exacto, calidad alta y audio sincronizado,
+  igual que el recortado, sin superposición ni cambio de velocidad. A diferencia de exportar el recortado, la app no abre el vídeo guardado: sigues en el mismo vídeo, en Recortar y con los mismos cortes, y puedes guardar otro segmento a continuación
+  (también uno eliminado). Valen las mismas reglas de nombre que en el recortado (ni encima del original ni con el nombre de un vídeo que ya tiene análisis) y se ve el progreso, con «Cancelar».
+
+### Corregido
+- **Recortar: abrir otro vídeo con una tarea en curso dejaba los iconos desactivados.** Si, mientras Recortar exportaba el recortado, se aceptaba abrir otro vídeo, dividir y eliminar quedaban desactivados con el vídeo nuevo hasta reiniciar la app.
+
 
 ## [0.10.0] - 2026-12-18
 

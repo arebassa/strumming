@@ -1,4 +1,4 @@
-"""Recortar en la interfaz (PRD 0013), sin pantalla: dividir, eliminar, restaurar, unir, deshacer, bloqueo, avisos y generar el vídeo."""
+"""Recortar en la interfaz (PRD 0013), sin pantalla: dividir, eliminar, restaurar, unir, deshacer, bloqueo, avisos, generar el vídeo y guardar un segmento."""
 import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -400,7 +400,7 @@ def test_the_tools_sit_in_the_zoom_row_next_to_the_zoom_and_the_duration_goes_in
     w = env["w"]; p = w.recorte_panel
     assert p.parent() is w.zoom_row                                                                   # misma fila que el zoom: no hay una fila aparte
     assert p.findChildren(QPushButton) == []                                                          # «Cancelar» está en el overlay del vídeo, no aquí
-    assert [b.toolTip()[:20] for b in p.findChildren(QToolButton)] == ["Dividir en el cursor", "Eliminar segmento (S", "Exportar el vídeo re"]
+    assert [b.toolTip()[:20] for b in p.findChildren(QToolButton)] == ["Dividir en el cursor", "Eliminar segmento (S", "Guardar el segmento ", "Exportar el vídeo re"]
     assert [l.text() for l in p.findChildren(QLabel)] == []                                           # sin textos en los iconos
     assert p.lbl_summary.text() == "1:40.0" and p.lbl_summary.parent() is not p                      # la duración va en el pie
     assert not p.btn_apply.isVisibleTo(p)
@@ -418,7 +418,7 @@ def test_right_click_on_the_strip_chooses_what_is_under_it_and_offers_its_menu(e
     QTest.mouseClick(tl, Qt.RightButton, Qt.NoModifier, QPoint(int(tl._x(50)), 5))
     assert tl.cut_sel == ("seg", 1) and len(asked) == 1 and len(shown) == 1
     texts = [a.text() for a in env["c"].build_menu().actions() if a.text()]
-    assert texts == ["Eliminar segmento", "Unir con el anterior", "Unir con el siguiente"]
+    assert texts == ["Eliminar segmento", "Guardar segmento como…", "Unir con el anterior", "Unir con el siguiente"]
     QTest.mouseClick(tl, Qt.RightButton, Qt.NoModifier, QPoint(int(tl._x(70)), 5))
     assert tl.cut_sel == ("div", 1) and [a.text() for a in env["c"].build_menu().actions()] == ["Quitar división (unir los dos segmentos)"]
 
@@ -444,3 +444,218 @@ def test_joining_with_a_neighbour_in_another_state_is_disabled_and_says_why(env)
     assert not act.isEnabled() and "uno está eliminado" in act.toolTip()
     act.trigger()                                                                # (desactivado: no hace nada)
     assert len(env["c"].cuts.segments) == 2
+
+
+# ───────────── guardar un segmento ─────────────
+def fake_trim(monkeypatch):
+    """Sustituye el generador del vídeo: apunta qué rango y a dónde se le pidió, y escribe un fichero de mentira."""
+    calls = []
+
+    def run(video, kept, progress=None, cancel=None, out=None):
+        calls.append((Path(video), list(kept), Path(out)))
+        Path(out).write_bytes(b"segmento")
+        return Path(out)
+    monkeypatch.setattr(bs.services().trim, "run", run)
+    return calls
+
+
+def test_the_save_icon_comes_after_the_trash_and_is_enabled_only_with_a_segment_chosen(env):
+    w, p = env["w"], env["w"].recorte_panel
+    assert p.btn_save_segment.toolTip().startswith("Guardar el segmento elegido como vídeo")
+    assert p.btn_save_segment.accessibleName() == "Guardar el segmento elegido como vídeo"
+    assert not p.btn_save_segment.isEnabled()                                   # no hay nada elegido
+    split_at(env, 30)                                                            # al dividir queda elegido el segmento nuevo
+    assert p.btn_save_segment.isEnabled()
+    click_strip(env, 30)                                                         # una división no es un segmento
+    assert w.timeline.cut_sel == ("div", 0) and not p.btn_save_segment.isEnabled()
+    click_strip(env, 60); p.btn_remove.click()                                   # uno eliminado también se puede guardar
+    assert env["c"].cuts.segments[1].removed and p.btn_save_segment.isEnabled()
+
+
+def test_the_save_icon_is_drawn_and_is_not_the_export_one():
+    from strumming.adapters.gui import icons
+    QApplication.instance() or QApplication([])
+    save, export = icons.icon("save").pixmap(20, 20).toImage(), icons.icon("export").pixmap(20, 20).toImage()
+    assert any(save.pixelColor(x, y).alpha() for x in range(20) for y in range(20)) and save != export
+
+
+def test_saving_a_segment_asks_for_a_name_writes_that_range_and_changes_nothing_else(env, monkeypatch):
+    w, p = env["w"], env["w"].recorte_panel
+    calls = fake_trim(monkeypatch)
+    opened = []
+    w.projects.request_open = lambda path: opened.append(path)
+    split_at(env, 30.5); split_at(env, 70)
+    click_strip(env, 50)                                                         # el del medio: 30,5 – 70
+    before, out = bounds(env), env["tmp"] / "Estribillo.mp4"
+    asked = save_as(monkeypatch, out)
+    p.btn_save_segment.click()
+    assert asked == [("Guardar el segmento como vídeo", str(env["tmp"] / "Quan - 0.30_5-1.10_0.mp4"), "Vídeo (*.mp4 *.mov *.m4v)")]    # propone el nombre de ⌘E
+    wait_done(w)
+    assert calls == [(env["video"], [(30.5, 70.0)], out)] and out.exists()
+    assert bounds(env) == before and not env["c"].pending                       # los cortes siguen igual
+    assert w.video == env["video"] and w.workmode == "recortar" and opened == []        # y no se abre nada: la app se queda donde estaba
+    assert w.timeline.cut_sel == ("seg", 1) and p.btn_save_segment.isEnabled() and env["c"].worker is None and w._worker is None
+    assert w.status.text() == "Guardado: Estribillo.mp4"
+
+
+def test_several_segments_can_be_saved_in_a_row_from_the_same_cuts(env, monkeypatch):
+    w, p = env["w"], env["w"].recorte_panel
+    calls = fake_trim(monkeypatch)
+    split_at(env, 30); split_at(env, 70)
+    save_as(monkeypatch, env["tmp"] / "Uno.mp4", env["tmp"] / "Tres.mp4")
+    click_strip(env, 10); p.btn_save_segment.click(); wait_done(w)
+    click_strip(env, 90); p.btn_save_segment.click(); wait_done(w)
+    assert [(k, o.name) for _, k, o in calls] == [([(0.0, 30.0)], "Uno.mp4"), ([(70.0, 100.0)], "Tres.mp4")]
+    assert bounds(env) == [(0, 30, False), (30, 70, False), (70, 100, False)]
+
+
+def test_a_removed_segment_can_be_saved_and_the_cuts_and_the_lock_stay_as_they_were(env, monkeypatch):
+    w, p = env["w"], env["w"].recorte_panel
+    calls = fake_trim(monkeypatch)
+    split_at(env, 30); split_at(env, 70); click_strip(env, 50); p.btn_remove.click()      # 30-70 eliminado: el resto de la app, bloqueado
+    assert env["c"].pending and not w.mode_buttons["rasgueos"].isEnabled()
+    save_as(monkeypatch, env["tmp"] / "Fallo.mp4")
+    p.btn_save_segment.click(); wait_done(w)
+    assert [k for _, k, _ in calls] == [[(30.0, 70.0)]]
+    assert bounds(env)[1][2] and env["c"].pending and not w.mode_buttons["rasgueos"].isEnabled()      # sigue eliminado y bloqueado
+    assert p.btn_apply.isVisibleTo(p)                                           # y exportar el recortado sigue disponible
+
+
+def test_cancelling_the_panel_saves_nothing(env, monkeypatch):
+    p = env["w"].recorte_panel
+    calls = fake_trim(monkeypatch)
+    split_at(env, 30)
+    asked = save_as(monkeypatch, "")
+    p.btn_save_segment.click()
+    assert len(asked) == 1 and calls == [] and env["c"].worker is None and not list(env["tmp"].glob("Quan - *"))
+
+
+def test_the_panel_asks_again_when_the_segment_name_is_the_original_or_one_with_analysis(env, monkeypatch):
+    w, p, tmp = env["w"], env["w"].recorte_panel, env["tmp"]
+    calls = fake_trim(monkeypatch)
+    taken = tmp / "Con análisis.mp4"
+    bs.services().repository.location(taken).write_text("{}")
+    asked = save_as(monkeypatch, env["video"], taken, tmp / "Buena.mp4")
+    warned = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: warned.append(a[2]))
+    split_at(env, 30)
+    p.btn_save_segment.click(); wait_done(w)
+    assert len(asked) == 3 and asked[1][1] == str(env["video"]) and asked[2][1] == str(taken)
+    assert "original" in warned[0] and "análisis" in warned[1] and len(warned) == 2
+    assert [o for _, _, o in calls] == [tmp / "Buena.mp4"] and env["video"].read_bytes() == b"not a real video"
+
+
+def test_the_right_click_menu_and_the_edit_menu_also_save_the_chosen_segment(env, monkeypatch):
+    w = env["w"]
+    calls = fake_trim(monkeypatch)
+    split_at(env, 30); click_strip(env, 60)
+    save_as(monkeypatch, env["tmp"] / "A.mp4", env["tmp"] / "B.mp4")
+    menu_action(env, "Guardar segmento como…").trigger(); wait_done(w)
+    act = w._acts["Guardar el segmento como vídeo…"]
+    assert act.isEnabled() and act.shortcut().isEmpty()
+    act.trigger(); wait_done(w)
+    assert [(k, o.name) for _, k, o in calls] == [([(30.0, 100.0)], "A.mp4"), ([(30.0, 100.0)], "B.mp4")]
+    click_strip(env, 30)                                                         # una división: no hay segmento que guardar
+    assert menu_action(env, "Guardar segmento como…") is None
+    act.trigger()
+    assert w.status.text().startswith("Elige un segmento") and len(calls) == 2
+    w.set_workmode("ver")
+    assert not act.isEnabled()                                                   # el menú solo vale en Recortar
+    w.set_workmode("recortar")
+    assert act.isEnabled()
+
+
+def test_saving_does_nothing_while_another_task_is_running(env, monkeypatch):
+    w, p = env["w"], env["w"].recorte_panel
+    calls = fake_trim(monkeypatch)
+    split_at(env, 30)
+    asked = save_as(monkeypatch, env["tmp"] / "A.mp4")
+    w._worker = object()                                                         # un análisis o un render en curso
+    try:
+        w._acts["Guardar el segmento como vídeo…"].trigger()
+    finally:
+        w._worker = None
+    assert asked == [] and calls == []
+
+
+def test_a_saved_segment_is_a_real_video_of_the_right_length_and_the_app_stays_on_the_original(real, monkeypatch):
+    w, p = real["w"], real["w"].recorte_panel
+    before = real["video"].read_bytes()
+    p.btn_split.click()                                                          # divide en 1 s: [0-1][1-4]
+    tl = w.timeline; tl.resize(1000, 140)
+    QTest.mouseClick(tl, Qt.LeftButton, Qt.NoModifier, QPoint(int(tl._x(2.5)), 5))       # elige el segundo: 1-4
+    out = real["tmp"] / "Toma buena.mp4"
+    save_as(monkeypatch, out)
+    p.btn_save_segment.click()
+    assert w.cutter.worker is not None and not p.btn_save_segment.isEnabled()    # mientras guarda, el icono no se puede volver a pulsar
+    wait_done(w)
+    info = bs.services().probe.info(out)
+    assert out.exists() and abs(info.duration - 3.0) < 0.15 and info.has_audio
+    assert real["video"].read_bytes() == before and real["opened"] == [] and w.video == real["video"]
+    assert [(s.start, s.end, s.removed) for s in w.cutter.cuts.segments] == [(0.0, 1.0, False), (1.0, 4.0, False)]
+    assert w.workmode == "recortar" and w.status.text() == "Guardado: Toma buena.mp4" and p.btn_save_segment.isEnabled()
+
+
+def test_cancelling_a_segment_that_is_being_saved_keeps_the_cuts_and_leaves_no_file(real, monkeypatch):
+    w, p = real["w"], real["w"].recorte_panel
+    started = threading.Event()
+
+    def slow(video, kept, progress=None, cancel=None, out=None):
+        started.set()
+        while not cancel.is_set():
+            time.sleep(0.01)
+        raise Cancelled()
+    monkeypatch.setattr(bs.services().trim, "run", slow)
+    save_as(monkeypatch, real["tmp"] / "Toma.mp4")
+    monkeypatch.setattr(w.tasks, "DELAY_MS", 0)
+    p.btn_split.click()                                                          # queda elegido el segundo segmento
+    p.btn_save_segment.click()
+    started.wait(5)
+    pump_until(lambda: w.tasks.overlay.isVisibleTo(w.vv.viewport()))
+    ov = w.tasks.overlay
+    assert ov.btn_cancel.isVisibleTo(ov) and not p.btn_save_segment.isEnabled()
+    ov.btn_cancel.click()
+    assert w.cutter.worker is None and "cancelada" in w.status.text() and p.btn_save_segment.isEnabled()
+    deadline = time.time() + 5
+    while w._orphans and time.time() < deadline:
+        QApplication.processEvents(); time.sleep(0.02)
+    assert not w._orphans and real["opened"] == [] and not (real["tmp"] / "Toma.mp4").exists()
+    assert len(w.cutter.cuts.segments) == 2 and w.video == real["video"]
+
+
+def test_a_failure_while_saving_a_segment_is_reported_and_the_cuts_stay(real, monkeypatch):
+    w, p = real["w"], real["w"].recorte_panel
+    monkeypatch.setattr(bs.services().trim, "run", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("ffmpeg no pudo")))
+    warned = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: warned.append(a[2]))
+    save_as(monkeypatch, real["tmp"] / "Toma.mp4")
+    p.btn_split.click(); p.btn_save_segment.click(); wait_done(w)
+    assert warned and "ffmpeg no pudo" in warned[0] and w.cutter.worker is None and len(w.cutter.cuts.segments) == 2
+    assert p.btn_save_segment.isEnabled() and real["opened"] == []
+
+
+def test_abandoning_a_task_by_opening_another_video_leaves_recortar_usable(real, monkeypatch, tone_video):
+    w, p = real["w"], real["w"].recorte_panel
+    started = threading.Event()
+
+    def slow(video, kept, progress=None, cancel=None, out=None):
+        started.set()
+        while not cancel.is_set():
+            time.sleep(0.01)
+        raise Cancelled()
+    monkeypatch.setattr(bs.services().trim, "run", slow)
+    save_as(monkeypatch, real["tmp"] / "Toma.mp4")
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.Yes)          # «abrir el otro vídeo de todos modos»
+    p.btn_split.click(); p.btn_save_segment.click()
+    started.wait(5)
+    other = real["tmp"] / "Otro.mp4"; other.write_bytes(Path(tone_video).read_bytes())
+    w.open_video(other)
+    assert w.video == other and w.cutter.worker is None
+    w.set_workmode("recortar")
+    assert p.btn_split.isEnabled()                                               # los iconos de Recortar vuelven a funcionar con el vídeo nuevo
+    p.btn_split.click()
+    assert p.btn_save_segment.isEnabled()
+    deadline = time.time() + 5
+    while w._orphans and time.time() < deadline:                                 # la tarea abandonada termina sola
+        QApplication.processEvents(); time.sleep(0.02)
+    assert not w._orphans

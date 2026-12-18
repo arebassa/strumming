@@ -1,11 +1,11 @@
-"""Caso de uso: generar el vídeo recortado (los rangos que se conservan, unidos) con el nombre y en la carpeta que se elijan. Ver «Recorte» en CONTEXT.md. Sin interfaz."""
+"""Caso de uso: generar el vídeo recortado (los rangos que se conservan, unidos; o un solo segmento, que es un rango) con el nombre y en la carpeta que se elijan. Ver «Recorte» en CONTEXT.md. Sin interfaz."""
 from __future__ import annotations
 
 import threading
 from pathlib import Path
 from typing import Callable, Optional
 
-from ..domain.cuts import MIN_SEGMENT, output_problem, trimmed_output, trimmed_path
+from ..domain.cuts import MIN_SEGMENT, output_problem, segment_path, trimmed_output, trimmed_path
 from .errors import Cancelled
 from .ports import ProjectFiles, SongRepository, VideoProbe, VideoTrimmer
 
@@ -20,6 +20,10 @@ class TrimVideo:
     def suggested_path(self, video: Path) -> Path:
         """Lo que se propone al exportar: «<vídeo> recortado» junto al original, con un número si ese nombre ya está cogido (por un vídeo o por un análisis)."""
         return trimmed_path(Path(video), lambda p: self.files.exists(p) or self._has_analysis(p))
+
+    def suggested_segment_path(self, video: Path, start: float, end: float) -> Path:
+        """Lo que se propone al guardar un segmento (`run` con un solo rango): «<vídeo> - <inicio>-<fin>» junto al original, con un número si ese nombre ya está cogido."""
+        return segment_path(Path(video), start, end, lambda p: self.files.exists(p) or self._has_analysis(p))
 
     def resolve(self, video: Path, chosen: Path) -> Path:
         """El fichero que se creará con el nombre elegido (con el contenedor que toque si no lo lleva)."""

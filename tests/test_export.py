@@ -219,7 +219,7 @@ def test_export_can_include_next_chord_independently_of_screen_setting(tone_vide
 
 
 # ---------------- selector de tramo ----------------
-from strumming.domain.timecodes import bar_range_span, format_time, parse_time  # noqa: E402
+from strumming.domain.timecodes import bar_range_span, format_time, parse_time, span_label  # noqa: E402
 
 SPANS = {0: (0.0, 2.0), 1: (2.0, 4.0), 2: (4.0, 6.0), 4: (8.0, 10.0)}    # el compás 4 (índice 3) no tiene rasgueos
 
@@ -231,6 +231,10 @@ def test_parse_and_format_time():
         assert parse_time(bad) is None, bad
     assert format_time(18.8) == "0:18,8" and format_time(65.0) == "1:05,0" and format_time(-1) == "0:00,0"
     assert parse_time(format_time(83.4)) == pytest.approx(83.4, abs=0.05)
+
+
+def test_a_span_is_written_for_a_file_name_without_colons_or_commas():
+    assert span_label(18.83, 65.3) == "0.18_8-1.05_3" and span_label(0, 2.5) == "0.00_0-0.02_5"
 
 
 def test_bar_range_span_numbers_from_one_and_skips_bars_without_strums():
@@ -263,6 +267,7 @@ def test_dialog_range_modes(tone_video):
     assert d.bar_from.value() == d.bar_to.value() == 1 and (d.start, d.end) == (0.0, 2.0) and d.label == "compases 1"
     typed(d.t_from, "0:01,5"); typed(d.t_to, "3")                  # escribir en las marcas cambia solo a ese modo
     assert d.r_time.isChecked() and (d.start, d.end) == (1.5, 3.0) and "0:01,5" in d.lbl_summary.text()
+    assert d.label == "0.01_5-0.03_0"                                # el nombre propuesto del archivo lleva el tramo
     typed(d.t_to, "1"); assert not d.btn_ok.isEnabled() and not d.valid     # fin anterior al inicio
     typed(d.t_to, "hola"); assert not d.btn_ok.isEnabled()
     typed(d.t_from, "99"); typed(d.t_to, "120"); assert not d.btn_ok.isEnabled()   # fuera del vídeo (dura 4 s)

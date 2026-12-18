@@ -1,7 +1,7 @@
 """Recorte: reglas puras de segmentos (dividir, eliminar, restaurar, unir, rangos conservados, deshacer) y nombre del vídeo recortado."""
 from pathlib import Path
 
-from strumming.domain.cuts import MIN_SEGMENT, CutList, container_of, output_problem, trimmed_output, trimmed_path
+from strumming.domain.cuts import MIN_SEGMENT, CutList, container_of, output_problem, segment_path, trimmed_output, trimmed_path
 
 
 def bounds(c):
@@ -115,6 +115,15 @@ def test_trimmed_path_is_next_to_the_original_numbered_and_keeps_the_container()
     taken |= {Path("/v/Quan recortado.MOV"), Path("/v/Quan recortado 2.MOV")}
     assert trimmed_path(Path("/v/Quan.MOV"), taken.__contains__) == Path("/v/Quan recortado 3.MOV")
     assert trimmed_path(Path("/v/clip.mkv"), set().__contains__) == Path("/v/clip recortado.mp4")    # otros contenedores → mp4
+
+
+def test_a_saved_segment_is_named_after_its_times_next_to_the_original_numbered_and_keeps_the_container():
+    taken = {Path("/v/Quan.MOV")}
+    assert segment_path(Path("/v/Quan.MOV"), 18.83, 65.3, taken.__contains__) == Path("/v/Quan - 0.18_8-1.05_3.MOV")
+    taken |= {Path("/v/Quan - 0.18_8-1.05_3.MOV"), Path("/v/Quan - 0.18_8-1.05_3 2.MOV")}
+    assert segment_path(Path("/v/Quan.MOV"), 18.83, 65.3, taken.__contains__) == Path("/v/Quan - 0.18_8-1.05_3 3.MOV")
+    assert segment_path(Path("/v/Quan.MOV"), 0, 2.5, taken.__contains__) == Path("/v/Quan - 0.00_0-0.02_5.MOV")     # otro segmento: otro nombre
+    assert segment_path(Path("/v/clip.mkv"), 0, 2.5, set().__contains__) == Path("/v/clip - 0.00_0-0.02_5.mp4")      # otros contenedores → mp4
 
 
 def test_the_container_is_the_originals_when_it_is_mov_mp4_or_m4v_and_mp4_otherwise():

@@ -8,7 +8,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
-MIN_SEGMENT = 0.5            # s: ningún segmento dura menos (imposible de ver o de elegir en la línea de tiempo)
+from .timecodes import span_label
+
+MIN_SEGMENT = 0.5           # s: ningún segmento dura menos (imposible de ver o de elegir en la línea de tiempo)
 TRIMMED = "recortado"
 CONTAINERS = (".mov", ".mp4", ".m4v")
 
@@ -41,6 +43,19 @@ def trimmed_path(video: Path, exists: Callable[[Path], bool]) -> Path:
     return p
 
 
+def segment_path(video: Path, start: float, end: float, exists: Callable[[Path], bool]) -> Path:
+    """Lo que se propone al guardar un segmento: junto al original, «<nombre> - <inicio>-<fin>.<ext>» con los tiempos como los pone ⌘E
+    («Quan - 0.18_8-1.05_3.mp4»), o con un número («… 2») si ese nombre ya está cogido."""
+    video = Path(video)
+    ext = container_of(video)
+    base = f"{video.stem} - {span_label(start, end)}"
+    p, i = video.with_name(base + ext), 2
+    while exists(p):
+        p = video.with_name(f"{base} {i}{ext}")
+        i += 1
+    return p
+
+
 def trimmed_output(video: Path, chosen: Path) -> Path:
     """El fichero que se crea con el nombre que eligió la persona. Si no acaba en mov, mp4 o m4v se le añade el contenedor del original (o mp4),
     sin quitar nada de lo escrito («Toma 2.1» pasa a «Toma 2.1.mp4»)."""
@@ -51,12 +66,13 @@ def trimmed_output(video: Path, chosen: Path) -> Path:
 
 
 def output_problem(name: str, is_original: bool, has_analysis: bool) -> Optional[str]:
-    """Por qué el vídeo recortado no puede llevar ese nombre (None si puede). El original no se toca, y un nombre que ya tiene análisis se lo
-    quedaría el vídeo nuevo, que empieza de cero. Reemplazar otro vídeo cualquiera sí se puede (lo confirma el panel de guardar)."""
+    """Por qué el vídeo nuevo (el recortado o un segmento guardado) no puede llevar ese nombre (None si puede). El original no se toca, y un
+    nombre que ya tiene análisis se lo quedaría el vídeo nuevo, que empieza de cero. Reemplazar otro vídeo cualquiera sí se puede (lo confirma
+    el panel de guardar)."""
     if is_original:
         return "No se puede guardar encima del vídeo original. Elige otro nombre."
     if has_analysis:
-        return f"Ya hay un análisis guardado con el nombre «{name}», y el vídeo recortado empieza de cero. Elige otro nombre."
+        return f"Ya hay un análisis guardado con el nombre «{name}», y el vídeo nuevo empieza de cero. Elige otro nombre."
     return None
 
 
