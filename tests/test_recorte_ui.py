@@ -632,3 +632,30 @@ def test_a_failure_while_saving_a_segment_is_reported_and_the_cuts_stay(real, mo
     p.btn_split.click(); p.btn_save_segment.click(); wait_done(w)
     assert warned and "ffmpeg no pudo" in warned[0] and w.cutter.worker is None and len(w.cutter.cuts.segments) == 2
     assert p.btn_save_segment.isEnabled() and real["opened"] == []
+
+
+def test_abandoning_a_task_by_opening_another_video_leaves_recortar_usable(real, monkeypatch, tone_video):
+    w, p = real["w"], real["w"].recorte_panel
+    started = threading.Event()
+
+    def slow(video, kept, progress=None, cancel=None, out=None):
+        started.set()
+        while not cancel.is_set():
+            time.sleep(0.01)
+        raise Cancelled()
+    monkeypatch.setattr(bs.services().trim, "run", slow)
+    save_as(monkeypatch, real["tmp"] / "Toma.mp4")
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.Yes)          # «abrir el otro vídeo de todos modos»
+    p.btn_split.click(); p.btn_save_segment.click()
+    started.wait(5)
+    other = real["tmp"] / "Otro.mp4"; other.write_bytes(Path(tone_video).read_bytes())
+    w.open_video(other)
+    assert w.video == other and w.cutter.worker is None
+    w.set_workmode("recortar")
+    assert p.btn_split.isEnabled()                                               # los iconos de Recortar vuelven a funcionar con el vídeo nuevo
+    p.btn_split.click()
+    assert p.btn_save_segment.isEnabled()
+    deadline = time.time() + 5
+    while w._orphans and time.time() < deadline:                                 # la tarea abandonada termina sola
+        QApplication.processEvents(); time.sleep(0.02)
+    assert not w._orphans

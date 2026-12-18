@@ -81,6 +81,7 @@ class CutsController(QObject):
 
     def reset(self) -> None:
         """Otro vídeo (o el recortado ya hecho): fuera todos los cortes, sin preguntar."""
+        self.worker = None                       # una tarea abandonada al abrir el otro vídeo (`_abandon_worker`) ya no cuenta: si no, los iconos quedarían desactivados
         self.cuts = None
         self.win.timeline.set_cuts(None)
         self.refresh()
