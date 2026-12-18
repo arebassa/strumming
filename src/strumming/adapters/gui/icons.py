@@ -9,7 +9,8 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
 FG = "#d7d9de"
 KINDS = {"play", "pause", "undo", "redo", "open", "export", "gear", "metro", "note", "next", "volume", "mute", "eye", "slow",
          "strum", "pin", "tag", "pulse", "loop", "cancel", "panel", "flag", "grid", "back", "hit", "dot", "resnap", "plus", "trash",
-         "repeat", "repeat_off", "repeat_loop", "panel_bottom", "zoom_fit", "zoom_loop", "scissors", "to_start", "rewind", "forward", "sliders", "click"}
+         "repeat", "repeat_off", "repeat_loop", "panel_bottom", "zoom_fit", "zoom_loop", "scissors", "to_start", "rewind", "forward", "sliders", "click",
+         "save"}
 
 
 # ───────────────────────────── iconos dibujados (un único estilo de trazo) ─────────────────────────────
@@ -46,6 +47,9 @@ def icon(kind: str, color: str = FG, size: int = 22, on_color=None) -> QIcon:
             path.lineTo(R, B); path.closeSubpath(); p.drawPath(path)
         elif kind == "export":
             p.drawLine(QPointF(cx, B - 5), QPointF(cx, T)); p.drawLine(QPointF(cx, T), QPointF(cx - 3.5, T + 3.5)); p.drawLine(QPointF(cx, T), QPointF(cx + 3.5, T + 3.5))
+            path.moveTo(L, cy + 1); path.lineTo(L, B); path.lineTo(R, B); path.lineTo(R, cy + 1); p.drawPath(path)
+        elif kind == "save":            # una flecha que baja a una bandeja (guardar; «export» es la misma bandeja con la flecha hacia arriba)
+            p.drawLine(QPointF(cx, T), QPointF(cx, B - 5)); p.drawLine(QPointF(cx, B - 5), QPointF(cx - 3.5, B - 8.5)); p.drawLine(QPointF(cx, B - 5), QPointF(cx + 3.5, B - 8.5))
             path.moveTo(L, cy + 1); path.lineTo(L, B); path.lineTo(R, B); path.lineTo(R, cy + 1); p.drawPath(path)
         elif kind == "gear":
             p.drawEllipse(QPointF(cx, cy), 3.0, 3.0)

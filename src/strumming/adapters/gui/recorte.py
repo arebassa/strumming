@@ -1,5 +1,5 @@
 """Recorte en la ventana: dividir el vídeo en el cursor, eliminar o restaurar segmentos, quitar divisiones, bloquear el resto de la app
-mientras haya recortes sin aplicar y generar el vídeo recortado. Ver «Recorte» en CONTEXT.md y el PRD 0013.
+mientras haya recortes sin aplicar, generar el vídeo recortado y guardar un segmento suelto como vídeo aparte. Ver «Recorte» en CONTEXT.md y el PRD 0013.
 
 Las reglas (mínimo de segmento, unir, rangos que se conservan, deshacer) están en `domain/cuts.py`; aquí solo se conectan con la ventana, la
 línea de tiempo y el panel. Las preguntas (`confirm_discard`, `choose_output`) se pueden sustituir en las pruebas."""
@@ -21,6 +21,9 @@ from .workers import TrimWorker
 BLOCKED = "Hay recortes sin aplicar: aplícalos o descártalos antes de trabajar con este vídeo."
 LOCK_NOTICE = "Para continuar, exporta el vídeo recortado o restaura los segmentos eliminados (menú Edición)"
 LOCKED_TIP = "Bloqueado: hay recortes sin aplicar (en Recortar: exporta el vídeo recortado o usa Edición → «Quitar todos los cortes»)."
+SAVE_SEGMENT = "Guardar segmento como…"                      # clic derecho sobre un segmento
+NO_SEGMENT = "Elige un segmento en la franja de arriba de la línea de tiempo."
+SAVING = "Guardando el segmento…"
 
 
 class CutsController(QObject):
@@ -32,7 +35,7 @@ class CutsController(QObject):
         self._source: Optional[Path] = None      # el vídeo que se exporta, y si tenía análisis (lo dice el mensaje del final)
         self._source_analysed = False
         p = self.panel
-        p.splitRequested.connect(self.split); p.toggleRequested.connect(self.toggle); p.applyRequested.connect(self.apply)
+        p.splitRequested.connect(self.split); p.toggleRequested.connect(self.toggle); p.saveRequested.connect(self.save_segment); p.applyRequested.connect(self.apply)
 
     # ------------------------------------------------------------------ estado
     @property
@@ -98,13 +101,13 @@ class CutsController(QObject):
         first = container_of(self.win.video).lower()
         return "Vídeo (" + " ".join("*" + e for e in (first, *[c for c in CONTAINERS if c != first])) + ")"
 
-    def choose_output(self) -> Optional[Path]:
-        """El panel «Guardar como…» del vídeo recortado: empieza en la carpeta del original con «<vídeo> recortado.<ext>». Si lo elegido no vale (el original,
-        un nombre que ya tiene análisis) lo dice y vuelve a preguntar. None si se cancela. Se puede sustituir en las pruebas."""
+    def choose_output(self, start: Optional[Path] = None, caption: str = "Exportar el vídeo recortado") -> Optional[Path]:
+        """El panel «Guardar como…» del vídeo nuevo: empieza en la carpeta del original con `start` (por defecto «<vídeo> recortado.<ext>»). Si lo elegido no vale
+        (el original, un nombre que ya tiene análisis) lo dice y vuelve a preguntar. None si se cancela. Se puede sustituir en las pruebas."""
         w, trim = self.win, bootstrap.services().trim
-        start = trim.suggested_path(w.video)
+        start = trim.suggested_path(w.video) if start is None else start
         while True:
-            path, _ = QFileDialog.getSaveFileName(w, "Exportar el vídeo recortado", str(start), self._filter())
+            path, _ = QFileDialog.getSaveFileName(w, caption, str(start), self._filter())
             if not path:
                 return None
             out = trim.resolve(w.video, Path(path))
@@ -175,6 +178,7 @@ class CutsController(QObject):
             return m
         i = sel[1]
         add(RESTORE if c.segments[i].removed else REMOVE, self.toggle)
+        add(SAVE_SEGMENT, self.save_segment)
         m.addSeparator()
         add("Unir con el anterior", lambda: self.join_neighbour(-1), (c.can_join(i - 1) if i > 0 else "Es el primer segmento.") or "")
         add("Unir con el siguiente", lambda: self.join_neighbour(1), (c.can_join(i) if i < len(c.segments) - 1 else "Es el último segmento.") or "")
@@ -283,7 +287,7 @@ class CutsController(QObject):
         else:
             summary = w._fmt(c.duration)
         lock = LOCK_NOTICE if c is not None and c.pending else ""
-        self.panel.show_state(summary=summary, lock=lock, can_split=c is not None, can_toggle=seg_sel, removed=removed,
+        self.panel.show_state(summary=summary, lock=lock, can_split=c is not None, can_toggle=seg_sel, removed=removed, can_save=bool(seg_sel),
                               can_apply=c is not None and c.can_apply(), generating=generating)
         self.apply_lock()
         w._update_history_buttons()
@@ -302,6 +306,34 @@ class CutsController(QObject):
             w.btn_export.setToolTip(LOCKED_TIP)
         if hasattr(w, "speed_menu"):
             w._update_speed_ui()                                # con recortes sin aplicar la pastilla de velocidad no se despliega
+
+    # ------------------------------------------------------------------ guardar un segmento
+    def save_segment(self) -> None:
+        """Guarda el segmento elegido como vídeo aparte (icono, clic derecho o menú Edición), con el nombre y en la carpeta que se elijan. No cambia los cortes
+        ni de vídeo: la app se queda donde estaba para poder guardar otro segmento a continuación."""
+        w, c, sel = self.win, self.cuts, self._selection()
+        if c is None or sel is None or sel[0] != "seg" or sel[1] >= len(c.segments):
+            self._say(NO_SEGMENT)
+            return
+        if self.worker is not None or w.video is None or w._worker is not None:
+            return
+        seg = c.segments[sel[1]]
+        out = self.choose_output(bootstrap.services().trim.suggested_segment_path(w.video, seg.start, seg.end), "Guardar el segmento como vídeo")
+        if out is None:
+            return
+        worker = TrimWorker(w.video, [(seg.start, seg.end)], bootstrap.services(), out=out)
+        worker.progress.connect(lambda _m, f: (w.status.setText(SAVING), w.tasks.progress(SAVING, f)))
+        worker.done.connect(self._segment_saved)
+        worker.failed.connect(self._apply_failed)
+        w._busy(SAVING, "Guardando el segmento", cancel=self.cancel)
+        w._worker = self.worker = worker
+        self.refresh()
+        worker.start()
+
+    def _segment_saved(self, path) -> None:
+        self._finish_worker()
+        self.refresh()
+        self._say(f"Guardado: {Path(path).name}")
 
     # ------------------------------------------------------------------ aplicar
     def apply(self) -> None:
