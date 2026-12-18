@@ -20,7 +20,7 @@ venv/bin/pip install PySide6 opencv-python numpy scipy librosa soundfile pytest
 venv/bin/pytest
 ```
 
-En el reproductor: espacio = reproducir, ←/→ = rasgueo anterior/siguiente, Mayús+arrastrar = bucle,
+En el reproductor: espacio = reproducir, ←/→ = rasgueo anterior/siguiente, Mayús+arrastrar = bucle libre (sin guardar; en la Práctica, `B` o «Marcar bucle» hacen uno que se guarda),
 `L` = quitar bucle, botón de repetición (junto al bucle, con tres puntos que marcan el modo) = sin repetir ↔ repetir todo el vídeo (pasa solo a «bucle» al elegir un tramo; un clic en «bucle» lo quita y vuelve al modo anterior), doble clic = añadir rasgueo, arrastrar una flecha = moverla, clic derecho = editar.
 ⌥←/⌥→ saltan 1 s, ⇧←/⇧→ 5 s y ⌥⇧←/⌥⇧→ 0,5 s (los mismos saltos están como botones junto al play).
 **⌘/** abre la lista completa de atajos.
@@ -211,6 +211,12 @@ Para tocar encima de una canción ya preparada. Elige el modo «Práctica» (⌘
 descargar PyTorch y el modelo, unos 700 MB; la app te lo pregunta antes) y después oyes solo los que elijas, con su volumen, a
 cualquier velocidad en vivo y con la calidad del estirado fino. Requiere `rubberband` (`brew install rubberband`, ya necesario).
 Detalles y decisiones: `docs/prd/0008-practica-con-stems.md`, `docs/adr/0004-practica-con-stems-y-audio-propio.md`.
+
+**Bucles en la Práctica.** El botón **Marcar bucle** (fila del zoom, bajo la línea de tiempo; tecla **B**) se usa con dos clics: el primero marca el inicio y el
+segundo el final. El bucle se redondea al compás más cercano, se guarda como una **sección** llamada «Bucle 1», «Bucle 2»… (con el análisis, como las demás; hace falta
+cuadrícula), queda elegido y se repite. La franja sobre la línea de tiempo enseña los bucles como los segmentos de Recortar: un clic en un bloque lo elige y lo repite, el doble
+clic lo repite, el clic derecho ofrece «Renombrar…», «Ajustar compases…» y «Borrar»; la papelera junto al botón borra el elegido (⌘Z lo recupera) o descarta un inicio marcado a medias. Un
+bucle no puede cruzarse con otra sección. Detalles: `docs/prd/0017-bucles-como-secciones.md`.
 
 ## Arquitectura
 Arquitectura hexagonal (puertos y adaptadores), decidida en `docs/adr/0003-arquitectura-hexagonal.md`. Todo apunta hacia el dominio:

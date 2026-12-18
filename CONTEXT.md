@@ -42,7 +42,7 @@ Un tramo que aún no tiene nombre está **sin asignar**; no es lo mismo que `N.C
 _Avoid_: Sección, segmento
 
 **Sección**:
-Intervalo de compases consecutivos con un nombre que pone la persona (Intro, Verso, Estribillo…). Se crea a mano a partir de un bucle, cuyos extremos se redondean al compás más cercano, y por eso exige cuadrícula. Cada aparición es una sección distinta: el nombre se puede repetir (varios «Estribillo»), no puede cruzarse con otra y puede haber huecos sin sección. Se puede ir a su inicio, saltar a la anterior o la siguiente y convertirla en bucle. Va anclada a compases, no a segundos: si cambia la cuadrícula, se mueve con ella.
+Intervalo de compases consecutivos con un nombre que pone la persona (Intro, Verso, Estribillo…). Se crea a mano a partir de un bucle, cuyos extremos se redondean al compás más cercano, y por eso exige cuadrícula. Un bucle marcado en la Práctica con «Marcar bucle» ya nace como sección, con el nombre provisional «Bucle 1», «Bucle 2»… que la persona cambia cuando quiere. Cada aparición es una sección distinta: el nombre se puede repetir (varios «Estribillo»), no puede cruzarse con otra y puede haber huecos sin sección. Se puede ir a su inicio, saltar a la anterior o la siguiente y convertirla en bucle. Va anclada a compases, no a segundos: si cambia la cuadrícula, se mueve con ella.
 _Avoid_: Parte, segmento, bloque, tramo de acorde
 
 **Proyecto**:
@@ -63,7 +63,7 @@ Texto libre de la canción que se escribe en el panel «Letra» y se guarda con 
 _Avoid_: Cifrado, karaoke, subtítulos
 
 **Repetición**:
-Qué pasa al llegar al final: *sin repetir* (se para), *repetir todo* (el vídeo vuelve a empezar) o **bucle** (se repite un tramo, que se crea con Mayús+arrastrar en la línea de tiempo; elegir un compás o un tramo de acorde solo salta a él, y el bucle manda sobre los otros dos). Quitar el bucle devuelve al modo de antes.
+Qué pasa al llegar al final: *sin repetir* (se para), *repetir todo* (el vídeo vuelve a empezar) o **bucle** (se repite un tramo: uno libre, que se crea con Mayús+arrastrar en la línea de tiempo y no se guarda, o una Sección elegida, que en la Práctica se crea con «Marcar bucle»; elegir un compás o un tramo de acorde solo salta a él, y el bucle manda sobre los otros dos). Quitar el bucle devuelve al modo de antes.
 _Avoid_: Loop (salvo «bucle» para el tramo)
 
 **Clic**:

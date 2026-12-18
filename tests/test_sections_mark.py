@@ -211,3 +211,14 @@ def test_in_practice_the_strip_is_always_there_and_a_new_loop_restarts_the_ramp(
     assert restarted == [1]                                                     # un bucle nuevo: la subida vuelve a su primer escalón
     w.set_workmode("ver")
     assert not w.timeline.sections_always
+
+
+def test_opening_another_video_discards_a_half_marked_loop(win, tmp_path):
+    w = win
+    e, n = bars(w)
+    mark_at(w, e[3])
+    assert w.timeline.pending == e[3]
+    other = tmp_path / "Otra.mp4"; other.write_bytes(b"x")
+    w.open_video(other)
+    assert w.video == other and w.timeline.pending is None and w.sections._mark is None
+    assert not w.bucle_panel.btn_mark.isEnabled() and "analízalo" in w.bucle_panel.btn_mark.toolTip()     # el vídeo nuevo aún no tiene análisis

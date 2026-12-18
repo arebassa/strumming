@@ -10,6 +10,12 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 ## [Sin publicar]
 
 ### Añadido
+- **Práctica: «Marcar bucle», los bucles se guardan como secciones.** Un botón nuevo en la fila del zoom (y la tecla **B**, o Reproducción → «Marcar el inicio o el final del bucle») se usa con dos clics: el primero marca el inicio y el segundo el final.
+  El bucle se redondea al compás más cercano y se guarda al instante como una sección «Bucle 1», «Bucle 2»… que queda elegida y se repite (y, en la Práctica, la subida de velocidad vuelve a su primer escalón); se guarda con el análisis, se deshace con ⌘Z
+  y se le puede cambiar el nombre después. Si se cruza con otra sección no se crea y la barra de estado dice con cuál. Hace falta cuadrícula (si no, el botón se apaga y dice por qué). La papelera de al lado borra el bucle elegido o descarta un inicio marcado a medias.
+  Mayús+arrastrar sigue haciendo un bucle libre que no se guarda.
+- **La franja de las secciones se parece a la de Recortar y se puede usar.** Bloques redondeados con el nombre dentro, el elegido con borde amarillo; un clic lo elige (en la Práctica, además, lo repite), un clic en un hueco quita la elección y lleva el cursor allí, el doble clic lo repite (sin añadir un rasgueo)
+  y el clic derecho ofrece «Renombrar…», «Ajustar compases…» y «Borrar». En la Práctica la franja está siempre, aunque no haya bucles (y dice para qué sirve); en los demás modos solo con secciones. Mientras hay un inicio marcado se ve un bloque punteado «Marcando…».
 - **Recortar: guardar un segmento como vídeo aparte.** Con un segmento elegido en la franja, un icono nuevo junto a la papelera (y «Guardar segmento como…» con el clic derecho sobre el segmento, o Edición → «Guardar el segmento como vídeo…»)
   abre el panel «Guardar como…», que propone «<vídeo> - 0.18_8-1.05_3» (el inicio y el fin del segmento, como los nombres de ⌘E) junto al original, y guarda ese segmento como un vídeo aparte: corte exacto, calidad alta y audio sincronizado,
   igual que el recortado, sin superposición ni cambio de velocidad. A diferencia de exportar el recortado, la app no abre el vídeo guardado: sigues en el mismo vídeo, en Recortar y con los mismos cortes, y puedes guardar otro segmento a continuación

@@ -89,7 +89,7 @@ Las secciones se guardan con la canción y siguen a los compases si cambia la cu
   (inicio y fin en segundos) y el resto del diálogo no cambia; el nombre propuesto incluye la sección.
 - **Arquitectura:** reglas en `domain`, sin Qt; el guardado en el almacén JSON existente; la interfaz solo traduce a widgets. Lo que
   decide qué cambia (crear, validar solape, recortar tras un cambio de cuadrícula) vive en dominio o aplicación, no en la ventana.
-- **Fuera del modelo:** el bucle sigue siendo libre y sin guardar; guardar una sección solo copia sus extremos redondeados.
+- **Fuera del modelo:** el bucle sigue siendo libre y sin guardar; guardar una sección solo copia sus extremos redondeados. *(Actualizado el 2026-12-18, PRD 0017: en la Práctica, «Marcar bucle» crea directamente una sección «Bucle N»; el bucle libre de Mayús+arrastrar sigue sin guardarse.)*
 
 ## Testing Decisions
 
