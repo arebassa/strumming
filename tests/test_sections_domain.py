@@ -26,6 +26,22 @@ def test_a_section_is_at_least_one_bar_and_stays_in_range():
     assert S.round_loop((4.0, 8.0), {}) is None and S.round_loop((4.0, 8.0), {1: 0.0}) is None
 
 
+def test_two_marks_become_the_bars_between_them_in_any_order():
+    assert S.bars_between_marks(4.1, 7.8, EDGES) == (3, 4)
+    assert S.bars_between_marks(7.8, 4.1, EDGES) == (3, 4)                 # el final marcado antes que el inicio: se intercambian
+    assert S.bars_between_marks(4.3, 4.3, EDGES) == (3, 3)                 # dos clics en el mismo sitio: ese compás
+    assert S.bars_between_marks(0.0, 99.0, EDGES) == (1, 8)                # fuera del vídeo: los compases que hay
+    assert S.bars_between_marks(4.0, 4.0, {}) is None
+
+
+def test_loop_names_use_the_first_free_number():
+    assert S.next_loop_name([]) == "Bucle 1"
+    secs = [Section("Bucle 1", 1, 2), Section("Verso", 3, 4), Section("Bucle 3", 5, 6)]
+    assert S.next_loop_name(secs) == "Bucle 2"                             # el hueco que dejó un bucle borrado
+    assert S.next_loop_name(secs + [Section("Bucle 2", 7, 7)]) == "Bucle 4"
+    assert S.next_loop_name([Section("Riff", 1, 1)]) == "Bucle 1"          # uno renombrado deja libre su número
+
+
 def test_overlap_names_the_clashing_section_and_ignores_adjacent_ones():
     a, b = Section("Verso", 5, 12), Section("Estribillo", 13, 20)
     assert S.overlapping([a, b], 10, 14) is a                               # el primero que choca

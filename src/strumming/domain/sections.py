@@ -10,6 +10,7 @@ from typing import Callable, Optional
 import numpy as np
 
 SUGGESTED = ("Intro", "Verso", "Estribillo", "Puente", "Solo", "Final")
+LOOP_NAME = "Bucle"              # nombre automático de la sección que crea «Marcar bucle»: «Bucle 1», «Bucle 2»…
 START_TOLERANCE_S = 1.0          # «sección anterior» a menos de esto de su inicio salta a la anterior, no a este mismo inicio
 
 
@@ -49,6 +50,24 @@ def round_loop(loop: tuple[float, float], edges: dict[int, float]) -> Optional[t
     first = min(bars, key=lambda n: (abs(edges[n] - a), n))
     last = min(bars, key=lambda n: (abs(edges[n + 1] - b), n))
     return first, max(first, last)
+
+
+def bars_between_marks(t0: float, t1: float, edges: dict[int, float]) -> Optional[tuple[int, int]]:
+    """Compases (primero, último) de un bucle marcado con dos clics (el inicio y el final).
+
+    Las marcas valen en cualquier orden (si el final cae antes que el inicio se intercambian) y se redondean como cualquier bucle: cada
+    extremo al compás más cercano, mínimo un compás (dos clics en el mismo sitio son ese compás). None si no hay compases."""
+    return round_loop((min(t0, t1), max(t0, t1)), edges)
+
+
+def next_loop_name(sections: list[Section]) -> str:
+    """Nombre automático del bucle que se guarda: «Bucle 1», «Bucle 2»… el primer número que ninguna sección usa (el de un bucle borrado o
+    renombrado vuelve a estar libre)."""
+    used = {s.name for s in sections}
+    n = 1
+    while f"{LOOP_NAME} {n}" in used:
+        n += 1
+    return f"{LOOP_NAME} {n}"
 
 
 def overlapping(sections: list[Section], first: int, last: int, ignore: Optional[Section] = None) -> Optional[Section]:
