@@ -1,4 +1,4 @@
-"""Control de las secciones de la canción en la ventana: guardar el bucle como sección, navegar, editar y mostrarlas.
+"""Control de las secciones de la canción en la ventana: guardar el bucle como sección, marcar un bucle con dos clics, navegar, editar y mostrarlas.
 
 Las reglas (redondeo a compases, solapes, vecinas, recorte al cambiar la cuadrícula) están en `domain/sections.py`; aquí solo se
 conectan con la ventana, la línea de tiempo y los diálogos. Los diálogos (`_ask_name`, `_ask_bars`, `_warn`) se pueden sustituir en
@@ -8,12 +8,14 @@ from __future__ import annotations
 from typing import Optional
 
 from PySide6.QtCore import QObject
-from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QLabel, QMessageBox, QSpinBox, QVBoxLayout)
+from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QLabel, QMenu, QMessageBox, QSpinBox, QVBoxLayout)
 
 from ...domain import sections as S
 from ...domain.sections import Section
 from .sections_panel import section_color
 from .widgets import hbox
+
+NEEDS_GRID = "Las secciones necesitan una cuadrícula (compases): calcúlala en el modo Rasgueos."
 
 
 class SectionsController(QObject):
@@ -26,6 +28,8 @@ class SectionsController(QObject):
         p.prevRequested.connect(lambda: self.step(-1)); p.nextRequested.connect(lambda: self.step(1))
         p.renameRequested.connect(self.rename); p.adjustRequested.connect(self.adjust); p.deleteRequested.connect(self.delete)
         self._current: Optional[Section] = None
+        self.chosen: Optional[Section] = None      # la sección elegida (borde amarillo en la franja): la que borra la papelera
+        self._mark: Optional[float] = None         # instante en que se marcó el inicio de un bucle con «Marcar bucle» (None: no hay ninguno a medias)
 
     # ------------------------------------------------------------------ datos
     @property
@@ -64,6 +68,12 @@ class SectionsController(QObject):
                                  for s, slot in zip(secs, S.color_slots(secs)) if s.first in edges])
         self._current = None
         self.panel.set_sections(secs)
+        if self.chosen not in secs:                      # borrada, o deshecha su creación
+            self.chosen = None
+        self._show_chosen()
+        if self._mark is not None:                       # un cambio de cuadrícula mueve el borde de compás donde se ve el inicio marcado
+            r = S.bars_between_marks(self._mark, self._mark, edges)
+            w.timeline.set_pending(edges[r[0]] if r else None)
         self.highlight(w.orig_pos(), force=True)
         self.update_save_state()
 
@@ -82,7 +92,7 @@ class SectionsController(QObject):
             return
         loop = w.timeline.loop
         if not self.edges():
-            self.panel.set_save_state(False, "Las secciones necesitan una cuadrícula (compases): calcúlala en el modo Rasgueos.")
+            self.panel.set_save_state(False, NEEDS_GRID)
         elif not loop:
             self.panel.set_save_state(False, "Marca un bucle (Mayús+arrastrar en la línea de tiempo) para guardarlo como sección.")
         else:
@@ -126,6 +136,8 @@ class SectionsController(QObject):
     # ------------------------------------------------------------------ navegar
     def _go(self, s: Section, loop: bool) -> None:
         w = self.win
+        self.cancel_mark()                                   # ir a otra sección es cambiar de bucle: el inicio a medias se descarta
+        self.chosen = s
         if loop:
             w.timeline.loop = (self.start_of(s), self.end_of(s))
             w.timeline.update(); w._update_repeat_ui(); w.practice.loop_changed()
@@ -133,12 +145,25 @@ class SectionsController(QObject):
                 w.practice.restart_ramp()                    # una sección nueva: la subida vuelve a su primer escalón
         w.seek_orig(self.start_of(s))
         w.timeline.resume_follow()
+        self._show_chosen()
 
     def choose(self, i: int) -> None:
-        """Clic en una sección: ir a su inicio; en la Práctica, hacerla el bucle."""
+        """Clic en una sección (de la lista o de la franja): la elige e ir a su inicio; en la Práctica, hacerla el bucle."""
         secs = self.sections
         if 0 <= i < len(secs):
             self._go(secs[i], loop=self.win.workmode == "practica")
+
+    def strip_clicked(self, i: int) -> None:
+        """Clic en la franja de la línea de tiempo: un bloque se elige como en la lista; un hueco quita la elección."""
+        if i < 0:
+            self.chosen = None
+            self._show_chosen()
+        else:
+            self.choose(i)
+
+    def _show_chosen(self) -> None:
+        secs = self.sections
+        self.win.timeline.set_chosen_section(secs.index(self.chosen) if self.chosen in secs else -1)
 
     def practice(self, i: int) -> None:
         """Doble clic: practicarla en bucle."""
@@ -181,15 +206,120 @@ class SectionsController(QObject):
         if clash:
             self._warn("No se puede ajustar", f"Los {S.describe(Section('', first, last))} se cruzan con «{clash.name}» ({S.describe(clash)}).")
             return
+        was_loop = self._is_loop(s)
         s.first, s.last = first, last
+        if was_loop:                                         # la que se está repitiendo cambia de compases: el bucle la sigue
+            w = self.win
+            w.timeline.loop = (self.start_of(s), self.end_of(s))
+            w.timeline.update(); w._update_repeat_ui(); w.practice.loop_changed()
         self._changed(f"ajustar la sección «{s.name}»")
 
     def delete(self, i: int) -> None:
         secs = self.sections
         if 0 <= i < len(secs):
             s = secs[i]
+            was_loop = self._is_loop(s)
             self.win.analysis.sections.remove(s)
+            if was_loop:
+                self.win._clear_loop()                       # sin sección no hay nada que repetir
             self._changed(f"borrar la sección «{s.name}»")
+
+    def _is_loop(self, s: Section) -> bool:
+        """¿Es esta sección lo que se está repitiendo ahora?"""
+        loop = self.win.timeline.loop
+        return bool(loop) and abs(loop[0] - self.start_of(s)) < 1e-3 and abs(loop[1] - self.end_of(s)) < 1e-3
+
+    def delete_chosen(self) -> None:
+        """La papelera: descarta el inicio de un bucle a medio marcar si lo hay; si no, borra la sección elegida (⌘Z la recupera)."""
+        if self._mark is not None:
+            self.cancel_mark()
+            self.win.status.setText("Inicio del bucle descartado.")
+            return
+        secs = self.sections
+        if self.chosen in secs:
+            self.delete(secs.index(self.chosen))
+
+    # ------------------------------------------------------------------ marcar un bucle con dos clics (PRD 0017)
+    def can_mark(self) -> tuple[bool, str]:
+        w = self.win
+        if not (w.video and w.analysis):
+            return False, "Abre un vídeo y analízalo primero."
+        if len(self.edges()) < 2:
+            return False, NEEDS_GRID
+        return True, ""
+
+    def mark(self) -> None:
+        """«Marcar bucle»: el primer clic marca el inicio, en el compás más cercano a la línea de reproducción; el segundo marca el final y
+        guarda el bucle como una sección con nombre automático, que queda elegida y se repite."""
+        ok, why = self.can_mark()
+        if not ok:
+            self.win.status.setText(why)
+            return
+        t = self.win.orig_pos()
+        if self._mark is None:
+            self._begin_mark(t)
+        else:
+            self._finish_mark(t)
+
+    def _begin_mark(self, t: float) -> None:
+        w = self.win
+        if w.timeline.loop:
+            w._clear_loop()                                  # se suelta lo que se repitiera: hay que poder llegar hasta donde acaba el nuevo
+        self.chosen = None
+        self._show_chosen()
+        edges = self.edges()
+        first = S.bars_between_marks(t, t, edges)[0]
+        self._mark = t
+        w.timeline.set_pending(edges[first])
+        w.status.setText(f"Bucle: empieza en el compás {first}. Marca el final.")
+
+    def _finish_mark(self, t1: float) -> None:
+        w = self.win
+        t0, self._mark = self._mark, None
+        w.timeline.set_pending(None)
+        r = S.bars_between_marks(t0, t1, self.edges())
+        if r is None:
+            w.status.setText(NEEDS_GRID)
+            return
+        clash = S.overlapping(w.analysis.sections, *r)
+        if clash:
+            w.status.setText(f"No se creó el bucle ({S.describe(Section('', *r))}): se cruza con «{clash.name}» ({S.describe(clash)}). "
+                             "Bórrala, o marca otros compases.")
+            return
+        name = S.next_loop_name(w.analysis.sections)
+        s = Section(name, *r)
+        w.analysis.sections.append(s)
+        self._changed(f"crear la sección «{name}»")
+        self._go(s, loop=True)                               # queda elegida, se repite y vuelve a su inicio
+        w.status.setText(f"«{name}»: {S.describe(s)}. Clic derecho sobre el bloque de la franja para cambiarle el nombre.")
+
+    def cancel_mark(self) -> None:
+        """Descarta el inicio marcado, si lo hay: otro bucle, otro modo o vídeo, o la papelera."""
+        if self._mark is None:
+            return
+        self._mark = None
+        self.win.timeline.set_pending(None)
+
+    # ------------------------------------------------------------------ menú de la franja (clic derecho)
+    def build_menu(self, i: int) -> Optional[QMenu]:
+        secs = self.sections
+        if not (0 <= i < len(secs)):
+            return None
+        s = secs[i]
+        m = QMenu(self.win)
+        m.addAction("Renombrar…").triggered.connect(lambda *_: self.rename(self.sections.index(s)))
+        m.addAction("Ajustar compases…").triggered.connect(lambda *_: self.adjust(self.sections.index(s)))
+        m.addAction("Borrar").triggered.connect(lambda *_: self.delete(self.sections.index(s)))
+        return m
+
+    def show_menu(self, i: int, pos) -> None:
+        """Clic derecho en un bloque de la franja: lo elige (sin ir a él) y abre su menú."""
+        m = self.build_menu(i)
+        if m is None:
+            return
+        self.chosen = self.sections[i]
+        self._show_chosen()
+        self._exec_menu(m, pos)
 
     # ------------------------------------------------------------------ al cambiar la cuadrícula
     def fit_to_grid(self) -> None:
@@ -209,6 +339,9 @@ class SectionsController(QObject):
     # ------------------------------------------------------------------ diálogos (sustituibles en las pruebas)
     def _warn(self, title: str, text: str) -> None:
         QMessageBox.warning(self.win, title, text)
+
+    def _exec_menu(self, m: QMenu, pos) -> None:
+        m.exec(pos)
 
     def _ask_name(self, suggestions: list[str], text: str, title: str, info: str) -> Optional[str]:
         d = QDialog(self.win); d.setWindowTitle(title)

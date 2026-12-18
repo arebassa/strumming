@@ -189,6 +189,9 @@ class MainWindow(QMainWindow):
         self.timeline = Timeline()
         self.timeline.seekRequested.connect(self.seek_orig)
         self.timeline.loopChanged.connect(self._loop_changed)
+        self.timeline.sectionClicked.connect(self.sections.strip_clicked)       # la franja de las secciones: elegir, repetir y menú
+        self.timeline.sectionActivated.connect(self.sections.practice)
+        self.timeline.sectionMenuRequested.connect(self.sections.show_menu)
         self.timeline.loopSet.connect(lambda on: self._update_repeat_ui())
         self.timeline.strumsEdited.connect(self._edited)
         self.timeline.viewChanged.connect(self._sync_scrollbar)
@@ -439,6 +442,9 @@ class MainWindow(QMainWindow):
         if hasattr(self, "cutter"):
             self.cutter.enter() if key == "recortar" else self.cutter.leave()
         self._update_recorte_bar()
+        self.timeline.set_sections_always(key == "practica")        # en la Práctica la franja de bucles se ve siempre: ahí se marcan
+        if key != "practica":
+            self.sections.cancel_mark()
         if key == "practica":
             self.practice.enter()
         elif self.practice.entered:
@@ -1141,6 +1147,7 @@ class MainWindow(QMainWindow):
         self.practice.before_video_change()
         self.player.pause()
         self.timeline.loop = None
+        self.sections.cancel_mark()
         self._sel_seg = -1
         self.video = path
         self.cutter.apply_lock()                                    # ya hay vídeo: se activan los modos
@@ -1599,10 +1606,12 @@ class MainWindow(QMainWindow):
             self.seek_orig(nxt)
 
     def _loop_changed(self, loop):
+        self.sections.cancel_mark()                            # otro bucle a mano: el inicio marcado a medias se descarta
         self.sections.update_save_state()
         self.practice.loop_changed()                           # (el bucle ya se ve en la línea de tiempo y en el botón de repetir)
 
     def _clear_loop(self):
+        self.sections.cancel_mark()
         self.timeline.loop = None
         self.timeline.update()
         self._update_repeat_ui()
