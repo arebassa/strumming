@@ -97,6 +97,34 @@ def test_it_replaces_another_video_only_when_everything_goes_well(clip, tmp_path
     assert old.read_bytes() != b"viejo" and abs(stream_durations(old)["v"] - 2.0) < 0.12
 
 
+def test_a_single_segment_is_saved_as_its_own_video_and_the_original_stays_untouched(clip, tmp_path):
+    t, before = bs.services().trim, sha(clip)
+    name = t.suggested_segment_path(clip, 0.5, 2.5)
+    assert name == tmp_path / "Quan - 0.00_5-0.02_5.mp4"
+    out = t.run(clip, [(0.5, 2.5)], out=name)                                          # un segmento es un solo rango conservado
+    assert out == name and out.exists() and sha(clip) == before
+    d = stream_durations(out)
+    assert abs(d["v"] - 2.0) < 0.12 and abs(d["a"] - 2.0) < 0.12 and abs(d["v"] - d["a"]) < 0.1
+    info = bs.services().probe.info(out)
+    assert (info.width, info.height) == (320, 240) and round(info.fps) == 30 and info.has_audio     # mismo tamaño y fotogramas que el original
+    assert not list(tmp_path.glob("*.part*")) and not list(tmp_path.glob("*recortado*"))
+
+
+def test_the_segment_suggestion_skips_names_taken_by_a_video_or_by_an_analysis(clip, tmp_path):
+    t = bs.services().trim
+    first = tmp_path / "Quan - 0.01_0-0.03_0.mp4"
+    assert t.suggested_segment_path(clip, 1.0, 3.0) == first
+    first.write_bytes(b"x")                                                            # ya hay un vídeo con ese nombre
+    second = tmp_path / "Quan - 0.01_0-0.03_0 2.mp4"
+    assert t.suggested_segment_path(clip, 1.0, 3.0) == second
+    bs.services().repository.location(second).write_text("{}")                        # y otro nombre que solo tiene análisis
+    assert t.suggested_segment_path(clip, 1.0, 3.0) == tmp_path / "Quan - 0.01_0-0.03_0 3.mp4"
+    with pytest.raises(ValueError, match="análisis"):                                  # las mismas reglas que el recortado
+        t.run(clip, [(1.0, 3.0)], out=second)
+    with pytest.raises(ValueError, match="original"):
+        t.run(clip, [(1.0, 3.0)], out=clip)
+
+
 def test_the_suggestion_skips_names_taken_by_a_video_or_by_an_analysis(clip, tmp_path):
     t = bs.services().trim
     assert t.suggested_path(clip) == tmp_path / "Quan recortado.mp4"

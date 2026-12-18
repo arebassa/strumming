@@ -55,6 +55,11 @@ def format_time(t: float) -> str:
     return f"{int(m)}:{s:04.1f}".replace(".", ",")
 
 
+def span_label(a: float, b: float) -> str:
+    """Un tramo [a, b] como texto para el nombre de un archivo, «0.18_8-1.05_3»: sin «:» (que el Finder enseña como «/») ni «,»."""
+    return f"{format_time(a).replace(':', '.')}-{format_time(b).replace(':', '.')}".replace(",", "_")
+
+
 def bar_range_span(spans: dict, first: int, last: int) -> Optional[tuple[float, float]]:
     """(inicio, fin) en segundos de los compases `first`..`last` (numerados desde 1, ambos incluidos).
 

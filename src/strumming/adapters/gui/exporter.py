@@ -15,7 +15,7 @@ from ...domain import quality as Q
 from ... import bootstrap
 from ...application.errors import Cancelled
 from ...application.export_practice import Piece
-from ...domain.timecodes import (VideoInfo, bar_range_span, format_time, frame_times, parse_time, target_size)
+from ...domain.timecodes import (VideoInfo, bar_range_span, format_time, frame_times, parse_time, span_label, target_size)
 from .widgets import chip, segmented
 from .overlay import OverlayConfig, paint_chord_overlay, paint_overlay, paint_section_overlay, paint_speed_overlay, speed_text
 
@@ -488,7 +488,7 @@ class ExportDialog(QDialog):
             return f"compases {lo}" if lo == hi else f"compases {lo}-{hi}"
         if self.r_time.isChecked() or self.r_loop.isChecked():
             a, b = self._range()
-            return f"{format_time(a).replace(':', '.')}-{format_time(b).replace(':', '.')}".replace(",", "_")
+            return span_label(a, b)
         return ""
 
     # resultados
