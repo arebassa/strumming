@@ -5,6 +5,7 @@ from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import QApplication
 
 from ... import bootstrap
+from ...domain import loop_modes as LM
 from ...domain import quality as Q
 from . import slow_cache
 from .modes import SHORTCUT_NUMBER, WORK_MODES
@@ -138,6 +139,13 @@ def build_menu(win) -> None:
     add(m, "Quitar el bucle", win._clear_loop, "L")
     add(m, "Sección anterior", lambda *_: win.sections.step(-1), "[")
     add(m, "Sección siguiente", lambda *_: win.sections.step(1), "]")
+    ml = m.addMenu("Modo de los bucles")                                  # lo mismo que el selector «Bucles:» bajo la línea de tiempo
+    ml.setToolTipsVisible(True)
+    lgrp = QActionGroup(win); lgrp.setExclusive(True)
+    win.loop_mode_actions = {}
+    for mode in LM.MODES:
+        act = add(ml, LM.LABELS[mode], lambda *_, k=mode: win.sections.set_mode(k), checkable=True)
+        act.setToolTip(LM.TIPS[mode]); lgrp.addAction(act); win.loop_mode_actions[mode] = act
     m.addSeparator()
     for secs, mods in ((0.5, "Alt+Shift"), (1.0, "Alt"), (5.0, "Shift")):
         lab = f"{secs:g}".replace(".", ",")

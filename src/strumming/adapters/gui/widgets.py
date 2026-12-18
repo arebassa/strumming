@@ -70,18 +70,23 @@ def chip(text: str, checked: bool = False, tip: str = "") -> QPushButton:
     return b
 
 
-def segmented(texts: list[str]) -> tuple[QButtonGroup, list[QPushButton], QHBoxLayout]:
-    """Selector de una opción entre varias, con los botones pegados: la forma de TODAS las elecciones excluyentes."""
+def segmented(texts: list[str], compact: bool = False, stretch: bool = True) -> tuple[QButtonGroup, list[QPushButton], QHBoxLayout]:
+    """Selector de una opción entre varias, con los botones pegados: la forma de TODAS las elecciones excluyentes.
+
+    `compact`: botones más bajos y estrechos, para una fila de herramientas (la del zoom). `stretch`: que sobre espacio a la derecha del último
+    botón (en un panel de opciones); sin él, el selector mide justo lo que sus botones."""
     group = QButtonGroup(); group.setExclusive(True)
     row = QHBoxLayout(); row.setSpacing(0)
     buttons = []
+    pad = "padding:4px 10px;" if compact else ""
     for i, t in enumerate(texts):
         b = QPushButton(t); b.setCheckable(True); b.setCursor(Qt.PointingHandCursor); b.setFocusPolicy(Qt.NoFocus)
         left, right = i == 0, i == len(texts) - 1
         extra = ("border-top-left-radius:7px;border-bottom-left-radius:7px;" if left else "") + \
                 ("border-top-right-radius:7px;border-bottom-right-radius:7px;" if right else "") + ("" if left else "border-left:none;")
-        b.setStyleSheet(_PILL % ("border-radius:0;" + extra))
+        b.setStyleSheet(_PILL % (pad + "border-radius:0;" + extra))
         group.addButton(b, i); row.addWidget(b); buttons.append(b)
     buttons[0].setChecked(True)
-    row.addStretch(1)
+    if stretch:
+        row.addStretch(1)
     return group, buttons, row

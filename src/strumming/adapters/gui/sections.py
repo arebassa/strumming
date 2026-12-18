@@ -1,7 +1,7 @@
 """Control de las secciones de la canción en la ventana: guardar el bucle como sección, marcar un bucle con dos clics, navegar, editar y mostrarlas.
 
-Las reglas (redondeo a compases, solapes, vecinas, recorte al cambiar la cuadrícula) están en `domain/sections.py`; aquí solo se
-conectan con la ventana, la línea de tiempo y los diálogos. Los diálogos (`_ask_name`, `_ask_bars`, `_warn`) se pueden sustituir en
+Las reglas (redondeo a compases, solapes, vecinas, recorte al cambiar la cuadrícula) están en `domain/sections.py` y las del modo de los
+bucles (libre, pulsos o compases) en `domain/loop_modes.py`; aquí solo se conectan con la ventana, la línea de tiempo y los diálogos. Los diálogos (`_ask_name`, `_ask_bars`, `_warn`) se pueden sustituir en
 las pruebas."""
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from typing import Optional
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QLabel, QMenu, QMessageBox, QSpinBox, QVBoxLayout)
 
+from ...domain import loop_modes as M
 from ...domain import sections as S
 from ...domain.models import Analysis
 from ...domain.sections import Section
@@ -18,10 +19,11 @@ from .widgets import hbox
 
 NO_VIDEO = "Abre un vídeo primero."
 NOT_LOADED = "El vídeo aún no se ha cargado: espera un momento y vuelve a marcar el bucle."
-MIN_LOOP_S = 0.15                # sin compases a los que redondear, como Mayús+arrastrar: un bucle más corto que esto no se crea
+MIN_LOOP_S = 0.15                # en modo Libre, como Mayús+arrastrar: un bucle más corto que esto no se crea
 # lo que dicen el botón «Marcar bucle», la papelera y la franja vacía según el momento
-START_TIP = "Marcar el inicio del bucle, en el compás más cercano (B)"
-START_TIP_SECONDS = "Marcar el inicio del bucle, donde está la línea de reproducción (B)"
+START_TIPS = {M.FREE: "Marcar el inicio del bucle, donde está la línea de reproducción (B)",
+              M.BEATS: "Marcar el inicio del bucle, en el pulso más cercano (B)",
+              M.BARS: "Marcar el inicio del bucle, en el compás más cercano (B)"}
 END_TIP = "Marcar el final del bucle y guardarlo (B)"
 NOTHING_TO_DELETE_TIP = "Nada que borrar: elige un bucle en la franja de la línea de tiempo"
 NO_VIDEO_STRIP_HINT = "Abre un vídeo para marcar bucles"
@@ -37,6 +39,8 @@ class SectionsController(QObject):
         p.prevRequested.connect(lambda: self.step(-1)); p.nextRequested.connect(lambda: self.step(1))
         p.renameRequested.connect(self.rename); p.adjustRequested.connect(self.adjust); p.deleteRequested.connect(self.delete)
         win.bucle_panel.markRequested.connect(self.mark); win.bucle_panel.deleteRequested.connect(self.delete_chosen)
+        win.loop_mode_panel.modeChosen.connect(self.set_mode)
+        self.choice = M.parse(win.settings.value("loop_mode", M.DEFAULT))     # el modo de los bucles que eligió la persona: se recuerda entre vídeos y sesiones
         self._current: Optional[Section] = None
         self.chosen: Optional[Section] = None      # la sección elegida (borde amarillo en la franja): la que borra la papelera
         self._mark: Optional[float] = None         # instante en que se marcó el inicio de un bucle con «Marcar bucle» (None: no hay ninguno a medias)
@@ -112,9 +116,8 @@ class SectionsController(QObject):
         if self.chosen not in secs:                      # borrada, o deshecha su creación
             self.chosen = None
         self._show_chosen()
-        if self._mark is not None:                       # un cambio de cuadrícula mueve el borde de compás donde se ve el inicio marcado
-            r = S.bars_between_marks(self._mark, self._mark, edges) if self.has_grid() else None
-            w.timeline.set_pending(edges[r[0]] if r else self._mark)         # (sin cuadrícula, donde se marcó)
+        if self._mark is not None:                       # un cambio de cuadrícula mueve el compás o el pulso donde se ve el inicio marcado
+            w.timeline.set_pending(self._mark_start(self._mark)[0])
         self.highlight(w.orig_pos(), force=True)
         self.update_save_state()
 
@@ -138,10 +141,10 @@ class SectionsController(QObject):
             self.panel.set_save_state(False, "")
         elif not loop:
             self.panel.set_save_state(False, "Marca un bucle (Mayús+arrastrar en la línea de tiempo) para guardarlo como sección.")
-        elif not self.has_grid():                        # sin compases se guarda entre sus dos instantes
-            span = Section.in_seconds("", *sorted(loop))
+        elif self.mode != M.BARS:                        # Libre, Pulsos o sin compases: se guarda entre sus dos instantes
+            span = Section.in_seconds("", *self.place(*loop))
             clash = self.clash_time(span.start, span.end)
-            text = f"El bucle se guardaría de {S.describe(span).replace('–', ' a ')} (sin compases: en segundos)."
+            text = f"El bucle se guardaría de {S.describe(span).replace('–', ' a ')} ({self._seconds_note()})."
             if clash:
                 text += f" Se cruza con «{clash.name}» ({S.describe(clash)})."
             self.panel.set_save_state(True, text)
@@ -162,17 +165,17 @@ class SectionsController(QObject):
         loop = w.timeline.loop
         if not (w.video and loop):
             return
-        if self.has_grid():
+        if self.mode == M.BARS:
             r = S.round_loop(loop, self.edges())
             if r is None:
                 return
             new, info = Section("", *r), S.describe(Section("", *r)) + f"  ({r[1] - r[0] + 1} compases)"
             clash = self.clash_bars(*r)
-        else:                                            # sin compases: entre los dos instantes del bucle
+        else:                                            # Libre, Pulsos o sin compases: entre los dos instantes del bucle
             if w.duration <= 0:
                 return
-            new = Section.in_seconds("", *sorted(loop))
-            info = S.describe(new) + "  (en segundos: no hay compases)"
+            new = Section.in_seconds("", *self.place(*loop))
+            info = S.describe(new) + f"  ({self._seconds_note()})"
             clash = self.clash_time(new.start, new.end)
         if clash:
             self._warn("No se puede guardar", f"El tramo {S.describe(new)} se cruza con «{clash.name}» ({S.describe(clash)}).\n"
@@ -306,7 +309,7 @@ class SectionsController(QObject):
         secs = self.sections
         if self.chosen in secs:
             self.delete(secs.index(self.chosen))
-        elif self.win.timeline.loop:                         # un bucle libre (Mayús+arrastrar): no hay nada guardado que borrar
+        elif self.win.timeline.loop:                         # un bucle temporal (Mayús+arrastrar): no hay nada guardado que borrar
             self.win._clear_loop()
             self.win.status.setText("Bucle quitado.")
 
@@ -322,20 +325,77 @@ class SectionsController(QObject):
         self.chosen = None
         self._show_chosen()
 
-    # ------------------------------------------------------------------ marcar un bucle con dos clics (PRD 0017)
+    # ------------------------------------------------------------------ el modo de los bucles (PRD 0017, fase 5)
     def has_grid(self) -> bool:
         """¿Hay compases? Las secciones los necesitan, y un análisis donde guardarse."""
         return bool(self.win.analysis) and len(self.edges()) >= 2
 
+    @property
+    def mode(self) -> str:
+        """El modo de los bucles que de verdad se aplica: el que se eligió, y Libre si el vídeo no tiene cuadrícula."""
+        return M.effective(self.choice, self.has_grid())
+
+    def set_mode(self, mode: str) -> None:
+        """Elige el modo de los bucles (desde el selector o el menú) y lo recuerda para todos los vídeos. Solo manda sobre los bucles nuevos:
+        lo que ya está guardado no cambia, y un inicio marcado a medias se queda donde se marcó (cambia dónde se ve)."""
+        self.choice = M.parse(mode)
+        self.win.settings.setValue("loop_mode", self.choice)
+        if self._mark is not None:
+            self.win.timeline.set_pending(self._mark_start(self._mark)[0])
+        self.update_save_state()                         # el texto de guardar el bucle, el botón de marcar y el selector dicen lo del modo nuevo
+
+    def sync_mode_views(self) -> None:
+        """El selector y las entradas del menú enseñan el modo que de verdad se aplica; sin cuadrícula solo se puede elegir Libre."""
+        w = self.win
+        mode, grid = self.mode, self.has_grid()
+        w.loop_mode_panel.show_state(mode, grid)
+        for m, act in getattr(w, "loop_mode_actions", {}).items():            # (el menú se crea después que este controlador)
+            act.setChecked(m == mode)
+            act.setEnabled(grid or m == M.FREE)
+
+    def _beats(self) -> list[float]:
+        """Los pulsos de la cuadrícula que caen dentro del vídeo (la cuadrícula se extiende un compás más allá de cada extremo)."""
+        bt = self._gt().beat_times()
+        if bt is None:
+            return []
+        d = self.win.duration
+        return [float(t) for t in bt if t >= 0.0 and (d <= 0 or t <= d)]
+
+    def place(self, a: float, b: float) -> tuple[float, float]:
+        """Los extremos, en segundos, de un bucle entre las marcas a y b según el modo (la línea de tiempo lo pide mientras se arrastra con Mayús)."""
+        mode = self.mode
+        return M.snap_loop(mode, a, b, self.edges() if mode == M.BARS else {}, self._beats() if mode == M.BEATS else [])
+
+    def _seconds_note(self) -> str:
+        """Cómo se avisa de que el bucle se guardará en segundos (y por qué)."""
+        if not self.has_grid():
+            return "sin compases: en segundos"
+        return "pegado a los pulsos, en segundos" if self.mode == M.BEATS else "en segundos"
+
+    def _mark_start(self, t: float) -> tuple[float, str]:
+        """Dónde queda, según el modo, el inicio de un bucle marcado en `t` (donde se dibuja) y lo que se dice en la barra de estado."""
+        w, mode = self.win, self.mode
+        if mode == M.BARS:
+            edges = self.edges()
+            r = S.bars_between_marks(t, t, edges)
+            if r:
+                return edges[r[0]], f"Bucle: empieza en el compás {r[0]}. Marca el final."
+        elif mode == M.BEATS:
+            at = M.nearest_beat(t, self._beats())
+            if at is not None:
+                return at, f"Bucle: empieza en {w._fmt(at)}, en el pulso más cercano. Marca el final."
+        return t, f"Bucle: empieza en {w._fmt(t)}. Marca el final."
+
+    # ------------------------------------------------------------------ marcar un bucle con dos clics (PRD 0017)
     def can_mark(self) -> tuple[bool, str]:
-        """Con un vídeo abierto se puede marcar: con cuadrícula el bucle son compases y sin ella (o sin análisis) es el tramo entre los dos instantes."""
+        """Con un vídeo abierto se puede marcar: el modo de los bucles decide dónde caen las marcas y cómo se guarda el bucle."""
         if not self.win.video:
             return False, NO_VIDEO
         return True, ""
 
     def mark(self) -> None:
-        """«Marcar bucle»: el primer clic marca el inicio, en el compás más cercano a la línea de reproducción (sin cuadrícula, justo donde está); el
-        segundo marca el final y guarda el bucle como una sección con nombre automático, que queda elegida y se repite."""
+        """«Marcar bucle»: el primer clic marca el inicio, donde lo deja el modo de los bucles respecto a la línea de reproducción; el segundo marca
+        el final y guarda el bucle como una sección con nombre automático, que queda elegida y se repite."""
         ok, why = self.can_mark()
         if not ok:
             self.win.status.setText(why)
@@ -353,23 +413,18 @@ class SectionsController(QObject):
             w._clear_loop()                                  # se suelta lo que se repitiera: hay que poder llegar hasta donde acaba el nuevo
         self.chosen = None
         self._show_chosen()
-        self._mark = t
-        if self.has_grid():
-            edges = self.edges()
-            first = S.bars_between_marks(t, t, edges)[0]
-            w.timeline.set_pending(edges[first])
-            w.status.setText(f"Bucle: empieza en el compás {first}. Marca el final.")
-        else:                                                # sin cuadrícula no hay compás al que pegarse: el inicio queda donde se marcó
-            w.timeline.set_pending(t)
-            w.status.setText(f"Bucle: empieza en {w._fmt(t)}. Marca el final.")
+        self._mark = t                                       # el instante exacto: el modo decide dónde se ve el inicio (y puede cambiar mientras tanto)
+        at, text = self._mark_start(t)
+        w.timeline.set_pending(at)
+        w.status.setText(text)
 
     def _finish_mark(self, t1: float) -> None:
         w = self.win
         t0, self._mark = self._mark, None
         w.timeline.set_pending(None)
-        r = S.bars_between_marks(t0, t1, self.edges()) if self.has_grid() else None
-        if r is None:
-            self._make_loop_in_seconds(t0, t1)
+        r = S.bars_between_marks(t0, t1, self.edges()) if self.mode == M.BARS else None
+        if r is None:                                        # Libre, Pulsos o sin compases: el bucle va entre las dos marcas, pegadas o no según el modo
+            self._make_loop_in_seconds(*self.place(t0, t1))
             return
         clash = self.clash_bars(*r)
         if clash:
@@ -384,7 +439,7 @@ class SectionsController(QObject):
         w.status.setText(f"«{name}»: {S.describe(s)}. Clic derecho sobre el bloque de la franja para cambiarle el nombre.")
 
     def _make_loop_in_seconds(self, t0: float, t1: float) -> None:
-        """Sin cuadrícula no hay compases a los que redondear: el bucle va entre las dos marcas, en segundos, y se guarda como una sección más."""
+        """El bucle va entre las dos marcas, en segundos (ya pegadas a los pulsos si el modo es Pulsos), y se guarda como una sección más."""
         w = self.win
         a, b = sorted((t0, t1))
         if b - a < MIN_LOOP_S:
@@ -424,7 +479,7 @@ class SectionsController(QObject):
 
     def mark_state(self) -> dict:
         """Lo que enseñan los botones de los bucles: si se puede marcar (y qué dice su tooltip: el motivo si no se puede), si el siguiente clic marca el final,
-        y qué haría la papelera (descartar el inicio marcado, borrar la sección elegida o quitar un bucle libre, el de Mayús+arrastrar)."""
+        y qué haría la papelera (descartar el inicio marcado, borrar la sección elegida o quitar un bucle temporal, el de Mayús+arrastrar)."""
         ok, why = self.can_mark()
         pending = self._mark is not None
         if not ok:
@@ -432,7 +487,7 @@ class SectionsController(QObject):
         elif pending:
             tip = END_TIP
         else:
-            tip = START_TIP if self.has_grid() else START_TIP_SECONDS
+            tip = START_TIPS[self.mode]
         chosen = self.chosen if self.chosen in self.sections else None
         if pending:
             can_delete, delete_tip = True, "Descartar el inicio marcado (el bucle no se crea)"
@@ -447,6 +502,7 @@ class SectionsController(QObject):
     def _sync_buttons(self) -> None:
         w = self.win
         w.bucle_panel.show_state(**self.mark_state())
+        self.sync_mode_views()
         ok, _ = self.can_mark()
         w.timeline.set_strip_hint(None if ok else NO_VIDEO_STRIP_HINT)             # None: el texto de siempre
 

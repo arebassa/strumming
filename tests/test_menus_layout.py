@@ -166,7 +166,7 @@ def test_shortcuts_help_is_generated_from_the_menu_actions(tmp_path):
     assert "Acerca de Strumming" not in rows                               # las que no tienen atajo, no
     assert rows["Reproducir / Pausa"] == "Espacio" and rows["Retroceder 5 s"] == "⇧←" and rows["Avanzar 1 s"] == "⌥→"
     assert rows["Retroceder 0,5 s"] == "⌥⇧←"
-    assert "Bucle" in rows                                                 # la sección fija del ratón
+    assert "Bucle temporal" in rows                                                 # la sección fija del ratón
     d = w._shortcuts_dlg
     d.search.setText("bucle"); assert any("Quitar el bucle" in _rows(d) for _ in [0]) and "Salir de Strumming" not in _rows(d)
     d.search.setText("⌥"); r = _rows(d); assert "Avanzar 1 s" in r and "Reproducir / Pausa" not in r

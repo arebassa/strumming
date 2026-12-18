@@ -12,6 +12,7 @@ from tests.test_practice_ui import make
 @pytest.fixture()
 def win(tmp_path):
     w, svc = make(tmp_path)
+    w.sections.set_mode("bars")                                       # estas pruebas son de las secciones en compases: parten del modo Compases (el de entrada es Libre)
     w.names, w.warnings, w.jumps = [], [], []
     sc = w.sections
     sc._ask_name = lambda suggestions, text, title, info: w.names.pop(0) if w.names else None

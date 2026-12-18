@@ -60,6 +60,8 @@ class Timeline(QWidget):
         self._loop: Optional[tuple[float, float]] = None
         self._strum_moved = False
         self._drag = None          # ("strum", idx) | ("loop", t0)
+        self.loop_snap = lambda a, b: (a, b)     # dónde caen los extremos de un bucle de Mayús+arrastrar: lo pone quien conoce el modo de los bucles
+        self._loop_drag = (0.0, 0.0)             # lo arrastrado hasta ahora, sin pegar: decide si fue un arrastre o solo un clic
         self.chords: list[Chord] = []
         self.show_chords = False   # dibujar la fila «Acordes»
         self.edit_chords = False   # y permitir añadir/arrastrar/borrar en ella
@@ -626,6 +628,7 @@ class Timeline(QWidget):
             return
         if e.modifiers() & Qt.ShiftModifier:
             self._drag = ("loop", t)
+            self._loop_drag = (t, t)
             self.loop = (t, t)
             self.update()
             return
@@ -694,7 +697,8 @@ class Timeline(QWidget):
             self.seekRequested.emit(t)
             return
         if kind == "loop":
-            self.loop = (min(v, t), max(v, t))
+            self._loop_drag = (min(v, t), max(v, t))
+            self.loop = self.loop_snap(*self._loop_drag)          # mientras se arrastra ya se ve donde caerá, pegado o no según el modo
         elif kind == "chord":
             if not self._chord_moved:
                 if (e.position() - self._press_pos).manhattanLength() < self.DRAG_MIN_PX:
@@ -721,8 +725,9 @@ class Timeline(QWidget):
         if kind == "seek":
             return
         if kind == "loop":
-            a, b = self.loop
-            self.loop = (a, b) if b - a > 0.15 else None
+            a, b = self._loop_drag                             # lo arrastrado, sin pegar: un clic con temblor no es un bucle aunque se pegue a un pulso
+            if b - a <= 0.15:
+                self.loop = None
             self.loopChanged.emit(self.loop)
         elif kind == "chord":
             if self._chord_moved and self.snap_chords:

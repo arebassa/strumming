@@ -87,6 +87,11 @@ class ZoomRow(QFrame):
         """Pone las herramientas de los bucles de la Práctica (marcar y borrar) en el mismo sitio que las de «Recortar»: cada una solo se ve en su modo."""
         self._lay.insertWidget(self._lay.indexOf(self.btn_loop) + 1, panel)
 
+    def attach_mode(self, panel) -> None:
+        """Pone el selector del modo de los bucles justo tras «Ajustar la vista al bucle», delante de las herramientas de cada modo: así no cambia
+        de sitio al pasar de un modo a otro. Se pone el último, porque cada pieza que se añade queda pegada a ese botón."""
+        self._lay.insertWidget(self._lay.indexOf(self.btn_loop) + 1, panel)
+
     @staticmethod
     def _button(kind, tip, slot):
         b = icon_button(kind, tip); b.setIconSize(QSize(20, 20)); b.setFixedSize(28, 28)

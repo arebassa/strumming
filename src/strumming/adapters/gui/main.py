@@ -52,6 +52,7 @@ from .projects import ProjectsController
 from .recorte import BLOCKED as CUTS_BLOCKED, CutsController
 from .recorte_panel import RecortePanel
 from .bucle_panel import BuclePanel
+from .loop_mode_panel import LoopModePanel
 from .tasks import TaskProgress
 from .export_controller import ExportController
 from .settings_window import SettingsWindow
@@ -168,6 +169,7 @@ class MainWindow(QMainWindow):
         self.sections_panel = SectionsPanel()
         self.recorte_panel = RecortePanel()
         self.bucle_panel = BuclePanel()
+        self.loop_mode_panel = LoopModePanel()          # «Bucles: Libre | Pulsos | Compases», siempre a la vista bajo la línea de tiempo
         self.letra_panel = LetraPanel(int(self.settings.value("letra/per_line", 2)), str(self.settings.value("letra/mode", "en línea")))
         self.practice_panel = PracticePanel(self.settings.value("practice/show_video", True, type=bool),
                                             self.settings.value("practice/count_in", False, type=bool),
@@ -191,6 +193,7 @@ class MainWindow(QMainWindow):
         self.timeline = Timeline()
         self.timeline.seekRequested.connect(self.seek_orig)
         self.timeline.loopChanged.connect(self._loop_changed)
+        self.timeline.loop_snap = self.sections.place            # Mayús+arrastrar se pega a los pulsos o a los compases según el modo de los bucles
         self.timeline.sectionClicked.connect(self.sections.strip_clicked)       # la franja de las secciones: elegir, repetir y menú
         self.timeline.sectionActivated.connect(self.sections.practice)
         self.timeline.sectionMenuRequested.connect(self.sections.show_menu)
@@ -255,6 +258,7 @@ class MainWindow(QMainWindow):
         self.inspector.setVisible(self.btn_panel.isChecked())
         self.zoom_row.attach_cuts(self.recorte_panel)
         self.zoom_row.attach_loops(self.bucle_panel)
+        self.zoom_row.attach_mode(self.loop_mode_panel)           # el último: queda pegado a «Ajustar la vista al bucle», delante de las herramientas
         self._tl_extras = [self.grip, self.zoom_row]          # lo que se oculta con la línea de tiempo
         _tv = self.settings.value("timeline_visible", True)
         self.btn_timeline.setChecked(_tv not in (False, "false", "0", 0))
