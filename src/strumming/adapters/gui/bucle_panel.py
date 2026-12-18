@@ -1,6 +1,6 @@
 """Herramientas de los bucles en la Práctica, en la fila del zoom bajo la línea de tiempo, junto al zoom: «Marcar bucle» (dos clics: el primero marca
-el inicio y el segundo el final y guarda el bucle como una sección) y la papelera (borra el bucle elegido, o descarta un inicio marcado a medias).
-Sin textos explicativos: los nombres salen al pasar el ratón.
+el inicio y el segundo el final, y guarda el bucle como una sección, o lo deja libre si no hay cuadrícula) y la papelera (borra la sección elegida, quita un
+bucle libre o descarta un inicio marcado a medias). Sin textos explicativos: los nombres salen al pasar el ratón.
 
 Es una vista: no conoce las secciones ni el reproductor; la ventana (`sections.py`) le da el estado con `show_state(...)` y recibe sus señales.
 El panel es el grupo de iconos (`ZoomRow.attach_loops` lo coloca); solo se ve en la Práctica."""
@@ -12,8 +12,7 @@ from PySide6.QtWidgets import QHBoxLayout, QWidget
 from . import icons
 from .widgets import icon_button
 
-MARK_START_TIP = "Marcar el inicio del bucle, en el compás más cercano (B)"
-MARK_END_TIP = "Marcar el final del bucle y guardarlo como sección (B)"
+MARK_START_TIP = "Marcar el inicio del bucle (B)"          # hasta que la ventana diga otra cosa
 WAITING_COLOR = "#f0a020"                 # el ámbar del bucle: el botón espera el segundo clic
 
 
@@ -41,9 +40,8 @@ class BuclePanel(QWidget):
     def exposed(self) -> dict:
         return {n: getattr(self, n) for n in self.EXPOSED}
 
-    def show_state(self, *, pending: bool, can_mark: bool, why: str, can_delete: bool, delete_tip: str) -> None:
-        """`pending`: ya hay un inicio marcado (el siguiente clic marca el final). `why`: por qué no se puede marcar, si no se puede."""
-        tip = (MARK_END_TIP if pending else MARK_START_TIP) if can_mark else why
+    def show_state(self, *, pending: bool, can_mark: bool, tip: str, can_delete: bool, delete_tip: str) -> None:
+        """`pending`: ya hay un inicio marcado (el siguiente clic marca el final). `tip`: lo que dice el botón de marcar (el motivo, si no se puede)."""
         self.btn_mark.setEnabled(can_mark)
         self.btn_mark.setToolTip(tip); self.btn_mark.setAccessibleName("Marcar el final del bucle" if pending else "Marcar el inicio del bucle")
         self.btn_mark.setIcon(icons.icon("loop_out", WAITING_COLOR) if pending else icons.icon("loop_in"))

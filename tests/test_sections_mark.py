@@ -3,9 +3,11 @@ un inicio a medias (PRD 0017). Sin pantalla, como las pruebas de las secciones."
 import json
 
 from PySide6.QtCore import QPoint
+from PySide6.QtWidgets import QApplication
 
 from strumming import bootstrap
-from strumming.adapters.gui.sections import NEEDS_GRID
+from strumming.adapters.gui.main import MainWindow
+from strumming.adapters.gui.sections import FREE_STRIP_HINT, NO_VIDEO, NO_VIDEO_STRIP_HINT
 from strumming.domain.models import Section
 from tests.test_sections_ui import bars, loop, secs, win  # noqa: F401  (`win` es un fixture)
 
@@ -100,14 +102,71 @@ def test_other_ways_of_changing_the_loop_discard_a_half_marked_one(win):
     assert w.timeline.pending == e[6] and secs(w) == [("Verso", 1, 2)]
 
 
-def test_without_a_grid_marking_does_nothing_and_says_why(win):
-    w = win
+def no_grid(w):
+    """El vídeo sigue abierto, pero sin cuadrícula: no hay compases a los que redondear ni sección donde guardar."""
     w.analysis.grid = None
     w.timeline.grid = None
     w.timeline.refresh(); w._update_pattern()
-    assert w.sections.can_mark() == (False, NEEDS_GRID)
+    assert not w.sections.has_grid()
+
+
+def test_without_a_grid_two_marks_make_a_free_loop_in_seconds_that_is_not_saved(win):
+    w = win
+    no_grid(w)
+    w._reset_history()
+    assert w.sections.can_mark() == (True, "")
+    mark_at(w, 2.2)
+    assert w.timeline.pending == 2.2 and "libre" in w.status.text() and "0:02.2" in w.status.text()      # el inicio queda donde se marcó, sin redondear
+    w.sections.refresh()
+    assert w.timeline.pending == 2.2                                            # y sobrevive a ponerse al día la franja
+    assert w.timeline.loop is None
     mark_at(w, 5.0)
-    assert w.timeline.pending is None and "cuadrícula" in w.status.text() and secs(w) == []
+    assert w.timeline.loop == (2.2, 5.0) and w.timeline.pending is None         # se repite entre las dos marcas…
+    assert w.jumps[-1] == 2.2 and secs(w) == [] and w.sections.chosen is None   # …desde la primera, y no se guarda como sección
+    assert "libre" in w.status.text() and "0:02.2" in w.status.text() and "0:05.0" in w.status.text()
+    p = w.bucle_panel
+    assert p.btn_delete.isEnabled() and "Quitar el bucle" in p.btn_delete.toolTip()
+    saved = json.loads(bootstrap.services().repository.location(w.video).read_text()) if bootstrap.services().repository.location(w.video).exists() else {}
+    assert not saved.get("sections")                                            # nada que guardar
+
+
+def test_free_marks_work_in_any_order_and_two_marks_in_the_same_instant_make_no_loop(win):
+    w = win
+    no_grid(w)
+    mark_at(w, 5.0); mark_at(w, 2.2)
+    assert w.timeline.loop == (2.2, 5.0)
+    mark_at(w, 8.0)                                                             # el primer clic suelta el bucle de antes
+    assert w.timeline.loop is None and w.timeline.pending == 8.0
+    mark_at(w, 8.05)                                                            # a menos de 0,15 s: como un Mayús+arrastrar demasiado corto
+    assert w.timeline.loop is None and w.timeline.pending is None and "No se creó" in w.status.text()
+
+
+def test_a_video_without_analysis_also_gets_free_loops(win, tmp_path):
+    w = win
+    other = tmp_path / "Otra.mp4"; other.write_bytes(b"x")
+    w._mode_after_open = None
+    w.open_video(other)
+    assert w.analysis is None
+    assert w.bucle_panel.btn_mark.isEnabled() and "libre" in w.bucle_panel.btn_mark.toolTip()
+    mark_at(w, 1.0); mark_at(w, 3.0)
+    assert w.timeline.loop == (1.0, 3.0) and w.analysis is None
+
+
+def test_without_a_video_marking_says_to_open_one():
+    QApplication.instance() or QApplication([])
+    w = MainWindow()
+    assert w.sections.can_mark() == (False, NO_VIDEO)
+    w.sections.mark()
+    assert w.status.text() == NO_VIDEO and w.timeline.pending is None
+    assert not w.bucle_panel.btn_mark.isEnabled() and w.timeline.strip_hint == NO_VIDEO_STRIP_HINT
+    w.close()
+
+
+def test_the_empty_strip_says_what_applies_to_the_video(win):
+    w = win
+    assert w.timeline.strip_hint is None                                        # con cuadrícula: la pista de siempre («Aquí aparecerán tus bucles…»)
+    no_grid(w)
+    assert w.timeline.strip_hint == FREE_STRIP_HINT and "libre" in FREE_STRIP_HINT
 
 
 def test_the_trash_deletes_the_chosen_section_stops_its_loop_and_can_be_undone(win):
@@ -152,13 +211,15 @@ def test_the_strip_chooses_repeats_and_deselects(win):
     assert w.sections.chosen.name == "B" and w.timeline.sec_sel == 1
     a, b = w.timeline.loop
     assert abs(a - e[3]) < 1e-6 and abs(b - e[5]) < 1e-6
-    w.timeline.sectionClicked.emit(-1)                                          # un hueco: se quita la elección, el bucle sigue
-    assert w.sections.chosen is None and w.timeline.sec_sel == -1 and w.timeline.loop is not None
-    w.set_workmode("ver"); w._clear_loop()
+    w.timeline.sectionClicked.emit(-1)                                          # un hueco, en la Práctica: se quita la elección y con ella el bucle (lo elegido es lo que se repite)
+    assert w.sections.chosen is None and w.timeline.sec_sel == -1 and w.timeline.loop is None
+    w.set_workmode("ver")
     w.timeline.sectionClicked.emit(0)                                           # fuera de la Práctica un clic solo elige y va al inicio
     assert w.sections.chosen.name == "A" and w.timeline.loop is None and w.jumps[-1] == round(e[1], 2)
     w.timeline.sectionActivated.emit(1)                                         # el doble clic sí la repite
     assert w.sections.chosen.name == "B" and w.timeline.loop is not None
+    w.timeline.sectionClicked.emit(-1)                                          # fuera de la Práctica un hueco solo quita la elección: el bucle sigue
+    assert w.sections.chosen is None and w.timeline.loop is not None
     w.orig_pos = lambda: e[3] + 0.1                                             # recién empezada «B»
     w.sections.step(-1)                                                         # «anterior» también elige la sección a la que va
     assert w.sections.chosen.name == "A"
@@ -224,4 +285,70 @@ def test_opening_another_video_discards_a_half_marked_loop(win, tmp_path):
     w.open_video(other)
     assert w.workmode == "practica" and w.video == other
     assert w.timeline.pending is None and w.sections._mark is None
-    assert not w.bucle_panel.btn_mark.isEnabled() and "analízalo" in w.bucle_panel.btn_mark.toolTip()     # el vídeo nuevo aún no tiene análisis
+    assert w.bucle_panel.btn_mark.isEnabled() and "libre" in w.bucle_panel.btn_mark.toolTip()     # el vídeo nuevo aún no tiene análisis: se puede marcar, y el bucle es libre
+
+
+def test_the_trash_removes_a_free_loop_without_deleting_sections(win):
+    w = win
+    e, n = bars(w)
+    w.analysis.sections = [Section("Verso", 1, 2)]
+    w.sections.refresh()
+    w.set_workmode("practica")
+    p = w.bucle_panel
+    assert not p.btn_delete.isEnabled()
+    loop(w, e[4] + 0.3, e[5] - 0.2)                                             # Mayús+arrastrar: un bucle libre, sin guardar
+    assert p.btn_delete.isEnabled() and "Quitar el bucle" in p.btn_delete.toolTip()
+    p.btn_delete.click()
+    assert w.timeline.loop is None and secs(w) == [("Verso", 1, 2)] and not p.btn_delete.isEnabled()
+    assert "quitado" in w.status.text()
+
+
+def test_a_free_loop_replaces_the_chosen_section_as_the_selection(win):
+    w = win
+    e, n = bars(w)
+    w.analysis.sections = [Section("Verso", 1, 2)]
+    w.sections.refresh()
+    w.set_workmode("practica")
+    w.sections.choose(0)
+    assert w.sections.chosen is not None and w.timeline.sec_sel == 0
+    loop(w, e[4] + 0.3, e[5] - 0.2)
+    assert w.sections.chosen is None and w.timeline.sec_sel == -1               # lo elegido es ahora el bucle libre
+    assert "Quitar el bucle" in w.bucle_panel.btn_delete.toolTip()
+    w.bucle_panel.btn_delete.click()                                            # y la papelera quita ese bucle, no borra «Verso»
+    assert secs(w) == [("Verso", 1, 2)] and w.timeline.loop is None
+
+
+def test_removing_the_loop_deselects_the_section_that_was_repeating_but_not_one_that_was_only_chosen(win):
+    w = win
+    w.analysis.sections = [Section("Verso", 1, 2), Section("Coro", 4, 5)]
+    w.sections.refresh()
+    w.set_workmode("practica")
+    w.sections.practice(0)                                                      # «Verso» se repite y está elegida
+    assert w.sections.chosen.name == "Verso" and w.timeline.loop is not None
+    w._clear_loop()                                                             # la tecla L, el botón de repetición…
+    assert w.sections.chosen is None and w.timeline.loop is None and w.timeline.sec_sel == -1
+    w.set_workmode("ver")
+    w.sections.choose(1)                                                        # «Coro»: elegida, pero no se repite
+    w._clear_loop()
+    assert w.sections.chosen.name == "Coro"                                     # no era lo que se repetía: sigue elegida
+
+
+def test_a_click_on_the_empty_strip_removes_a_free_loop_in_practice(win):
+    w = win
+    e, n = bars(w)
+    w.set_workmode("practica")
+    loop(w, e[4] + 0.3, e[5] - 0.2)
+    w.timeline.sectionClicked.emit(-1)                                          # la franja vacía de la Práctica: quita lo elegido, que es el bucle
+    assert w.timeline.loop is None and not w.bucle_panel.btn_delete.isEnabled()
+
+
+def test_a_free_loop_made_in_practice_restarts_the_ramp(win):
+    w = win
+    no_grid(w)
+    w.set_workmode("practica")
+    restarted = []
+    w.practice.restart_ramp = lambda: restarted.append(1)
+    mark_at(w, 2.2)
+    assert not restarted
+    mark_at(w, 5.0)
+    assert restarted == [1]                                                     # como con una sección: un bucle nuevo, la subida vuelve a su primer escalón

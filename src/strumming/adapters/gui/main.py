@@ -281,6 +281,7 @@ class MainWindow(QMainWindow):
             self.set_workmode("ver", remember=False)                # sin vídeo no se puede hacer nada: se enseña «Ver»…
             self._mode_after_open = m                               # …y al abrir el primero se vuelve al último modo usado
         self.cutter.apply_lock()                                    # sin vídeo, los modos y exportar están desactivados
+        self.sections.update_save_state()                           # y los botones de los bucles y la franja vacía lo dicen (sin vídeo no se puede marcar)
         if video:
             self.open_video(video)
 
@@ -1611,12 +1612,13 @@ class MainWindow(QMainWindow):
             self.seek_orig(nxt)
 
     def _loop_changed(self, loop):
-        self.sections.cancel_mark()                            # otro bucle a mano: el inicio marcado a medias se descarta
+        self.sections.loop_replaced()                          # otro bucle a mano: el inicio marcado a medias se descarta y ninguna sección sigue elegida
         self.sections.update_save_state()
         self.practice.loop_changed()                           # (el bucle ya se ve en la línea de tiempo y en el botón de repetir)
 
     def _clear_loop(self):
         self.sections.cancel_mark()
+        self.sections.release_chosen_loop()                    # si lo que se repetía era la sección elegida, ya no lo está
         self.timeline.loop = None
         self.timeline.update()
         self._update_repeat_ui()

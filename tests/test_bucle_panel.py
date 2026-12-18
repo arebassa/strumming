@@ -72,18 +72,19 @@ def test_choosing_a_block_in_the_strip_turns_the_trash_on(win):
     assert secs(w) == [("Coro", 4, 5)]
 
 
-def test_without_a_video_or_a_grid_the_mark_button_is_off_and_says_why(win):
+def test_without_a_video_the_buttons_are_off_and_without_a_grid_the_mark_button_says_the_loop_is_free(win):
     QApplication.instance() or QApplication([])
     fresh = MainWindow()                                                        # sin vídeo
     assert not fresh.bucle_panel.btn_mark.isEnabled() and not fresh.bucle_panel.btn_delete.isEnabled()
+    assert "Abre un vídeo" in fresh.bucle_panel.btn_mark.toolTip()
     fresh.close()
     w = win
     w.set_workmode("practica")
-    assert w.bucle_panel.btn_mark.isEnabled()
+    assert w.bucle_panel.btn_mark.isEnabled() and "compás más cercano" in w.bucle_panel.btn_mark.toolTip()
     w.analysis.grid = None
     w.timeline.grid = None
     w.timeline.refresh(); w._update_pattern()
-    assert not w.bucle_panel.btn_mark.isEnabled() and "cuadrícula" in w.bucle_panel.btn_mark.toolTip()
+    assert w.bucle_panel.btn_mark.isEnabled() and "libre" in w.bucle_panel.btn_mark.toolTip()      # sin cuadrícula se puede marcar: el bucle es libre
 
 
 def test_the_b_key_and_the_menu_entry_work_only_in_practice(win):

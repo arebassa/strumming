@@ -48,6 +48,7 @@ class Timeline(QWidget):
         self.cur_section = -1
         self.sec_sel = -1           # la sección elegida en la franja (borde amarillo); -1: ninguna
         self.sections_always = False    # enseñar la franja aunque aún no haya secciones (en la Práctica, donde se marcan los bucles)
+        self.strip_hint = None          # lo que dice la franja vacía (None: EMPTY_STRIP_HINT); lo pone quien sabe si se pueden marcar bucles
         self.pending: Optional[float] = None    # inicio (s) de un bucle a medio marcar: se dibuja como un bloque que crece hasta la línea de reproducción
         self.cuts = None            # `CutList` del recorte (solo se enseña en el modo «Recortar»)
         self.cut_sel = None         # ('seg', i) o ('div', i): lo elegido en la franja del recorte
@@ -111,6 +112,11 @@ class Timeline(QWidget):
         """La sección elegida de la franja (la del borde amarillo, la que borra la papelera); -1 quita la elección."""
         if i != self.sec_sel:
             self.sec_sel = i
+            self.update()
+
+    def set_strip_hint(self, text) -> None:
+        if text != self.strip_hint:
+            self.strip_hint = text
             self.update()
 
     def set_sections_always(self, on: bool) -> None:
@@ -506,7 +512,7 @@ class Timeline(QWidget):
         if not self.sections and self.pending is None:       # franja vacía (en la Práctica): una pista tenue de para qué sirve
             f2 = QFont(self.font()); f2.setPointSize(9); f2.setItalic(True); p.setFont(f2)
             p.setPen(QColor(150, 154, 163, 150 if dark else 200))
-            p.drawText(QRectF(6, 2, w - 12, SEC_H - 5), Qt.AlignVCenter | Qt.AlignLeft, self.EMPTY_STRIP_HINT)
+            p.drawText(QRectF(6, 2, w - 12, SEC_H - 5), Qt.AlignVCenter | Qt.AlignLeft, self.strip_hint or self.EMPTY_STRIP_HINT)
             p.setFont(f)
         for i, (t0, t1, name, slot) in enumerate(self.sections):
             x0, x1 = self._x(t0), self._x(t1)

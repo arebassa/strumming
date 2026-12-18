@@ -16,6 +16,16 @@ from .sections_panel import section_color
 from .widgets import hbox
 
 NEEDS_GRID = "Las secciones necesitan una cuadrícula (compases): calcúlala en el modo Rasgueos."
+NO_VIDEO = "Abre un vídeo primero."
+MIN_FREE_LOOP_S = 0.15           # como Mayús+arrastrar: un bucle más corto que esto no se crea
+# lo que dicen el botón «Marcar bucle», la papelera y la franja vacía según el momento
+START_TIP = "Marcar el inicio del bucle, en el compás más cercano (B)"
+END_TIP = "Marcar el final del bucle y guardarlo como sección (B)"
+FREE_START_TIP = "Marcar el inicio del bucle (B). Sin cuadrícula (compases) el bucle es libre y no se guarda"
+FREE_END_TIP = "Marcar el final del bucle (B)"
+NOTHING_TO_DELETE_TIP = "Nada que borrar: elige un bucle en la franja de la línea de tiempo"
+FREE_STRIP_HINT = "Sin cuadrícula (compases) el bucle es libre y no se guarda: márcalo con el botón «Marcar bucle» de abajo o con la tecla B"
+NO_VIDEO_STRIP_HINT = "Abre un vídeo para marcar bucles"
 
 
 class SectionsController(QObject):
@@ -73,8 +83,8 @@ class SectionsController(QObject):
             self.chosen = None
         self._show_chosen()
         if self._mark is not None:                       # un cambio de cuadrícula mueve el borde de compás donde se ve el inicio marcado
-            r = S.bars_between_marks(self._mark, self._mark, edges)
-            w.timeline.set_pending(edges[r[0]] if r else None)
+            r = S.bars_between_marks(self._mark, self._mark, edges) if self.has_grid() else None
+            w.timeline.set_pending(edges[r[0]] if r else self._mark)         # (sin cuadrícula, donde se marcó)
         self.highlight(w.orig_pos(), force=True)
         self.update_save_state()
 
@@ -87,6 +97,11 @@ class SectionsController(QObject):
         self.win.timeline.set_current_section(self.sections.index(cur) if cur in self.sections else -1)
 
     def update_save_state(self) -> None:
+        """El bucle cambió: se ponen al día el botón de guardarlo como sección y los botones de los bucles."""
+        self._update_save_panel()
+        self._sync_buttons()
+
+    def _update_save_panel(self) -> None:
         w = self.win
         if not w.analysis:
             self.panel.set_save_state(False, "")
@@ -157,6 +172,8 @@ class SectionsController(QObject):
     def strip_clicked(self, i: int) -> None:
         """Clic en la franja de la línea de tiempo: un bloque se elige como en la lista; un hueco quita la elección."""
         if i < 0:
+            if self.win.workmode == "practica" and self.win.timeline.loop:
+                self.win._clear_loop()                       # en la Práctica el bucle es lo elegido: un clic en la franja vacía lo quita
             self.chosen = None
             self._show_chosen()
         else:
@@ -240,14 +257,31 @@ class SectionsController(QObject):
         secs = self.sections
         if self.chosen in secs:
             self.delete(secs.index(self.chosen))
+        elif self.win.timeline.loop:                         # un bucle libre (Mayús+arrastrar, o marcado sin cuadrícula): no hay nada guardado que borrar
+            self.win._clear_loop()
+            self.win.status.setText("Bucle quitado.")
+
+    def release_chosen_loop(self) -> None:
+        """Se va a quitar el bucle: si lo que se repetía era la sección elegida, deja de estar elegida."""
+        if self.chosen is not None and self._is_loop(self.chosen):
+            self.chosen = None
+            self._show_chosen()
+
+    def loop_replaced(self) -> None:
+        """Otro bucle a mano (Mayús+arrastrar): el inicio marcado a medias se descarta y ninguna sección sigue elegida (lo elegido es el bucle nuevo)."""
+        self.cancel_mark()
+        self.chosen = None
+        self._show_chosen()
 
     # ------------------------------------------------------------------ marcar un bucle con dos clics (PRD 0017)
+    def has_grid(self) -> bool:
+        """¿Hay compases? Las secciones los necesitan, y un análisis donde guardarse."""
+        return bool(self.win.analysis) and len(self.edges()) >= 2
+
     def can_mark(self) -> tuple[bool, str]:
-        w = self.win
-        if not (w.video and w.analysis):
-            return False, "Abre un vídeo y analízalo primero."
-        if len(self.edges()) < 2:
-            return False, NEEDS_GRID
+        """Con un vídeo abierto se puede marcar: con cuadrícula el bucle es una sección y sin ella (o sin análisis) es un bucle libre."""
+        if not self.win.video:
+            return False, NO_VIDEO
         return True, ""
 
     def mark(self) -> None:
@@ -270,19 +304,23 @@ class SectionsController(QObject):
             w._clear_loop()                                  # se suelta lo que se repitiera: hay que poder llegar hasta donde acaba el nuevo
         self.chosen = None
         self._show_chosen()
-        edges = self.edges()
-        first = S.bars_between_marks(t, t, edges)[0]
         self._mark = t
-        w.timeline.set_pending(edges[first])
-        w.status.setText(f"Bucle: empieza en el compás {first}. Marca el final.")
+        if self.has_grid():
+            edges = self.edges()
+            first = S.bars_between_marks(t, t, edges)[0]
+            w.timeline.set_pending(edges[first])
+            w.status.setText(f"Bucle: empieza en el compás {first}. Marca el final.")
+        else:                                                # sin cuadrícula el bucle es libre: el inicio queda donde se marcó
+            w.timeline.set_pending(t)
+            w.status.setText(f"Bucle libre: empieza en {w._fmt(t)}. Marca el final.")
 
     def _finish_mark(self, t1: float) -> None:
         w = self.win
         t0, self._mark = self._mark, None
         w.timeline.set_pending(None)
-        r = S.bars_between_marks(t0, t1, self.edges())
+        r = S.bars_between_marks(t0, t1, self.edges()) if self.has_grid() else None
         if r is None:
-            w.status.setText(NEEDS_GRID)
+            self._make_free_loop(t0, t1)
             return
         clash = S.overlapping(w.analysis.sections, *r)
         if clash:
@@ -296,6 +334,22 @@ class SectionsController(QObject):
         self._go(s, loop=True)                               # queda elegida, se repite y vuelve a su inicio
         w.status.setText(f"«{name}»: {S.describe(s)}. Clic derecho sobre el bloque de la franja para cambiarle el nombre.")
 
+    def _make_free_loop(self, t0: float, t1: float) -> None:
+        """Sin cuadrícula no hay compases a los que redondear ni sección donde guardar: el bucle queda libre, entre las dos marcas, y se repite."""
+        w = self.win
+        a, b = sorted((t0, t1))
+        if b - a < MIN_FREE_LOOP_S:
+            w.status.setText("No se creó el bucle: las dos marcas están en el mismo instante.")
+            return
+        w.timeline.loop = (a, b)
+        w.timeline.update(); w._update_repeat_ui(); w.practice.loop_changed()
+        if w.practice.active:
+            w.practice.restart_ramp()                        # un bucle nuevo: la subida vuelve a su primer escalón
+        self.update_save_state()
+        w.seek_orig(a)
+        w.timeline.resume_follow()
+        w.status.setText(f"Bucle libre de {w._fmt(a)} a {w._fmt(b)}. Sin cuadrícula (compases) no se guarda como sección.")
+
     def cancel_mark(self) -> None:
         """Descarta el inicio marcado, si lo hay: otro bucle, otro modo o vídeo, o la papelera."""
         if self._mark is None:
@@ -305,20 +359,33 @@ class SectionsController(QObject):
         self._sync_buttons()
 
     def mark_state(self) -> dict:
-        """Lo que enseñan los botones de los bucles: si se puede marcar (y si no, por qué), si el siguiente clic marca el final, y qué haría la papelera."""
+        """Lo que enseñan los botones de los bucles: si se puede marcar (y qué dice su tooltip: el motivo si no se puede), si el siguiente clic marca el final,
+        y qué haría la papelera (descartar el inicio marcado, borrar la sección elegida o quitar un bucle libre)."""
         ok, why = self.can_mark()
         pending = self._mark is not None
+        grid = self.has_grid()
+        if not ok:
+            tip = why
+        elif pending:
+            tip = END_TIP if grid else FREE_END_TIP
+        else:
+            tip = START_TIP if grid else FREE_START_TIP
         chosen = self.chosen if self.chosen in self.sections else None
         if pending:
-            can_delete, tip = True, "Descartar el inicio marcado (el bucle no se crea)"
+            can_delete, delete_tip = True, "Descartar el inicio marcado (el bucle no se crea)"
         elif chosen is not None:
-            can_delete, tip = True, f"Borrar «{chosen.name}» (⌘Z la recupera)"
+            can_delete, delete_tip = True, f"Borrar «{chosen.name}» (⌘Z la recupera)"
+        elif self.win.timeline.loop:
+            can_delete, delete_tip = True, "Quitar el bucle (L)"
         else:
-            can_delete, tip = False, "Borrar el bucle elegido (elígelo antes en la franja de la línea de tiempo)"
-        return {"pending": pending, "can_mark": ok, "why": why, "can_delete": can_delete, "delete_tip": tip}
+            can_delete, delete_tip = False, NOTHING_TO_DELETE_TIP
+        return {"pending": pending, "can_mark": ok, "tip": tip, "can_delete": can_delete, "delete_tip": delete_tip}
 
     def _sync_buttons(self) -> None:
-        self.win.bucle_panel.show_state(**self.mark_state())
+        w = self.win
+        w.bucle_panel.show_state(**self.mark_state())
+        ok, _ = self.can_mark()
+        w.timeline.set_strip_hint(None if ok and self.has_grid() else (FREE_STRIP_HINT if ok else NO_VIDEO_STRIP_HINT))     # None: el texto de siempre
 
     # ------------------------------------------------------------------ menú de la franja (clic derecho)
     def build_menu(self, i: int) -> Optional[QMenu]:
