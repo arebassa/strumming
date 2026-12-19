@@ -49,6 +49,10 @@ _Avoid_: Escala (es la lista de notas del modo; la tonalidad dice además cuál 
 El lugar que ocupa un acorde en la escala de la tonalidad (la de su propio modo), escrito con números romanos: mayúscula si el acorde es mayor, minúscula si es menor (La menor: i, ii°, III, iv, v, VI, VII7; Sol mixolidio: I, VII, IV). Un ♭ o un ♯ delante marca un acorde cuya raíz no es de la escala. Se calcula con el nombre del acorde y la tonalidad; no se guarda. Un acorde sin nombre, `N.C.` o con un nombre que la app no entiende no tiene grado.
 _Avoid_: Nashville o «número de acorde», Función (armónica)
 
+**Plantilla del cuadro**:
+El texto, con etiquetas entre llaves (`{current}`, `{grade}`, `{next}`, `{next_grade}`, `{in}`) y texto propio en medio, que dice qué se escribe en el cuadro de acordes de la superposición: `{current}->{next} // {grade}` se escribe «Am->F // vi». Cada línea es una línea del cuadro (la primera grande, las demás pequeñas); una línea cuyas etiquetas no tienen valor no se escribe, y si no queda nada se escribe el nombre del acorde. Es un ajuste de la superposición (no de la canción); por defecto es solo el nombre del acorde.
+_Avoid_: Formato, Máscara, Tags
+
 **Sección**:
 Tramo de la canción con un nombre que pone la persona (Intro, Verso, Estribillo…). Se crea a mano a partir de un bucle y es **de compases** (un intervalo de compases consecutivos, anclada a ellos: si cambia la cuadrícula, se mueve con ella) o **en segundos** (entre dos instantes, sin depender de ninguna cuadrícula; no tiene compases, así que la Letra no la ofrece). Lo decide el Modo de los bucles con el que se marcó: *Compases* da una sección de compases; *Libre* y *Pulsos*, una en segundos. Un bucle marcado en la Práctica con «Marcar bucle» ya nace como sección, con el nombre provisional «Bucle 1», «Bucle 2»… que la persona cambia cuando quiere. Cada aparición es una sección distinta: el nombre se puede repetir (varios «Estribillo»), no puede cruzarse con otra y puede haber huecos sin sección. Se puede ir a su inicio, saltar a la anterior o la siguiente y convertirla en bucle.
 _Avoid_: Parte, segmento, bloque, tramo de acorde
@@ -87,7 +91,7 @@ Cada posición de la cuadrícula dentro de un compás: pulsos por compás × sub
 _Avoid_: Slot
 
 **Superposición**:
-Lo que se dibuja encima del vídeo: el metrónomo visual (compás y pulso), el cuadro de acordes (con su destello y el acorde siguiente, o todos los acordes del compás con el actual destacado) y la etiqueta de velocidad (p. ej. «60 %», solo cuando no es la normal). Se ve en pantalla y en el vídeo exportado, con el mismo dibujo. Los tres elementos tienen los mismos ajustes (mostrar, posición, aspecto y detalles; el destello, salvo la velocidad), cada uno los suyos; se arrastran con el ratón sobre el vídeo.
+Lo que se dibuja encima del vídeo: el metrónomo visual (compás y pulso), el cuadro de acordes (con su destello y el acorde siguiente, o todos los acordes del compás con el actual destacado; lo que escribe lo dice su plantilla) y la etiqueta de velocidad (p. ej. «60 %», solo cuando no es la normal). Se ve en pantalla y en el vídeo exportado, con el mismo dibujo. Los tres elementos tienen los mismos ajustes (mostrar, posición, aspecto y detalles; el destello, salvo la velocidad), cada uno los suyos; se arrastran con el ratón sobre el vídeo.
 _Avoid_: Capa, overlay, HUD
 
 **Zoom del vídeo**:

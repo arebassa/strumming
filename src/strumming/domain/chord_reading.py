@@ -20,6 +20,13 @@ class ChordInfo:
     bar: Optional[list] = None      # acordes del compás: [(etiqueta, inicio 0..1, fin 0..1, "past"|"now"|"next")]
     bar_progress: float = 0.0       # 0..1: por dónde va el compás
     bar_beats: int = 4
+    degree: Optional[str] = None    # grado del acorde actual en la tonalidad ("vi"); None si no hay tonalidad o el acorde no tiene grado
+    next_degree: Optional[str] = None
+    bar_degrees: Optional[list] = None    # los grados de los acordes de `bar`, en el mismo orden (None donde no hay)
+
+    def values(self) -> dict:
+        """Lo que vale cada etiqueta de la plantilla del cuadro de acordes (`domain/chord_template`); None = sin valor."""
+        return {"current": self.label, "grade": self.degree, "next": self.next_label, "next_grade": self.next_degree, "in": self.next_in}
 
 
 def song_start(a: Optional[Analysis]) -> float:

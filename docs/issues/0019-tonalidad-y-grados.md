@@ -1,15 +1,17 @@
-# Fases (tracer bullets) del PRD 0019 — Tonalidad y grados
+# Fases (tracer bullets) del PRD 0019 — Tonalidad y grados, y la plantilla del cuadro de acordes
 
 Estado a 2026-12-19: en curso en la rama `tonalidad-y-grados`, sin fusionar ni publicar.
-Padre: `docs/prd/0019-tonalidad-y-grados.md`. Vocabulario: `CONTEXT.md` (Tonalidad, Grado, Tramo de acorde, Superposición, Ajustes). Archivo local (`README.md`).
+Padre: `docs/prd/0019-tonalidad-y-grados.md`. Vocabulario: `CONTEXT.md` (Tonalidad, Grado, Plantilla del cuadro, Tramo de acorde, Superposición, Ajustes). Archivo local (`README.md`).
 HITL = necesita que una persona lo juzgue; se deja implementado pero **sin validar a ojo** hasta que lo vea.
+Las fases eran cuatro; al pedir la plantilla del texto del cuadro (que sirve también sin tonalidad) pasó a ser la fase 2 y las demás se corrieron.
 
 | # | Fase | Tipo | Bloqueada por | Historias | Estado |
 |---|------|------|---------------|-----------|--------|
-| 1 | El grado de un acorde (dominio puro: nombres de acorde, siete modos, grados) | AFK | — | 7–13, 28 | Hecha y probada |
-| 2 | Fijar la tonalidad y ver el grado en el cuadro de acordes | HITL | 1 | 1–6, 14, 19, 22–24, 27, 29–31 | Pendiente |
-| 3 | La app propone la tonalidad | HITL | 1, 2 | 15–20, 25, 26 | Pendiente |
-| 4 | La lista de acordes con su grado, diagnóstico y documentación | AFK | 1–3 | 21, 32 | Pendiente |
+| 1 | El grado de un acorde (dominio puro: nombres de acorde, siete modos, grados) | AFK | — | 16–21, 23 | Hecha y probada |
+| 2 | La plantilla del texto del cuadro de acordes | HITL | — | 1–14 | Hecha y probada. **Sin validar a ojo** |
+| 3 | Fijar la tonalidad y ver el grado en el cuadro de acordes | HITL | 1, 2 | 15, 22, 24–29 | Pendiente |
+| 4 | La app propone la tonalidad | HITL | 1, 3 | 30–37 | Pendiente |
+| 5 | La lista de acordes con su grado, diagnóstico y documentación | AFK | 1–4 | 38, 39 | Pendiente |
 
 ---
 
@@ -35,36 +37,63 @@ None - can start immediately.
 
 ---
 
-## 2. Fijar la tonalidad y ver el grado en el cuadro de acordes
+## 2. La plantilla del texto del cuadro de acordes
 
 ### Parent
 `docs/prd/0019-tonalidad-y-grados.md`
 
 ### What to build
-El camino completo de punta a punta, con la tonalidad puesta a mano: el campo opcional de la canción (se guarda, se reabre, sobrevive a reanalizar, se deshace y vuelve con las versiones anteriores), la página «Tonalidad» de «Ajustes» con la tónica y el modo (y la entrada de menú «Ajustes de la tonalidad…»), el ajuste «Nombre / Nombre y grado / Solo el grado» en la pestaña «Acordes» de la superposición, y el cuadro de acordes dibujando el grado del acorde actual, del siguiente y de la fila del compás, en pantalla y en el vídeo exportado.
+Que la persona escriba lo que dice el cuadro de acordes de la superposición con una plantilla de texto con etiquetas entre llaves (`{current}`, `{grade}`, `{next}`, `{next_grade}`, `{in}`) y texto suyo en medio, por ejemplo `{current}->{next} // {grade}`. Sirve sin tonalidad (el grado queda vacío hasta la fase 3): el motor de la plantilla (dominio puro), el ajuste global de la superposición con su valor inicial `{current}`, el dibujo con una línea grande y las demás pequeñas (también en la fila de los acordes del compás y en el vídeo exportado) y la caja de texto con las etiquetas listadas, el aviso de errata y los ejemplos de un clic en la página «Acordes» de los ajustes de la superposición.
 
 ### Acceptance criteria
-- [ ] `Analysis.key` se guarda en el `.strum.json` y se vuelve a leer igual; un archivo sin el campo abre sin tonalidad; una tónica o un modo desconocidos se ignoran; el campo viaja con las versiones anteriores y con «Nuevo» sobre el mismo vídeo cuando procede, y reanalizar el vídeo (fusión) lo conserva.
-- [ ] Deshacer y rehacer (⌘Z) restauran la tonalidad; cambiarla guarda la canción.
-- [ ] La información del cuadro de acordes lleva el grado del acorde actual, del siguiente y de los de la fila del compás con la tonalidad fijada, y va vacía sin tonalidad o sin grado; con el ajuste en «Nombre» el dibujo es exactamente el de antes.
-- [ ] Con «Nombre y grado» el cuadro (con `QImage`) es más alto y dibuja el nombre y debajo el grado; con «Solo el grado» no dibuja el nombre y sí el grado; un acorde sin grado dibuja su nombre en los tres casos; en el «→ siguiente» el grado va entre paréntesis (o sustituye al nombre) y en la fila del compás cada acorde lleva el suyo.
-- [ ] El ajuste vive en `OverlayConfig` (se guarda con los demás, un valor desconocido vuelve a «Nombre», «Restablecer» lo devuelve a «Nombre»), sale en la pestaña «Acordes» del diálogo y de «Ajustes», y el ejemplo tenue de la superposición refleja lo elegido.
-- [ ] La exportación con la superposición dibuja el mismo grado que la pantalla (el estado por fotograma lo calcula la misma función).
-- [ ] La página «Tonalidad» de «Ajustes» muestra la tónica y el modo vigentes, elegir otra los fija y repinta el cuadro al instante; la entrada «Ajustes de la tonalidad…» del menú Visualización abre la ventana en esa página; los menús siguen con atajos únicos y la ayuda no se rompe.
-- [ ] Con la ventana sin análisis la página no da errores (campos desactivados y una explicación).
+- [x] Las etiquetas (`current`, `grade`, `next`, `next_grade`, `in`, con cualquier capitalización) se sustituyen y el texto de en medio se conserva; `{current}->{next} // {grade}` se escribe «Am->F // vi».
+- [x] Cada línea de la plantilla es una línea del cuadro; las líneas en blanco no cuentan y se quitan los espacios de los extremos.
+- [x] Una línea con etiquetas de las que ninguna tiene valor no se escribe; una línea sin etiquetas se escribe siempre; con varias etiquetas basta una con valor.
+- [x] Si no queda nada que escribir (plantilla vacía, `{grade}` sin grado), se escribe el nombre del acorde.
+- [x] Las etiquetas que no existen, las llaves sueltas, vacías o con espacios y los valores que parecen etiquetas se escriben tal cual; la página avisa de las que no existen.
+- [x] Con la plantilla inicial `{current}` el cuadro se dibuja idéntico, píxel a píxel, al de antes en las combinaciones de ajustes y datos de referencia (comprobado contra el código anterior; la comprobación no va al repositorio).
+- [x] La primera línea va grande y las demás pequeñas debajo (se mide en las franjas de tinta); la caja es tan alta como las líneas que lleva y tan ancha como la más ancha; la línea del acorde siguiente (la casilla de siempre) va después de las de la plantilla.
+- [x] En la fila de todos los acordes del compás cada acorde usa la primera línea con su propio acorde y grado (sin las etiquetas del siguiente); las demás líneas van debajo de la fila; con un solo acorde en el compás se dibuja como siempre.
+- [x] El vídeo exportado con la superposición dibuja la plantilla con los mismos bytes que la pantalla.
+- [x] La plantilla se guarda con los demás ajustes de la superposición, «Restablecer» la devuelve a `{current}`, se ve el resultado al escribir y el ejemplo tenue del cuadro la usa.
+- [x] La página «Acordes» tiene la caja de varias líneas (que no pierde el cursor al recargar y no pisa los demás ajustes), la lista de etiquetas, el aviso y los ejemplos **Nombre**, **Nombre y grado**, **Solo el grado** y **Con el siguiente** como enlaces de un clic.
+- [x] Pruebas de dominio con tablas de casos; las del dibujo, la exportación y la página, sin pantalla; mutaciones sobre el motor y el dibujo: lo que sobrevive se explica (son equivalentes).
 
 ### Blocked by
-- Fase 1.
+None - can start immediately.
 
 ---
 
-## 3. La app propone la tonalidad
+## 3. Fijar la tonalidad y ver el grado en el cuadro de acordes
 
 ### Parent
 `docs/prd/0019-tonalidad-y-grados.md`
 
 ### What to build
-La propuesta: a partir de los acordes con nombre y su duración, la tonalidad más probable y las que casi empatan, calculada al abrir y al cambiar los acordes (con caché), y que es la tonalidad vigente mientras la persona no haya fijado ninguna. La página «Tonalidad» enseña «La app propone: …», las que «también encajan» como botones de un clic y «Volver a la propuesta».
+El camino completo de punta a punta, con la tonalidad puesta a mano: el campo opcional de la canción (se guarda, se reabre, sobrevive a reanalizar, se deshace y vuelve con las versiones anteriores), la página «Tonalidad» de «Ajustes» con la tónica y el modo (y la entrada de menú «Ajustes de la tonalidad…»), y el cuadro de acordes con el grado del acorde actual, del siguiente y de la fila del compás (las etiquetas `{grade}` y `{next_grade}` de la plantilla), en pantalla y en el vídeo exportado.
+
+### Acceptance criteria
+- [ ] `Analysis.key` se guarda en el `.strum.json` y se vuelve a leer igual; un archivo sin el campo abre sin tonalidad; una tónica o un modo desconocidos se ignoran; el campo viaja con las versiones anteriores, y reanalizar el vídeo (con o sin conservar lo manual) lo conserva.
+- [ ] Deshacer y rehacer (⌘Z) restauran la tonalidad; cambiarla guarda la canción.
+- [ ] La información del cuadro de acordes lleva el grado del acorde actual, del siguiente y de los de la fila del compás con la tonalidad fijada, y va vacía sin tonalidad o sin grado; la plantilla los escribe con `{grade}` y `{next_grade}`.
+- [ ] Un acorde sin grado (sin nombre, `N.C.`, nombre que no se lee) no da error: su línea con solo `{grade}` no se escribe y se escribe el nombre.
+- [ ] La exportación con la superposición dibuja el mismo grado que la pantalla (el estado por fotograma lo calcula la misma función).
+- [ ] La página «Tonalidad» de «Ajustes» muestra la tónica y el modo vigentes, elegir otra los fija y repinta el cuadro al instante; la entrada «Ajustes de la tonalidad…» del menú Visualización abre la ventana en esa página; los menús siguen con atajos únicos y la ayuda no se rompe.
+- [ ] Al nombrar, renombrar o mover acordes, el grado del cuadro se actualiza al instante.
+- [ ] Con la ventana sin análisis la página no da errores (campos desactivados y una explicación).
+
+### Blocked by
+- Fases 1 y 2.
+
+---
+
+## 4. La app propone la tonalidad
+
+### Parent
+`docs/prd/0019-tonalidad-y-grados.md`
+
+### What to build
+La propuesta: a partir de los acordes con nombre y su duración, la tonalidad más probable y las que casi empatan, calculada al abrir y al cambiar los acordes (con caché), y que es la tonalidad vigente mientras la persona no haya fijado ninguna. La página «Tonalidad» enseña «La app propone: …», las que «también encajan» como enlaces de un clic y «Volver a la propuesta».
 
 ### Acceptance criteria
 - [ ] Con acordes con nombre, la propuesta es la esperada para progresiones típicas: I–IV–V en mayor, i–VII–VI–V en menor, un vamp mixolidio (I–♭VII–IV) y uno dórico (i–IV), y la que tiene la tónica en el primer y el último acorde y en más tiempo gana a su relativa; la grafía de la tónica es la de su acorde en la canción.
@@ -76,11 +105,11 @@ La propuesta: a partir de los acordes con nombre y su duración, la tonalidad m�
 - [ ] Sin análisis o sin acordes con nombre, la página lo explica y no da errores.
 
 ### Blocked by
-- Fases 1 y 2.
+- Fases 1 y 3.
 
 ---
 
-## 4. La lista de acordes con su grado, diagnóstico y documentación
+## 5. La lista de acordes con su grado, diagnóstico y documentación
 
 ### Parent
 `docs/prd/0019-tonalidad-y-grados.md`
@@ -91,9 +120,9 @@ Lo que falta para poder comprobar y explicar la tonalidad: la lista de los acord
 ### Acceptance criteria
 - [ ] La página «Tonalidad» lista los acordes distintos de la canción con su grado, y la lista se actualiza al elegir otra tonalidad y al cambiar los acordes; un acorde sin grado muestra un guion.
 - [ ] El diagnóstico incluye la tonalidad vigente («G mayor») y su origen («propuesta» o «fijada»), y «ninguna» si no hay.
-- [ ] README: una sección «Tonalidad y grados» (qué es, dónde se elige, el ajuste del cuadro, cómo se corrige); `changes.log`: «Sin publicar → Añadido»; PRD y fases pasan a «implementado en la rama».
-- [ ] Los PRD 0002, 0010 y 0011 apuntan a este en sus líneas de «fuera de alcance» sobre grados, tonalidad y transposición.
+- [ ] README: una sección «Tonalidad y grados» (qué es, dónde se elige, cómo se corrige) y otra de la plantilla del cuadro de acordes (etiquetas, líneas, ejemplos); `changes.log`: «Sin publicar → Añadido»; PRD y fases pasan a «implementado en la rama».
+- [ ] Los PRD 0002, 0010 y 0011 apuntan a este en sus líneas de «fuera de alcance» sobre grados, tonalidad y transposición (ya hecho al abrir la rama).
 - [ ] La suite completa y las pruebas de mutación sobre el dominio nuevo pasan; lo que sobreviva se explica.
 
 ### Blocked by
-- Fases 1–3.
+- Fases 1–4.
