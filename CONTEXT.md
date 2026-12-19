@@ -181,3 +181,11 @@ _Avoid_: Diana, medidor
 **Línea de la toma**:
 La línea de tiempo del modo **Pulso**: toda la **Toma** de un vistazo, con un punto por rasgueo según su **Desvío**, la mediana cada pocos segundos y una raya con el BPM en cada cambio de **Escalón**. Crece mientras se toca y, al revisar, lleva el cursor y la selección.
 _Avoid_: Historial
+
+**Huecos del compás**:
+La otra vista del modo **Pulso**: una columna por hueco del compás (1, y, 2, y…) con el **Desvío** de cada compás tocado y la media de cada hueco, para ver si, por ejemplo, las «y» caen más tarde que los pulsos. Tocando enseña los últimos compases; al revisar una **Toma**, el tramo elegido (o toda ella), con un punto por compás y «sin tocar» donde no hubo rasgueo.
+_Avoid_: Mapa de calor
+
+**Revisar una toma**:
+Abrir una **Toma** de la lista para verla y oírla: su resumen y una tabla por **Escalón**, un cursor que se coloca con un clic en la **Línea de la toma**, un tramo que se elige arrastrando, y la reproducción de la guitarra con el **Clic** regenerado encima. Se puede borrar solo el audio (queda el análisis, que se sigue viendo) o la toma entera.
+_Avoid_: Reproducir (oír es solo una parte)

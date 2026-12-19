@@ -1,6 +1,6 @@
 # Fases (tracer bullets) del PRD 0020 — Pulso: practicar a tocar sobre, antes o después del pulso
 
-Estado a 2026-12-19: reparto aprobado por la persona; implementación en la rama `pulso`, un commit por fase (sin fusionar). Lo marcado «sin validar a ojo» está hecho y probado con la tarjeta falsa, pero nadie lo ha visto ni oído en la app real.
+Estado a 2026-12-20: reparto aprobado por la persona; las siete fases implementadas en la rama `pulso`, un commit por fase (sin fusionar, sin publicar y sin construir el paquete). Lo marcado «sin validar a ojo» está hecho y probado con la tarjeta falsa, pero nadie lo ha visto ni oído en la app real.
 Padre: `docs/prd/0020-pulso.md`. Vocabulario: `CONTEXT.md` (Pulso, Toma, Carpeta de tomas, Objetivo, Desvío, Tarjeta de audio, Franja de desvío, Línea de la toma, Clic, Escalón). Archivo local (`README.md`).
 HITL = necesita que una persona lo juzgue; se deja implementado pero **sin validar a ojo** hasta que lo vea. Las fases que tocan la tarjeta además piden su tarjeta de audio y su guitarra para la comprobación final; todo lo demás se prueba sin pantalla y con una tarjeta falsa.
 
@@ -12,7 +12,7 @@ HITL = necesita que una persona lo juzgue; se deja implementado pero **sin valid
 | 4 | Cada rasgueo respecto al pulso, en vivo | HITL | 3 | 17–31 | Hecha, falta la guitarra real |
 | 5 | La toma: la línea temporal, parar y guardar | HITL | 2, 4 | 32–34, 42–47, 58 | Hecha, falta la tarjeta real |
 | 6 | Las tomas: la lista y revisar una toma | HITL | 5 | 48–57 | Hecha, falta verla y oírla de verdad |
-| 7 | Documentación y paquete | AFK | 3, 6 | 63 | Pendiente |
+| 7 | Documentación y paquete | AFK | 3, 6 | 63 | Hecha (el paquete, sin construir) |
 
 Las fases 2 y 3 salen las dos de la 1 y no dependen una de otra: la 2 se puede hacer sin tarjeta; la 3 es la que necesita la tarjeta de verdad.
 
@@ -188,10 +188,13 @@ La lista de tomas en el panel (la carpeta es la lista) y abrir una: su resumen y
 Lo que falta para poder usarlo fuera del código: la sección del README, el registro de cambios, el glosario al día, y el paquete con la biblioteca de PortAudio y el texto del permiso. La construcción y la instalación las pide la persona.
 
 ### Acceptance criteria
-- [ ] README: una sección «Pulso» (qué es, qué hace falta —tarjeta de audio y guitarra conectada directa—, cómo se usa, dónde quedan las tomas y qué limita la precisión); `changes.log`: «Sin publicar → Añadido».
-- [ ] `CONTEXT.md` y los estados del PRD y de estas fases, al día.
-- [ ] El `.spec` incluye la biblioteca nativa de PortAudio y el texto del permiso de micrófono.
+- [x] README: una sección «Pulso» (qué es, qué hace falta —tarjeta de audio y guitarra conectada directa—, cómo se usa, dónde quedan las tomas y qué limita la precisión); `changes.log`: «Sin publicar → Añadido».
+- [x] `CONTEXT.md` y los estados del PRD y de estas fases, al día.
+- [x] El `.spec` incluye la biblioteca nativa de PortAudio y el texto del permiso de micrófono.
 - [ ] **(Cuando la persona construya una versión)** En el paquete, macOS pide el permiso con ese texto y el modo suena y oye igual que desde el código; si hiciera falta algo más para la firma de la app, se anota.
+
+
+**Estado (2026-12-20):** hecha sin construir nada. El README tiene su sección «Modo Pulso», `changes.log` lo anota en «Sin publicar → Añadido» y el `.spec` recoge la biblioteca de PortAudio de macOS (solo el `.dylib`; el paquete `_sounddevice_data` trae también las de Windows) y declara el permiso de micrófono; una prueba (`tests/test_pulse_packaging.py`) comprueba las tres cosas. **Queda para la persona**, cuando construya una versión: que macOS pida el permiso con ese texto y que el modo suene y oiga igual que desde el código. Si algún día se firma con el *runtime* reforzado (notarización), la app necesitará además el permiso `com.apple.security.device.audio-input`; con la firma ad-hoc de PyInstaller basta con el texto del `Info.plist`.
 
 ### Blocked by
 - 3

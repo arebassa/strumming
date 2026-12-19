@@ -276,13 +276,44 @@ segundo el final. El bucle se guarda como una **sección** llamada «Bucle 1», 
 clic lo repite, el clic derecho ofrece «Renombrar…», «Ajustar compases…» (no en uno en segundos) y «Borrar»; la papelera junto al botón borra el elegido (⌘Z lo recupera), quita un bucle temporal (el de Mayús+arrastrar) o descarta un inicio marcado a medias, y un clic en la franja vacía de la Práctica quita el bucle (también se quita con `L`). Un
 bucle guardado no puede cruzarse con otra sección. Detalles: `docs/prd/0017-bucles-como-secciones.md`.
 
+## Modo Pulso (practicar el tiempo con la guitarra)
+Para practicar a tocar **sobre** el pulso, **antes** de él o **después**, sin vídeo: la app hace de metrónomo, oye lo que tocas y enseña dónde cae cada
+rasgueo. Elige el modo «Pulso» (⌘9). Detalles y decisiones: `docs/prd/0020-pulso.md`, `docs/adr/0005-audio-duplex-con-portaudio.md`.
+
+**Qué hace falta.** Una **tarjeta de audio** con entrada y salida y la guitarra eléctrica conectada **directa** a su entrada (los auriculares o los monitores,
+a su salida). La app usa la entrada y la salida de la misma tarjeta; no usa el micrófono del Mac. La primera vez macOS pide permiso para usar el micrófono
+(Ajustes del Sistema → Privacidad y seguridad → Micrófono): una tarjeta de audio cuenta como micrófono.
+
+**Cómo se usa.**
+1. En **Tarjeta de audio**, elige la tarjeta y la entrada de la guitarra; el medidor de nivel se mueve al tocar (si llega al rojo, baja la ganancia en la tarjeta).
+2. En **Metrónomo**, el tempo, el compás, las subdivisiones, los sonidos del clic (propios de este modo) y la cuenta atrás.
+3. En **Objetivo**, dónde quieres que caiga cada rasgueo: sobre el pulso (0 ± 15 ms), antes (−30 ± 15) o después (+30 ± 15), o el desvío y el margen que prefieras.
+4. Opcional, en **Plan de práctica**: de A a B BPM, subiendo N BPM cada M compases (con «Saltar escalón» y «Reiniciar» mientras suena).
+5. ● o la barra espaciadora empieza; otra vez, para.
+
+Mientras tocas ves el último desvío en grande y, debajo, la **Franja** (un punto por rasgueo respecto al pulso: verde dentro de la zona, naranja fuera) o los
+**Huecos del compás** (la media de cada hueco: si tus «y» caen más tarde que tus pulsos), y la **línea de la toma**, que crece con un punto por rasgueo, la
+mediana de cada pocos segundos y el BPM de cada escalón.
+
+**Las tomas.** Al parar, la toma se guarda sola, con el nombre `Toma AAAA-MM-DD HH.MM`: el audio (FLAC, sin pérdida) y su análisis (`.pulso.json`). La primera vez
+se pregunta la carpeta (se propone `~/Documents/Strumming/Tomas`; se cambia en la sección **Tomas**). Una toma de menos de 10 s o sin ningún rasgueo no se guarda.
+La lista de **Tomas** es lo que hay en la carpeta: un clic abre una para **revisarla** (resumen y tabla por escalón; un clic en la línea coloca el cursor, arrastrar
+elige un tramo, Mayús + rueda acerca, doble clic vuelve a verla entera; ▶ la oye con el clic regenerado encima, con las casillas Guitarra y Clic; los Huecos del
+compás son los del tramo elegido). «Borrar el audio…» deja solo el análisis; «Mostrar en el Finder» y «Borrar la toma…» hacen lo que dicen. Con el audio solo en iCloud,
+la app lo pide y lo dice. «← Volver a tocar» vuelve a la preparación.
+
+**Qué limita la precisión.** La app descuenta la latencia de ida y vuelta que **declara** la tarjeta; si no es exacta, la «Corrección (ms)» la ajusta, y se
+puede medir con un cable de la salida a la entrada: `venv/bin/python tools/pulso_latencia.py "Nombre de la tarjeta" 1 5`. Luego está el detector de ataques
+(pensado para guitarra eléctrica limpia: con mucha distorsión o ruido puede fallar) y, con huecos de menos de 60 ms entre rasgueos (un tempo muy alto con muchas
+subdivisiones), no se pueden distinguir los ataques y la app avisa.
+
 ## Arquitectura
 Arquitectura hexagonal (puertos y adaptadores), decidida en `docs/adr/0003-arquitectura-hexagonal.md`. Todo apunta hacia el dominio:
 
 - `domain/` — reglas puras (cuadrícula, acordes, línea de tiempo, calidad…); solo numpy.
 - `application/` — casos de uso (`AnalyzeSong`, `SlowVideo`, `ExportVideo`, `ExportPractice`, `SeparateStems`, `SongService`), el motor de la
-  Práctica (`LivePlayer`) y los puertos que necesitan.
-- `adapters/` — ffmpeg, rubberband (archivo y en vivo), Demucs, librosa, OpenCV, JSON, macOS (salida) y `gui`, `cli` (entrada).
+  Práctica (`LivePlayer`), la sesión del modo Pulso (`PulseSession`) y el motor que oye una toma (`TakePlayer`) y los puertos que necesitan.
+- `adapters/` — ffmpeg, rubberband (archivo y en vivo), Demucs, librosa, OpenCV, JSON, PortAudio (la tarjeta de audio del modo Pulso), las tomas en disco, macOS (salida) y `gui`, `cli` (entrada).
 - `bootstrap.py` — único sitio que conecta puertos con adaptadores; elige por nombre el estirador de audio y el método de tempo
   (menú Archivo o `--stretch` / `--tempo`).
 

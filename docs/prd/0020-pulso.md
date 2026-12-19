@@ -1,6 +1,6 @@
 # PRD: Pulso: practicar a tocar sobre, antes o después del pulso con la guitarra conectada a una tarjeta de audio
 
-Estado: **propuesto** (2026-12-19), sin implementar. Diseño cerrado en una sesión de preguntas con la persona que usa la app, que dio el visto bueno a la pantalla dibujada (dos estados: tocando y revisando una toma) y a los supuestos que se listan en «Further Notes». Vocabulario: `CONTEXT.md` (Pulso, Toma, Carpeta de tomas, Objetivo, Desvío, Tarjeta de audio, Franja de desvío, Línea de la toma, Clic, Hueco del compás, Cuadrícula, Escalón, Rasgueo). Decisión de audio: `docs/adr/0005-audio-duplex-con-portaudio.md`.
+Estado: **implementado en la rama `pulso`** (2026-12-20, siete fases, un commit por fase), sin fusionar ni publicar y **sin validar con la tarjeta, la guitarra ni la pantalla reales**: todo está probado con una tarjeta de audio falsa y una salida de sonido falsa (ver «Decisiones tomadas al implementar» al final y `docs/issues/0020-pulso.md`). Diseño cerrado el 2026-12-19 en una sesión de preguntas con la persona que usa la app, que dio el visto bueno a la pantalla dibujada (dos estados: tocando y revisando una toma) y a los supuestos que se listan en «Further Notes». Vocabulario: `CONTEXT.md` (Pulso, Toma, Carpeta de tomas, Objetivo, Desvío, Tarjeta de audio, Franja de desvío, Línea de la toma, Clic, Hueco del compás, Cuadrícula, Escalón, Rasgueo). Decisión de audio: `docs/adr/0005-audio-duplex-con-portaudio.md`.
 
 ## Problem Statement
 
