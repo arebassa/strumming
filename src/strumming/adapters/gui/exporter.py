@@ -16,7 +16,7 @@ from ... import bootstrap
 from ...application.errors import Cancelled
 from ...application.export_practice import Piece
 from ...domain.timecodes import (VideoInfo, bar_range_span, format_time, frame_times, parse_time, span_label, target_size)
-from ...domain.video_zoom import Zoom, output_size
+from ...domain.video_zoom import Zoom, crop_box, output_size
 from .widgets import chip, segmented
 from .overlay import OverlayConfig, paint_chord_overlay, paint_overlay, paint_section_overlay, paint_speed_overlay, speed_text
 
@@ -174,9 +174,10 @@ class ExportDialog(QDialog):
                  has_grid: bool, has_chords: bool, settings, parent=None, spans: Optional[dict] = None,
                  current: float = 0.0, has_click: bool = False, stems_summary: Optional[str] = None, ramp_plan=None,
                  sections: Optional[list] = None, edit_plan: Optional[Callable[[], None]] = None,
-                 overlay_settings: Optional[Callable[[], None]] = None):
+                 overlay_settings: Optional[Callable[[], None]] = None, zoom: Optional[Zoom] = None):
         """`spans`: compases con rasgueos {n.º−1: (inicio, fin)}; `current`: posición actual del vídeo (s); `sections`: secciones de la
-        canción como (texto, inicio, fin, nombre para el archivo); `edit_plan` y `overlay_settings`: abren esos ajustes."""
+        canción como (texto, inicio, fin, nombre para el archivo); `edit_plan` y `overlay_settings`: abren esos ajustes; `zoom`: la zona
+        del vídeo que se está viendo (la opción «Con el zoom del vídeo» solo existe si la hay)."""
         super().__init__(parent)
         self.setWindowTitle("Exportar vídeo con la superposición")
         self.info: VideoInfo = bootstrap.services().probe.info(video)
@@ -288,16 +289,16 @@ class ExportDialog(QDialog):
             self.btn_overlay.clicked.connect(overlay_settings)
 
         # --- tamaño, calidad y resumen
+        self.view_zoom = zoom if zoom is not None and not zoom.is_whole else None
+        self.chk_zoom = chip("Con el zoom del vídeo", True, "Exporta solo la zona ampliada que estás viendo, con la superposición dibujada sobre ella. "
+                             "Sin marcar, se exporta el vídeo entero.")
+        self.chk_zoom.setVisible(self.view_zoom is not None)
         self.cmb_h = QComboBox()
-        self.cmb_h.addItem(f"Original ({self.info.width}×{self.info.height})", None)
-        for h in (1080, 720):
-            if h < self.info.height:
-                w, _ = target_size(self.info, h)
-                self.cmb_h.addItem(f"{h}p ({w}×{h})", h)
         want = settings.value("export_height", None)
-        want = int(want) if want not in (None, "", "None") else None
-        i = self.cmb_h.findData(want)
-        self.cmb_h.setCurrentIndex(i if i >= 0 else 0)
+        self._want_height = int(want) if want not in (None, "", "None") else None     # lo que la persona prefiere (no se pierde si ahora no cabe)
+        self._fill_sizes()
+        self.cmb_h.currentIndexChanged.connect(lambda _i: setattr(self, "_want_height", self.cmb_h.currentData()))
+        self.chk_zoom.toggled.connect(lambda _on: self._fill_sizes())
         self.cmb_quality = QComboBox()
         for lv in Q.LEVELS:
             self.cmb_quality.addItem(Q.LABELS[lv], lv)
@@ -328,6 +329,7 @@ class ExportDialog(QDialog):
             lay.addWidget(warn)
         card = QFrame(); card.setObjectName("card"); cl = QVBoxLayout(card); cl.setContentsMargins(12, 10, 12, 10); cl.setSpacing(8)
         cl.addWidget(self.lbl_summary)
+        cl.addLayout(self._flow(self.chk_zoom))
         r = QHBoxLayout(); r.addWidget(QLabel("Tamaño")); r.addWidget(self.cmb_h); r.addWidget(QLabel("Calidad")); r.addWidget(self.cmb_quality); r.addStretch(1)
         cl.addLayout(r)
         lay.addSpacing(6); lay.addWidget(card)
@@ -344,6 +346,38 @@ class ExportDialog(QDialog):
         self._cut_changed(self.cut.currentIndex())
         self._speed_mode()
         self._update_len()
+
+    @property
+    def zoom(self) -> Optional[Zoom]:
+        """La zona del vídeo que se exporta; None = el vídeo entero (no había zoom o se ha desmarcado la opción)."""
+        return self.view_zoom if self.view_zoom is not None and self.chk_zoom.isChecked() else None
+
+    def _exported_info(self) -> VideoInfo:
+        """El tamaño de lo que se exporta: la zona (en píxeles reales) si el zoom está marcado, o el vídeo entero."""
+        z = self.zoom
+        if z is None:
+            return self.info
+        _x, _y, w, h = crop_box(z, self.info.width, self.info.height)
+        return dataclasses.replace(self.info, width=w, height=h)
+
+    def _fill_sizes(self) -> None:
+        """Las opciones de tamaño de lo que se exporta (nunca se ofrece ampliar), conservando lo que la persona prefería si sigue valiendo."""
+        info = self._exported_info()
+        self.cmb_h.blockSignals(True)
+        self.cmb_h.clear()
+        self.cmb_h.addItem(f"Original ({info.width}×{info.height})", None)
+        for h in (1080, 720):
+            if h < info.height:
+                w, _ = target_size(info, h)
+                self.cmb_h.addItem(f"{h}p ({w}×{h})", h)
+        i = self.cmb_h.findData(self._want_height)
+        self.cmb_h.setCurrentIndex(i if i >= 0 else 0)
+        self.cmb_h.blockSignals(False)
+
+    @property
+    def preferred_height(self) -> Optional[int]:
+        """El alto que la persona eligió (o tenía guardado), aunque con la zona marcada no se ofrezca: es lo que se recuerda para la próxima vez."""
+        return self._want_height
 
     def sync_overlay(self, cfg: OverlayConfig) -> None:
         """Vuelve a leer las etiquetas de la superposición tras cambiarla en sus ajustes."""

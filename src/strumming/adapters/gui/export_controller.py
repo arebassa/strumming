@@ -34,10 +34,11 @@ class ExportController:
                            spans=self.win._spans, current=self.win.orig_pos(), has_click=bool(a and a.grid),
                            stems_summary=sel[1] if sel else None, ramp_plan=self.win.practice_panel.plan(),
                            sections=self._section_choices(), edit_plan=lambda: self.win.set_workmode("practica"),
-                           overlay_settings=lambda: (self.win.open_overlay_settings_modal(), dlg.sync_overlay(self.win.overlay_cfg)))
+                           overlay_settings=lambda: (self.win.open_overlay_settings_modal(), dlg.sync_overlay(self.win.overlay_cfg)),
+                           zoom=self.win.vv.zoom)
         if dlg.exec() != QDialog.Accepted:
             return
-        self.win.settings.setValue("export_height", dlg.max_height if dlg.max_height else "")
+        self.win.settings.setValue("export_height", dlg.preferred_height if dlg.preferred_height else "")
         if sel:
             self.win.settings.setValue("export_stems", dlg.use_stems)
         stem_mix = sel[0] if (sel and dlg.use_stems) else None
@@ -55,10 +56,10 @@ class ExportController:
         out = Path(path if path.lower().endswith(".mp4") else path + ".mp4")
         if dlg.ramp or dlg.is_multi:
             self.start_pieces(out, dlg.pieces, dlg.ramp_plan if dlg.ramp else None, dlg.speed, dlg.max_height, dlg.metro, dlg.chords,
-                              dlg.next_chord, dlg.click, dlg.speed_label, stem_mix, dlg.show_section)
+                              dlg.next_chord, dlg.click, dlg.speed_label, stem_mix, dlg.show_section, zoom=dlg.zoom)
             return
         self.start(out, dlg.speed, dlg.start, dlg.end, dlg.max_height, dlg.metro, dlg.chords, dlg.next_chord, dlg.click, dlg.speed_label,
-                   stem_mix, dlg.show_section)
+                   stem_mix, dlg.show_section, zoom=dlg.zoom)
 
     def _section_choices(self) -> list:
         """Las secciones para el diálogo: (texto del desplegable, inicio, fin, nombre para el archivo; con los compases si el nombre se repite)."""

@@ -1783,8 +1783,8 @@ class MainWindow(QMainWindow):
         self.exporter.ask_and_start()
 
     def start_export(self, out: Path, speed: float, start: float, end, max_height, metro: bool, chords: bool, nxt=None,
-                     click: bool = False, speed_label: Optional[bool] = None, stem_mix: Optional[dict] = None):
-        self.exporter.start(out, speed, start, end, max_height, metro, chords, nxt, click, speed_label, stem_mix)
+                     click: bool = False, speed_label: Optional[bool] = None, stem_mix: Optional[dict] = None, zoom=None):
+        self.exporter.start(out, speed, start, end, max_height, metro, chords, nxt, click, speed_label, stem_mix, zoom=zoom)
 
     def _cancel_export(self):
         self.exporter.cancel()
