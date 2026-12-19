@@ -23,7 +23,7 @@ venv/bin/pytest
 En el reproductor: espacio = reproducir, ←/→ = rasgueo anterior/siguiente, Mayús+arrastrar = bucle temporal (sin guardar; en la Práctica, `B` o «Marcar bucle» hacen uno que se guarda),
 `L` = quitar bucle, botón de repetición (junto al bucle, con tres puntos que marcan el modo) = sin repetir ↔ repetir todo el vídeo (pasa solo a «bucle» al elegir un tramo; un clic en «bucle» lo quita y vuelve al modo anterior), doble clic = añadir rasgueo, arrastrar una flecha = moverla, clic derecho = editar.
 ⌥←/⌥→ saltan 1 s, ⇧←/⇧→ 5 s y ⌥⇧←/⌥⇧→ 0,5 s (los mismos saltos están como botones junto al play); con el cursor en un campo de texto (la letra, el nombre de un acorde…) esas flechas son del texto —⇧←/⇧→ seleccionan— y no mueven el vídeo.
-**⌘/** abre la lista completa de atajos.
+**⌘/** abre la lista completa de atajos. Para ver de cerca la mano o el mástil, está el **zoom del vídeo** (`+`, `−`, `0`; más abajo).
 
 Línea de tiempo: la rueda del ratón (o dos dedos en el trackpad) o la barra de abajo la desplazan; Mayús+rueda hace zoom bajo el puntero.
 Debajo hay una fila con un deslizador de zoom, **Ajustar** (todo el vídeo) y **Al bucle** (ajusta la vista al bucle, con un margen); los
@@ -119,6 +119,9 @@ sin el ordenador.
   pasa del vídeo se recorta, y si no es válido el botón Exportar se desactiva). El nombre propuesto del archivo incluye el
   tramo, p. ej. `… - compases 12-15 - práctica 50%.mp4`.
 - **Tamaño**: original, 1080p o 720p (nunca se amplía).
+- **Zoom del vídeo**: si estás viendo una zona ampliada, el diálogo ofrece **«Con el zoom del vídeo»** (marcado por defecto): el `.mp4` lleva solo
+  esa zona, con la superposición dibujada encima, y las opciones de tamaño pasan a hablar de la zona («Original» = sus píxeles reales; nunca se
+  amplía). Sin marcar se exporta el vídeo entero. Vale también para varias secciones y para la subida progresiva.
 - **Superposición**: se puede elegir metrónomo, acordes o ambos. Se dibuja con el mismo código que la pantalla, con la posición,
   el tamaño y los colores de «Ajustes…». Antes del inicio de la canción no se dibuja nada.
 - **Clic**: la casilla «Incluir el clic» mezcla el metrónomo sonoro en el audio del vídeo, **siguiendo a la imagen** (a la velocidad del
@@ -153,6 +156,24 @@ cualquier otro punto del vídeo los clics y dobles clics funcionan como siempre.
 - La posición se guarda como fracción del vídeo, así que es la misma en pantalla y en el vídeo exportado, a cualquier tamaño.
 - En **Ajustes…**, elegir una de las 9 posiciones (o la esquina con ⌖) descarta la posición libre; el selector de los acordes
   muestra «Libre (arrastrada)» mientras la tienen.
+
+## Zoom del vídeo
+
+Para ver de cerca la mano derecha o el mástil: eliges una zona y esa zona pasa a llenar el área del vídeo.
+
+- **Elegir la zona**: mantén **⇧** y arrastra sobre el vídeo, o pulsa la **lupa** de la botonera flotante del vídeo (o Visualización → «Elegir la
+  zona del zoom») y arrastra; la lupa se apaga sola al terminar. El rectángulo siempre tiene la **forma del vídeo** (lo que marcas es lo que verás
+  y lo que se exportará), sale del punto pulsado y no se sale del vídeo. **Esc** lo cancela. Un clic o un arrastre diminuto no hacen nada, y se
+  puede elegir una zona dentro de otra ya ampliada. El máximo es de 8 aumentos.
+- **Acercar y alejar**: `+` (o `=`) y `−` un paso (×1,5) alrededor del centro de lo que ves; `0` o el botón **ver todo** vuelven al vídeo entero.
+  Los cuatro botones (lupa, −, +, ver todo) están en la botonera flotante del vídeo, tras una raya, y se muestran y ocultan con ella según su
+  ajuste; también están en Visualización. El zoom de la línea de tiempo es otro (⌘+, ⌘−, ⌘0).
+- **Moverte**: con zoom, la rueda del ratón o dos dedos en el trackpad desplazan la zona sin salir del vídeo.
+- La superposición (metrónomo, acordes, velocidad y sección) se dibuja sobre lo que ves y se sigue arrastrando igual. Mayús + arrastrar elige zona
+  aunque empiece encima de un recuadro; sin Mayús, lo mueve. En «Marcar acordes» el clic sigue marcando al pulsar, pero no mientras eliges una zona.
+- El zoom **no cambia el vídeo ni su análisis** (la línea de tiempo, «Marcar la mano de rasgueo», «Guardar un segmento» y el vídeo recortado lo
+  ignoran) y **no se guarda**: se conserva al cambiar la velocidad del mismo vídeo y vuelve a «ver todo» al abrir otro vídeo o cerrar la app.
+- Al **exportar** con zoom, ver «Exportar el vídeo con la superposición».
 
 ## Deshacer y rehacer
 

@@ -1,17 +1,17 @@
 # Fases (tracer bullets) del PRD 0018 — Zoom del vídeo
 
-Estado a 2026-12-19: en implementación en la rama `zoom-del-video`.
+Estado a 2026-12-19: implementadas en la rama `zoom-del-video`, sin fusionar. Todo está probado sin pantalla (la vista con un fotograma de cuatro colores y eventos de ratón y teclado reales; la exportación con ffmpeg de verdad, también con un vídeo girado). Nada se ha visto en la app real.
 Padre: `docs/prd/0018-zoom-del-video.md`. Vocabulario: `CONTEXT.md` (Zoom del vídeo, Superposición, Recorte). Archivo local (`README.md`).
 HITL = necesita que una persona lo juzgue; se deja implementado pero **sin validar a ojo** hasta que lo vea.
 
 | # | Fase | Tipo | Bloqueada por | Historias | Estado |
 |---|------|------|---------------|-----------|--------|
-| 1 | Elegir una zona con Mayús + arrastrar y verla llenando el vídeo | HITL | — | 1, 2, 4–8, 23–27, 30–33, 43 | Pendiente |
-| 2 | Acercar, alejar, ver todo y mover: teclas, menú y rueda | HITL | 1 | 9–15, 20, 21, 42 | Pendiente |
-| 3 | Los botones del zoom en la botonera del vídeo, y la lupa | HITL | 1, 2 | 3, 16–19, 28, 29 | Pendiente |
-| 4 | El vídeo exportado lleva la zona ampliada | AFK | 1 | 34, 37, 39–41 | Pendiente |
-| 5 | La casilla «Con el zoom del vídeo» al exportar | HITL | 1, 4 | 35, 36, 38 | Pendiente |
-| 6 | Ayuda de atajos y documentación | AFK | 1–5 | 22 | Pendiente |
+| 1 | Elegir una zona con Mayús + arrastrar y verla llenando el vídeo | HITL | — | 1, 2, 4–8, 23–27, 30–33, 43 | Hecha y probada. **Sin validar a ojo** |
+| 2 | Acercar, alejar, ver todo y mover: teclas, menú y rueda | HITL | 1 | 9–15, 20, 21, 42 | Hecha y probada. **Sin validar a ojo** (el tacto de la rueda y del trackpad) |
+| 3 | Los botones del zoom en la botonera del vídeo, y la lupa | HITL | 1, 2 | 3, 16–19, 28, 29 | Hecha y probada. **Sin validar a ojo** |
+| 4 | El vídeo exportado lleva la zona ampliada | AFK | 1 | 34, 37, 39–41 | Hecha y probada |
+| 5 | La casilla «Con el zoom del vídeo» al exportar | HITL | 1, 4 | 35, 36, 38 | Hecha y probada. **Sin validar a ojo** |
+| 6 | Ayuda de atajos y documentación | AFK | 1–5 | 22 | Hecha |
 
 ---
 
@@ -49,7 +49,7 @@ Las teclas `+` (y `=`), `−` y `0` en «Visualización» («Acercar el vídeo»
 
 ### Acceptance criteria
 - [ ] `+` y `=` acercan un paso, `−` aleja un paso y `0` vuelve al vídeo entero, con eventos de teclado reales y el foco fuera de un campo de texto; el centro de lo que se ve se mantiene; al alejar cerca de un borde la zona se corre para no salir del vídeo.
-- [ ] Acercar se detiene en 8 veces y alejar en el vídeo entero; las entradas del menú «Acercar», «Alejar» y «Ver el vídeo entero» se desactivan en esos extremos y sin vídeo.
+- [ ] Acercar se detiene en 8 veces y alejar en el vídeo entero; las entradas del menú «Acercar», «Alejar» y «Ver el vídeo entero» se desactivan en esos extremos (no según haya vídeo: sin vídeo solo cambian un estado que se quita al abrir otro).
 - [ ] Con el cursor en la Letra, en un campo de una línea o en un campo numérico, `+`, `=`, `−` y `0` se escriben y no cambian el zoom.
 - [ ] La rueda y el desplazamiento de dos dedos (con y sin `pixelDelta`) mueven la zona en el sentido en que se mueve el contenido, a un ritmo proporcional a lo que se ve, nunca más allá de los bordes del vídeo; sin zoom no hacen nada ni cambian la línea de tiempo.
 - [ ] Ningún atajo se repite (prueba existente) y ⌘+, ⌘−, ⌘0 siguen haciendo el zoom de la línea de tiempo.
@@ -70,7 +70,7 @@ En la botonera flotante del vídeo, tras una raya y después de los ajustes: lup
 
 ### Acceptance criteria
 - [ ] Los cuatro botones están tras la raya, a la derecha de los ajustes, con iconos que dibujan píxeles (también desactivados) y pistas con la tecla; la botonera sigue siendo tan baja como antes y se coloca igual.
-- [ ] La lupa se ve pulsada mientras espera; el siguiente arrastre sin Mayús elige la zona y la lupa se apaga; Esc, la lupa otra vez, la entrada del menú otra vez, o abrir otro vídeo la cancelan sin cambiar el zoom; con la lupa activa el clic no emite `clicked`.
+- [ ] La lupa se ve pulsada mientras espera; el siguiente arrastre sin Mayús elige la zona y la lupa se apaga (un clic o un temblor no la gastan); Esc (esté donde esté el foco), la lupa otra vez, la entrada del menú otra vez, o abrir otro vídeo la cancelan sin cambiar el zoom; con la lupa activa el clic no emite `clicked`; sin vídeo en pantalla no se arma y la entrada del menú lo dice.
 - [ ] `−`, `+` y «ver todo» hacen lo mismo que las teclas y sus entradas del menú, con los mismos estados (desactivados en los topes); la botonera y el menú nunca discrepan, también si el zoom cambia por teclado, rueda o arrastre.
 - [ ] Con la botonera en «al pasar el ratón» o «nunca», los botones siguen la misma regla; el resto de sus botones no cambia.
 - [ ] El cursor cambia mientras la lupa espera y vuelve al normal después.
@@ -110,7 +110,7 @@ El caso de uso de exportar (un solo tramo y varias partes o la subida progresiva
 `docs/prd/0018-zoom-del-video.md`
 
 ### What to build
-El diálogo de exportar recibe el zoom actual. Si lo hay, enseña la casilla «Con el zoom del vídeo» (marcada por defecto); sin zoom no existe. Marcada, el vídeo exportado lleva la zona y las opciones de tamaño hablan de la zona («Original (W×H)» = zona en píxeles reales, solo alturas menores); desmarcada, se exporta el vídeo entero con sus tamaños de siempre. El controlador pasa el zoom (o nada) a la exportación de un tramo y a la de varias partes. La altura que el diálogo recuerda es la que la persona eligió, no la que quedó por forzarla una zona pequeña.
+El diálogo de exportar recibe el zoom actual. Si lo hay, enseña la opción «Con el zoom del vídeo» (un interruptor de sí/no como los demás del diálogo, marcado por defecto); sin zoom no existe. Marcada, el vídeo exportado lleva la zona y las opciones de tamaño hablan de la zona («Original (W×H)» = zona en píxeles reales, solo alturas menores); desmarcada, se exporta el vídeo entero con sus tamaños de siempre. El controlador pasa el zoom (o nada) a la exportación de un tramo y a la de varias partes. La altura que el diálogo recuerda es la que la persona eligió, no la que quedó por forzarla una zona pequeña.
 
 ### Acceptance criteria
 - [ ] Sin zoom, el diálogo no tiene casilla ni cambia nada (pruebas existentes en verde); con zoom, la casilla está visible y marcada.

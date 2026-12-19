@@ -184,3 +184,27 @@ def test_opening_another_video_switches_the_magnifier_off(win, tmp_path):
     other = tmp_path / "otro.mp4"; other.write_bytes(b"x")
     win.open_video(other)
     assert not win.vv.picking
+
+
+def test_the_shortcut_help_explains_the_mouse_gestures_of_the_video_zoom(win):
+    from test_menus_layout import _rows
+    win._show_shortcuts()
+    d = win._shortcuts_dlg
+    rows = _rows(d)
+    assert "Elegir la zona del zoom del vídeo" in rows and "Mover el zoom del vídeo" in rows
+    assert "⇧" in rows["Elegir la zona del zoom del vídeo"] and "lupa" in rows["Elegir la zona del zoom del vídeo"]
+    assert "rueda" in rows["Mover el zoom del vídeo"] and "Zoom de la línea de tiempo" in rows             # el de la línea de tiempo sigue ahí
+    for q in ("zoom", "lupa"):
+        d.search.setText(q)
+        found = _rows(d)
+        assert "Elegir la zona del zoom del vídeo" in found and ("Mover el zoom del vídeo" in found or q == "lupa")
+    d.search.setText("+")
+    assert "Acercar el vídeo" in _rows(d)
+    d.search.setText("")
+
+
+def test_the_diagnostic_report_says_how_the_video_is_zoomed(win):
+    from strumming.adapters.gui import diagnostics
+    win.vv.set_zoom(Zoom(.25, .5, .25))
+    ui = diagnostics._ui(win)
+    assert ui["vídeo"]["zoom"] == {"x": .25, "y": .5, "lado": .25, "aumento": 4.0, "lupa_armada": False}

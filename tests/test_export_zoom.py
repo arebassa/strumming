@@ -106,6 +106,12 @@ def test_the_size_of_the_zone_follows_the_usual_rule_and_is_never_enlarged(quad,
     assert corners(frames_of(out)[5]) == [YELLOW] * 4
 
 
+def test_the_smallest_zone_still_exports(quad, tmp_path):
+    out = export_video(quad, tmp_path / "o.mp4", zoom=Zoom(0, 0.875, .125))               # 8 aumentos: 40×30 píxeles
+    info = probe_info(out)
+    assert (info.width, info.height) == (40, 30) and corners(frames_of(out)[5]) == [BLUE] * 4
+
+
 def test_the_layer_is_drawn_over_the_zone_at_the_size_of_the_output(quad, tmp_path):
     out = export_video(quad, tmp_path / "o.mp4", zoom=Zoom(.5, .5, .5), render=red_corner(160, 120, from_frame=3))
     fr = frames_of(out)

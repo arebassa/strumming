@@ -132,6 +132,7 @@ def _ui(win) -> dict:
                       "tamaño_elemento": [vv.video_item.size().width(), vv.video_item.size().height()],
                       "tamaño_nativo": [vv.video_item.nativeSize().width(), vv.video_item.nativeSize().height()],
                       "recuadros": {k: [round(r.x()), round(r.y()), round(r.width()), round(r.height())] for k, r in vv._boxes.items()},
+                      "zoom": {"x": vv.zoom.x, "y": vv.zoom.y, "lado": vv.zoom.f, "aumento": round(vv.zoom.factor, 3), "lupa_armada": vv.picking},
                       "botonera_visible": vv.bar.isVisibleTo(vv)},
             "superposición": dataclasses.asdict(win.overlay_cfg) if dataclasses.is_dataclass(win.overlay_cfg) else str(win.overlay_cfg)}
 
