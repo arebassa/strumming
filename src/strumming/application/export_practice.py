@@ -14,6 +14,7 @@ from typing import Callable, Optional
 from ..domain import quality as Q
 from ..domain.click import click_track, write_wav
 from ..domain.timecodes import frame_times
+from ..domain.video_zoom import Zoom
 from .errors import Cancelled
 from .export_video import ExportVideo
 from .ports import AudioFiles, MediaTool, VideoProbe
@@ -59,7 +60,7 @@ class ExportPractice:
     def run(self, video: str | Path, out: str | Path, steps: list[RampStep], *, start: float = 0.0, end: Optional[float] = None,
             max_height: Optional[int] = None, stem_mix: Optional[dict] = None, click: Optional[list] = None,
             quality: str = Q.DEFAULT, progress: Optional[Callable[[float, str], None]] = None,
-            cancel: Optional[threading.Event] = None) -> Path:
+            cancel: Optional[threading.Event] = None, zoom: Optional[Zoom] = None) -> Path:
         """La subida progresiva de un tramo: una parte por escalón."""
         if not steps:
             raise ValueError("No hay escalones que exportar.")
@@ -68,12 +69,14 @@ class ExportPractice:
         end = info.duration if end is None else min(end, info.duration)
         pieces = [Piece(start, end, st.pct, st.laps, st.render, f"Escalón {i + 1} de {n} ({st.pct} %)") for i, st in enumerate(steps)]
         return self.run_pieces(video, out, pieces, max_height=max_height, stem_mix=stem_mix, click=click, quality=quality,
-                               progress=progress, cancel=cancel)
+                               progress=progress, cancel=cancel, zoom=zoom)
 
     def run_pieces(self, video: str | Path, out: str | Path, pieces: list[Piece], *, max_height: Optional[int] = None,
                    stem_mix: Optional[dict] = None, click: Optional[list] = None, quality: str = Q.DEFAULT,
-                   progress: Optional[Callable[[float, str], None]] = None, cancel: Optional[threading.Event] = None) -> Path:
-        """Un solo vídeo con las partes seguidas, en el orden dado. `click` = disparos del clic de todo el vídeo (cada parte usa los suyos)."""
+                   progress: Optional[Callable[[float, str], None]] = None, cancel: Optional[threading.Event] = None,
+                   zoom: Optional[Zoom] = None) -> Path:
+        """Un solo vídeo con las partes seguidas, en el orden dado. `click` = disparos del clic de todo el vídeo (cada parte usa los suyos).
+        `zoom` = la zona del vídeo que sale en todas las partes."""
         video, out = Path(video), Path(out)
         if not pieces:
             raise ValueError("No hay nada que exportar.")
@@ -99,7 +102,7 @@ class ExportPractice:
                 vid = sub / "v.mp4"
                 name = pc.label or f"Parte {i + 1} de {n}"
                 self.export.run(video, vid, speed=speed, start=pc.start, end=pc.end, max_height=max_height, render=pc.render,
-                                quality=quality, with_audio=False, cancel=cancel,
+                                quality=quality, with_audio=False, cancel=cancel, zoom=zoom,
                                 progress=lambda f, m, base=base, name=name: say(base + f / n * 0.9, f"{name}: {m}"))
                 videos.append(vid)
                 wavs.append(self._audio(video, speed, pc.start, pc.end - pc.start, sub, stem_mix, click, info))

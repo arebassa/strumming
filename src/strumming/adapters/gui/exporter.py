@@ -16,6 +16,7 @@ from ... import bootstrap
 from ...application.errors import Cancelled
 from ...application.export_practice import Piece
 from ...domain.timecodes import (VideoInfo, bar_range_span, format_time, frame_times, parse_time, span_label, target_size)
+from ...domain.video_zoom import Zoom, output_size
 from .widgets import chip, segmented
 from .overlay import OverlayConfig, paint_chord_overlay, paint_overlay, paint_section_overlay, paint_speed_overlay, speed_text
 
@@ -53,9 +54,9 @@ class ExportWorker(QThread):
 
     def __init__(self, video, out, speed, start, end, max_height, cfg: OverlayConfig,
                  states: list, beats: int, subs: int, services, click: Optional[list] = None, speed_info=None, parent=None, quality: str = Q.DEFAULT,
-                 stem_mix: Optional[dict] = None):
+                 stem_mix: Optional[dict] = None, zoom: Optional[Zoom] = None):
         """`states[i]` = (BeatPosition | None, ChordInfo | None) del fotograma de salida i, ya calculado en el hilo
-        principal: así el hilo no toca los datos que el usuario podría seguir editando."""
+        principal: así el hilo no toca los datos que el usuario podría seguir editando. `zoom` = la zona del vídeo que se exporta (None = entero)."""
         super().__init__(parent)
         self.video, self.out, self.speed, self.start_s, self.end_s, self.max_height = video, out, speed, start, end, max_height
         self.cfg, self.states, self.beats, self.subs = cfg, states, beats, subs
@@ -64,6 +65,7 @@ class ExportWorker(QThread):
         self.click = click                    # disparos del clic ya calculados (hilo principal), o None
         self.quality = quality
         self.stem_mix = stem_mix              # {WAV de un stem: ganancia} o None (audio original)
+        self.zoom = zoom
         self._cancel = threading.Event()
 
     def cancel(self):
@@ -73,7 +75,7 @@ class ExportWorker(QThread):
         try:
             sv = self.services
             info = sv.probe.info(self.video)
-            size = target_size(info, self.max_height)
+            size = output_size(info, self.max_height, self.zoom)      # la capa se dibuja al tamaño de lo que sale (la zona, si hay zoom)
 
             def render(i, t):
                 pos, chord = self.states[min(i, len(self.states) - 1)]
@@ -81,7 +83,7 @@ class ExportWorker(QThread):
             out = sv.export_video.run(self.video, self.out, speed=self.speed, start=self.start_s, end=self.end_s,
                                max_height=self.max_height, render=render, click=self.click,
                                progress=lambda f, m: self.progress.emit(f, m), cancel=self._cancel, quality=self.quality,
-                               stem_mix=self.stem_mix)
+                               stem_mix=self.stem_mix, zoom=self.zoom)
             self.done.emit(str(out))
         except Cancelled:
             self.cancelled.emit()
@@ -97,12 +99,14 @@ class PiecesExportWorker(QThread):
     cancelled = Signal()
 
     def __init__(self, video, out, parts: list, max_height, cfg: OverlayConfig, beats: int, subs: int, services,
-                 click: Optional[list] = None, stem_mix: Optional[dict] = None, parent=None, quality: str = Q.DEFAULT):
+                 click: Optional[list] = None, stem_mix: Optional[dict] = None, parent=None, quality: str = Q.DEFAULT,
+                 zoom: Optional[Zoom] = None):
         """`parts[i]` = (inicio, fin, velocidad %, vueltas, estados, información de velocidad, nombre) con los estados de cada
         fotograma de esa parte ya calculados en el hilo principal (igual que en `ExportWorker`)."""
         super().__init__(parent)
         self.video, self.out, self.parts, self.max_height = video, out, parts, max_height
         self.cfg, self.beats, self.subs, self.click, self.stem_mix, self.quality = cfg, beats, subs, click, stem_mix, quality
+        self.zoom = zoom
         self.services = services
         self._cancel = threading.Event()
 
@@ -112,7 +116,7 @@ class PiecesExportWorker(QThread):
     def run(self):
         try:
             sv = self.services
-            size = target_size(sv.probe.info(self.video), self.max_height)
+            size = output_size(sv.probe.info(self.video), self.max_height, self.zoom)
 
             def maker(states, speed_info):
                 def render(i, t):
@@ -122,7 +126,7 @@ class PiecesExportWorker(QThread):
             pieces = [Piece(a, b, pct, laps, maker(states, info), name) for a, b, pct, laps, states, info, name in self.parts]
             out = sv.export_practice.run_pieces(self.video, self.out, pieces, max_height=self.max_height, stem_mix=self.stem_mix,
                                                 click=self.click, quality=self.quality, cancel=self._cancel,
-                                                progress=lambda f, m: self.progress.emit(f, m))
+                                                progress=lambda f, m: self.progress.emit(f, m), zoom=self.zoom)
             self.done.emit(str(out))
         except Cancelled:
             self.cancelled.emit()

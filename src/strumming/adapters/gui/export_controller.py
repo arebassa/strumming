@@ -77,7 +77,7 @@ class ExportController:
 
     def start(self, out: Path, speed: float, start: float, end, max_height, metro: bool, chords: bool, nxt=None,
                      click: bool = False, speed_label: Optional[bool] = None, stem_mix: Optional[dict] = None,
-              show_section: Optional[bool] = None):
+              show_section: Optional[bool] = None, zoom=None):
         """Calcula la capa de cada fotograma en el hilo principal y lanza la exportación en segundo plano."""
         info = bootstrap.services().probe.info(self.win.video)
         times = frame_times(info, speed, start, end)
@@ -92,12 +92,12 @@ class ExportController:
         w = ExportWorker(self.win.video, out, speed, start, end, max_height, cfg, states,
                          g.beats_per_bar if g else 4, g.subdivisions if g else 1, bootstrap.services(),
                          click=self.win._click_events(start, end) if click else None,
-                         speed_info=SpeedInfo(speed) if cfg.speed_enabled else None, quality=self.win.quality, stem_mix=stem_mix)
+                         speed_info=SpeedInfo(speed) if cfg.speed_enabled else None, quality=self.win.quality, stem_mix=stem_mix, zoom=zoom)
         self._launch(w)
 
     def start_pieces(self, out: Path, pieces: list, plan, speed: float, max_height, metro: bool, chords: bool, nxt=None,
                      click: bool = False, speed_label: Optional[bool] = None, stem_mix: Optional[dict] = None,
-                     show_section: Optional[bool] = None):
+                     show_section: Optional[bool] = None, zoom=None):
         """Un solo vídeo con varias partes seguidas: cada tramo de `pieces` [(inicio, fin, nombre)] y, si hay `plan`, cada escalón de la
         subida (con sus vueltas). La capa de cada parte se calcula aquí (hilo principal) y el resto, en segundo plano."""
         w = self.win
@@ -121,7 +121,7 @@ class ExportController:
         w._busy("Exportando…", "Exportando el vídeo", cancel=self.cancel)
         events = w._click_events(min(p[0] for p in pieces), max(p[1] for p in pieces)) if click else None
         worker = PiecesExportWorker(w.video, out, parts, max_height, cfg, g.beats_per_bar if g else 4, g.subdivisions if g else 1,
-                                    bootstrap.services(), click=events, stem_mix=stem_mix, quality=w.quality)
+                                    bootstrap.services(), click=events, stem_mix=stem_mix, quality=w.quality, zoom=zoom)
         self._launch(worker)
 
     def _launch(self, w):
