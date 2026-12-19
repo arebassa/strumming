@@ -1,3 +1,4 @@
+import pytest
 import numpy as np
 from strumming.domain.grid import (estimate_grid, quantize, bar_pattern, dominant_pattern,
                             format_pattern, slot_label)
@@ -124,6 +125,44 @@ def test_split_stroke_does_not_shift_following_slots():
     idx = assign_slots(strums, g)
     assert idx[5] == idx[4]                      # comparte posición
     assert idx[:5] + idx[6:] == base             # el resto no se mueve
+
+
+@pytest.mark.parametrize("missing", [1, 2, 3])
+@pytest.mark.parametrize("hole", [0, 1, 7, 15])
+def test_strokes_without_direction_do_not_break_the_up_down_parity(hole, missing):
+    """El vídeo no vio algún golpe (solo se oyó, sin dirección) y los vecinos pueden tener la misma dirección: los huecos siguen de uno en uno."""
+    from strumming.domain.grid import assign_slots
+    g = Grid(87, 4, 0.0, 4)                                                   # semicorcheas de ~172 ms
+    strums = [Strum(0.16 * i + 0.01 * ((i * 7) % 3), SONORO, DOWN if i % 2 == 0 else UP) for i in range(24)]
+    for j in range(hole, hole + missing):
+        strums[j] = Strum(strums[j].time, SONORO, None)                       # el golpe que el vídeo no vio
+    idx = assign_slots(strums, g)
+    assert idx == list(range(idx[0], idx[0] + len(strums))), (hole, missing, idx)
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_slots_are_recovered_when_some_strokes_have_no_direction_and_some_are_missing(seed):
+    """Golpes en huecos conocidos (alguno sin dirección, algún hueco vacío): se recuperan los huecos, no una posición de más o de menos."""
+    from strumming.domain.grid import assign_slots
+    rng = np.random.default_rng(seed)
+    g = Grid(87, 4, 0.0, 4)
+    step = g.beat_s / g.subdivisions
+    slots = [k for k in range(40) if k < 3 or rng.random() < 0.8]            # algunos huecos sin ningún golpe
+    strums = [Strum(k * step + rng.normal(0, 0.008), SONORO, (DOWN if k % 2 == 0 else UP) if rng.random() < 0.65 else None)
+              for k in slots]
+    assert assign_slots(strums, g) == slots
+
+
+def test_the_parity_still_counts_from_the_last_stroke_with_a_direction():
+    """Con golpes sin dirección entre medias, dos golpes con la misma dirección siguen cayendo a un número par de huecos."""
+    from strumming.domain.grid import assign_slots
+    g = Grid(87, 4, 0.0, 4)
+    dirs = [DOWN, UP, DOWN, None, DOWN, UP, DOWN, UP, None, None, UP, DOWN, UP, DOWN, UP, DOWN]
+    strums = [Strum(0.16 * i, SONORO, d) for i, d in enumerate(dirs)]        # tras cada None falta un golpe de la dirección contraria al siguiente
+    idx = assign_slots(strums, g)
+    known = [(k, s.direction) for k, s in zip(idx, strums) if s.direction]
+    for (k0, d0), (k1, d1) in zip(known[:-1], known[1:]):
+        assert (k1 - k0) % 2 == (0 if d0 == d1 else 1), (k0, d0, k1, d1)
 
 
 def test_running_median_matches_scipy_median_filter():

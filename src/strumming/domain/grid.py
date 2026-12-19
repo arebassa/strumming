@@ -102,7 +102,9 @@ def assign_slots(strums: list[Strum], grid: Grid) -> list[int]:
     out: list[int] = []
     prev_t = None
     prev_d = None
+    since = 0      # posiciones avanzadas desde el último rasgueo CON dirección
     for s in strums:
+        m = 0
         if prev_t is None:
             n = int(round((s.time - grid.first_beat) / nominal))
         else:
@@ -112,9 +114,11 @@ def assign_slots(strums: list[Strum], grid: Grid) -> list[int]:
                 # la dirección fija la paridad del salto; el candidato más cercano a
                 # dt/P gana. Un salto 0 (misma dirección, muy seguido) es un movimiento
                 # partido en dos: comparte posición en vez de desplazar todo lo siguiente.
+                # La paridad cuenta desde el último rasgueo con dirección: los que solo se
+                # oyeron (sin dirección) en medio ya han avanzado `since` posiciones.
                 x = dt / P
                 want = 1 if prev_d != s.direction else 0
-                cands = [c for c in range(want, int(x) + 4, 2)]
+                cands = [c for c in range((want - since) % 2, int(x) + 4, 2)]
                 m = min(cands, key=lambda c: abs(c - x))
             n = out[-1] + m
             local = dt / m if m else P
@@ -123,7 +127,9 @@ def assign_slots(strums: list[Strum], grid: Grid) -> list[int]:
         out.append(n)
         prev_t = s.time
         if s.direction:
-            prev_d = s.direction
+            prev_d, since = s.direction, 0
+        else:
+            since += m
     return out
 
 
