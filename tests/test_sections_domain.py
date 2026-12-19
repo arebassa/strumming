@@ -26,6 +26,22 @@ def test_a_section_is_at_least_one_bar_and_stays_in_range():
     assert S.round_loop((4.0, 8.0), {}) is None and S.round_loop((4.0, 8.0), {1: 0.0}) is None
 
 
+def test_two_marks_become_the_bars_between_them_in_any_order():
+    assert S.bars_between_marks(4.1, 7.8, EDGES) == (3, 4)
+    assert S.bars_between_marks(7.8, 4.1, EDGES) == (3, 4)                 # el final marcado antes que el inicio: se intercambian
+    assert S.bars_between_marks(4.3, 4.3, EDGES) == (3, 3)                 # dos clics en el mismo sitio: ese compás
+    assert S.bars_between_marks(0.0, 99.0, EDGES) == (1, 8)                # fuera del vídeo: los compases que hay
+    assert S.bars_between_marks(4.0, 4.0, {}) is None
+
+
+def test_loop_names_use_the_first_free_number():
+    assert S.next_loop_name([]) == "Bucle 1"
+    secs = [Section("Bucle 1", 1, 2), Section("Verso", 3, 4), Section("Bucle 3", 5, 6)]
+    assert S.next_loop_name(secs) == "Bucle 2"                             # el hueco que dejó un bucle borrado
+    assert S.next_loop_name(secs + [Section("Bucle 2", 7, 7)]) == "Bucle 4"
+    assert S.next_loop_name([Section("Riff", 1, 1)]) == "Bucle 1"          # uno renombrado deja libre su número
+
+
 def test_overlap_names_the_clashing_section_and_ignores_adjacent_ones():
     a, b = Section("Verso", 5, 12), Section("Estribillo", 13, 20)
     assert S.overlapping([a, b], 10, 14) is a                               # el primero que choca
@@ -90,3 +106,68 @@ def test_reanalysing_keeps_the_sections():
     old = Analysis("v", 10.0, 30.0, sections=[Section("Verso", 5, 12)])
     new = merge_keep_manual(Analysis("v", 10.0, 30.0, strums=[Strum(1.0)]), old)
     assert new.sections == [Section("Verso", 5, 12)] and new.sections is not old.sections
+
+
+# ---------- secciones en segundos: un bucle marcado donde no hay compases (PRD 0017) ----------
+
+def test_a_section_in_seconds_keeps_its_exact_start_and_end():
+    s = Section.in_seconds("Bucle 1", 3.7124, 7.9)
+    assert s.timed and (s.start, s.end) == (3.712, 7.9)                       # al milisegundo
+    assert not Section("Verso", 5, 12).timed
+    assert S.describe(s) == "0:03.7–0:07.9"
+    assert S.describe(Section.in_seconds("X", 59.96, 125.0)) == "1:00.0–2:05.0"   # la décima ya redondeada: nunca «0:60.0»
+
+
+def test_a_section_in_seconds_survives_save_and_load_and_old_readers_still_find_bars(tmp_path, monkeypatch):
+    monkeypatch.setenv("STRUMMING_BACKUP_DIR", str(tmp_path / "bk"))
+    v = tmp_path / "v.mp4"; v.write_bytes(b"x")
+    a = Analysis(str(v), 10.0, 0.0, sections=[Section.in_seconds("Bucle 1", 3.5, 6.25), Section("Verso", 5, 12)])
+    json_store.save(a, v)
+    back = json_store.load(v)
+    loop = next(s for s in back.sections if s.timed)
+    assert (loop.name, loop.start, loop.end) == ("Bucle 1", 3.5, 6.25)
+    assert next(s for s in back.sections if not s.timed) == Section("Verso", 5, 12)
+    raw = json.loads(json_store.sidecar_path(v).read_text())["sections"]
+    assert {"name": "Bucle 1", "first": 0, "last": 0, "start": 3.5, "end": 6.25} in raw     # con first y last: una versión anterior no se rompe
+    assert {"name": "Verso", "first": 5, "last": 12} in raw                                   # las de compases siguen igual que siempre
+
+
+def test_sections_in_seconds_and_in_bars_are_told_apart_by_the_clock_not_the_bars():
+    loop = Section.in_seconds("Bucle 1", 1.0, 3.0)
+    verso = Section("Verso", 3, 4)
+    start = lambda s: s.start if s.timed else (s.first - 1) * 2.0           # el compás 3 empieza en 4 s
+    assert [s.name for s in S.in_order([verso, loop], start)] == ["Bucle 1", "Verso"]
+    later, earlier = Section.in_seconds("B", 5.0, 6.0), Section.in_seconds("A", 1.0, 2.0)
+    assert [s.name for s in S.ordered([later, earlier])] == ["A", "B"]         # las de segundos, juntas y por su inicio
+    assert S.next_start([verso, loop], 0.0, start).name == "Bucle 1" and S.next_start([verso, loop], 1.0, start).name == "Verso"
+    assert S.previous_start([verso, loop], 5.5, start).name == "Verso" and S.previous_start([verso, loop], 2.5, start).name == "Bucle 1"
+    assert S.section_at([loop, verso], 3).name == "Verso" and S.section_at([loop], 0) is None      # el compás 0 no existe: una en segundos nunca es «un compás»
+    assert S.section_at_time([loop, verso], 2.0) is loop and S.section_at_time([loop], 3.0) is None and S.section_at_time([verso], 4.5) is None
+
+
+def test_overlap_in_seconds_ignores_touching_edges_and_names_the_first_clash():
+    a, b = Section.in_seconds("A", 2.0, 5.0), Section.in_seconds("B", 8.0, 12.0)
+    span = lambda s: (s.start, s.end)
+    assert S.overlapping_span([a, b], 4.0, 9.0, span) is a                   # choca con las dos: la primera
+    assert S.overlapping_span([a, b], 5.0, 8.0, span) is None                # justo entre las dos: solo se tocan
+    assert S.overlapping_span([a, b], 2.0, 5.0, span, ignore=a) is None      # al ajustar no choca consigo misma
+    assert S.overlapping_span([a, b], 0.0, 1.0, span) is None
+    flat = Section("Plana", 1, 1)
+    assert S.overlapping_span([flat], 0.0, 9.0, lambda s: (0.0, 0.0)) is None   # una sin sitio (sin compases a los que mirar) no estorba
+    assert S.overlapping_span([flat], 1.0, 9.0, lambda s: (4.0, 4.0)) is None   # ni una sin ancho en medio del tramo: no hay nada que cruzar
+
+
+def test_sections_in_seconds_do_not_depend_on_the_bars_and_do_not_clash_with_them():
+    loop = Section.in_seconds("Bucle 1", 3.0, 4.0)
+    assert S.overlapping([loop], 1, 20) is None                               # las de compases no las ven
+    out, clipped, removed = S.fit_to_bars([loop, Section("Verso", 5, 12)], 3)
+    assert out == [loop] and not clipped and [s.name for s in removed] == ["Verso"]     # al recortar la cuadrícula la de segundos se queda
+    assert S.next_loop_name([loop, Section.in_seconds("Bucle 2", 5.0, 6.0)]) == "Bucle 3"
+    assert S.color_slots([Section("Verso", 1, 2), loop, Section("Verso 2", 3, 4)]) == [0, 1, 0]      # en el orden dado
+
+
+def test_an_analysis_without_strums_is_not_analysed_and_keeps_its_loops_through_a_reanalysis():
+    loops = Analysis("v", 10.0, 0.0, sections=[Section.in_seconds("Bucle 1", 3.0, 4.0)])
+    assert not loops.analyzed and Analysis("v", 10.0, 30.0, strums=[Strum(1.0)]).analyzed
+    new = merge_keep_manual(Analysis("v", 10.0, 30.0, strums=[Strum(1.0)]), loops)
+    assert new.analyzed and [(s.name, s.start, s.end) for s in new.sections] == [("Bucle 1", 3.0, 4.0)]

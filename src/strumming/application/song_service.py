@@ -21,7 +21,7 @@ class SongService:
         return a
 
     def complete_grid(self, a: Analysis, video: Optional[Path] = None) -> None:
-        if a.grid is None:
+        if a.grid is None and a.analyzed:             # sin analizar (solo bucles guardados) no hay cuadrícula que completar
             a.grid = self.tempo.estimate(a.strums, video)
 
     def integrate(self, new: Analysis, video: Path, current: Optional[Analysis], keep_manual: bool) -> Analysis:

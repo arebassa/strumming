@@ -5,6 +5,7 @@ from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import QApplication
 
 from ... import bootstrap
+from ...domain import loop_modes as LM
 from ...domain import quality as Q
 from . import slow_cache
 from .modes import SHORTCUT_NUMBER, WORK_MODES
@@ -78,7 +79,7 @@ def build_menu(win) -> None:
     win.act_undo = add(m, "Deshacer", win.undo, QKeySequence.Undo)
     win.act_redo = add(m, "Rehacer", win.redo, QKeySequence.Redo)
     m.addSeparator()
-    win.mode_only = {"marcar": [], "marcar+nombrar": [], "nombrar": [], "recortar": []}      # elementos que solo valen en ciertos modos
+    win.mode_only = {"marcar": [], "marcar+nombrar": [], "nombrar": [], "recortar": [], "practica": []}      # elementos que solo valen en ciertos modos
     win.mode_only["marcar"].append(add(m, "Marcar cambio de acorde", win._key_mark, "C"))
     win.mode_only["marcar+nombrar"] += [
         add(m, "Insertar cambio de acorde aquí", win._insert_chord_here),
@@ -134,9 +135,17 @@ def build_menu(win) -> None:
     add(m, "Rasgueo anterior", lambda *_: win.step_strum(-1), "Left")
     add(m, "Rasgueo siguiente", lambda *_: win.step_strum(1), "Right")
     m.addSeparator()
+    win.mode_only["practica"].append(add(m, "Marcar el inicio o el final del bucle", win.sections.mark, "B"))
     add(m, "Quitar el bucle", win._clear_loop, "L")
     add(m, "Sección anterior", lambda *_: win.sections.step(-1), "[")
     add(m, "Sección siguiente", lambda *_: win.sections.step(1), "]")
+    ml = m.addMenu("Modo de los bucles")                                  # lo mismo que los tres iconos del modo bajo la línea de tiempo
+    ml.setToolTipsVisible(True)
+    lgrp = QActionGroup(win); lgrp.setExclusive(True)
+    win.loop_mode_actions = {}
+    for mode in LM.MODES:
+        act = add(ml, LM.LABELS[mode], lambda *_, k=mode: win.sections.set_mode(k), checkable=True)
+        act.setToolTip(LM.TIPS[mode]); lgrp.addAction(act); win.loop_mode_actions[mode] = act
     m.addSeparator()
     for secs, mods in ((0.5, "Alt+Shift"), (1.0, "Alt"), (5.0, "Shift")):
         lab = f"{secs:g}".replace(".", ",")

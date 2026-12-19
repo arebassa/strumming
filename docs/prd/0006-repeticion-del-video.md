@@ -28,7 +28,7 @@ Un botón de modo de repetición con tres estados, cada uno con su icono y su co
 14. Como guitarrista, quiero que el botón esté siempre activo y no solo con bucle, para que sirva de selector de modo.
 15. Como guitarrista, quiero que elegir un compás de la lista solo salte a su inicio, para que no me meta en un bucle sin querer.
 16. Como guitarrista, quiero que elegir un tramo de acorde (clic, Enter al nombrar, ⌘U) solo salte a su inicio, para que el vídeo siga mientras lo nombro.
-17. Como guitarrista, quiero que el único gesto que crea un bucle sea Mayús+arrastrar, para tener una regla simple.
+17. Como guitarrista, quiero que el único gesto que crea un bucle sea Mayús+arrastrar, para tener una regla simple. *(Actualizado el 2026-12-18, PRD 0017: en la Práctica, el botón «Marcar bucle» / la tecla B crean además un bucle que se guarda como sección.)*
 18. Como guitarrista, quiero que desaparezca la casilla «Bucle en el compás elegido», para no tener un ajuste escondido.
 19. Como guitarrista, quiero que Marcar acordes no cree bucles al elegir un tramo, para moverme libremente.
 20. Como guitarrista, quiero que el glosario defina «Repetición» y diga cómo nace el bucle, para entender el vocabulario.

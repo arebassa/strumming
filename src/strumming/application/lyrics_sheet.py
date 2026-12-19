@@ -7,6 +7,7 @@ from ..domain import chord_bars as bars
 from ..domain import chordpro as cp
 from ..domain.gridtime import GridTime
 from ..domain.models import Analysis
+from ..domain.sections import ordered
 from .ports import TextFiles
 
 
@@ -18,7 +19,7 @@ class LyricsSheet:
 
     @staticmethod
     def ordered_sections(a: Analysis):
-        return sorted(a.sections, key=lambda s: (s.first, s.last))
+        return [s for s in ordered(a.sections) if not s.timed]          # la letra va por compases: una sección en segundos no tiene
 
     @staticmethod
     def can_paste(a: Analysis | None) -> tuple[bool, str]:

@@ -8,6 +8,7 @@ import time
 from typing import Optional
 
 from ..domain.models import Analysis, Chord, ClickSettings, Grid, Section, Strum
+from ..domain.sections import ordered
 
 
 class EditHistory:
@@ -30,7 +31,7 @@ class EditHistory:
                 "start": a.start, "click": a.click.to_dict() if a.click else None,
                 "grid": (g.bpm, g.beats_per_bar, g.first_beat, g.subdivisions, g.anchored) if g else None,
                 "roi": tuple(a.roi) if a.roi else None, "av": a.av_offset, "warning": a.warning,
-                "sections": tuple((s.name, s.first, s.last) for s in sorted(a.sections, key=lambda s: (s.first, s.last)))}
+                "sections": tuple((s.name, s.first, s.last, s.start, s.end) for s in ordered(a.sections))}
 
     @staticmethod
     def apply(a: Analysis, snap) -> None:

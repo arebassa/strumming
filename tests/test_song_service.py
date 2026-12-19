@@ -39,3 +39,16 @@ def test_pure_chord_helpers():
     assert not chordlib.glue_to_beats(cs, [1.0, 2.0, 3.0])
     assert [c.name for c in chordlib.remove_before(cs, 2.0)] == ["A"] and len(cs) == 2
     assert chordlib.remove_before(cs, None) == []
+
+
+def test_a_video_with_only_saved_loops_is_not_given_a_grid(tmp_path):
+    """Sin analizar no hay cuadrícula (los bucles van en segundos): abrirlo no debe ponerse a estimar el tempo del audio."""
+    from strumming.domain.sections import Section
+    v = tmp_path / "s.mp4"; v.write_bytes(b"x")
+    svc = _svc()
+    svc.save(Analysis(str(v), 10.0, 0.0, sections=[Section.in_seconds("Bucle 1", 3.0, 4.0)]), v)
+    a = svc.open(v)
+    assert a.grid is None and a.sections[0].timed
+    new = Analysis(str(v), 10.0, 30.0, [Strum(1.0, SONORO, DOWN)], grid=Grid(80.0, 4, 1.0, 2))
+    out = svc.integrate(new, v, a, keep_manual=False)                    # analizarlo después no pierde los bucles
+    assert [s.name for s in out.sections] == ["Bucle 1"] and svc.repository.load(v).sections[0].start == 3.0

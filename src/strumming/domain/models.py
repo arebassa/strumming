@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, asdict
 from typing import Optional
 
 from .click import ClickSettings
-from .sections import Section
+from .sections import Section, ordered
 
 SONORO = "sonoro"
 FANTASMA = "fantasma"
@@ -68,6 +68,12 @@ class Analysis:
     sections: list[Section] = field(default_factory=list)  # secciones con nombre (intervalos de compases)
     lyrics: str = ""  # letra de la canción: texto libre en ChordPro (panel «Letra»)
 
+    @property
+    def analyzed(self) -> bool:
+        """¿Se analizó el vídeo? Un análisis sin rasgueos es solo lo que la persona guardó antes de analizar (sus bucles): no tiene cuadrícula ni hay
+        nada de lo que estimarla."""
+        return bool(self.strums)
+
     def to_dict(self):
         return {
             "video": self.video, "duration": self.duration, "fps": self.fps,
@@ -79,7 +85,7 @@ class Analysis:
             "chords": [c.to_dict() for c in sorted(self.chords, key=lambda c: c.time)],
             "start": self.start,
             "click": self.click.to_dict() if self.click else None,
-            "sections": [s.to_dict() for s in sorted(self.sections, key=lambda s: (s.first, s.last))],
+            "sections": [s.to_dict() for s in ordered(self.sections)],
             "lyrics": self.lyrics,
         }
 

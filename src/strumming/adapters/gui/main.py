@@ -51,6 +51,8 @@ from .lyrics_export import LyricsExportController
 from .projects import ProjectsController
 from .recorte import BLOCKED as CUTS_BLOCKED, CutsController
 from .recorte_panel import RecortePanel
+from .bucle_panel import BuclePanel
+from .loop_mode_panel import LoopModePanel
 from .tasks import TaskProgress
 from .export_controller import ExportController
 from .settings_window import SettingsWindow
@@ -166,6 +168,8 @@ class MainWindow(QMainWindow):
         self.segs_panel, self.now_panel = SegmentsPanel(), NowPanel()
         self.sections_panel = SectionsPanel()
         self.recorte_panel = RecortePanel()
+        self.bucle_panel = BuclePanel()
+        self.loop_mode_panel = LoopModePanel()          # los tres iconos del modo de los bucles (tras una raya), siempre a la vista bajo la línea de tiempo
         self.letra_panel = LetraPanel(int(self.settings.value("letra/per_line", 2)), str(self.settings.value("letra/mode", "en línea")))
         self.practice_panel = PracticePanel(self.settings.value("practice/show_video", True, type=bool),
                                             self.settings.value("practice/count_in", False, type=bool),
@@ -189,6 +193,10 @@ class MainWindow(QMainWindow):
         self.timeline = Timeline()
         self.timeline.seekRequested.connect(self.seek_orig)
         self.timeline.loopChanged.connect(self._loop_changed)
+        self.timeline.loop_snap = self.sections.place            # Mayús+arrastrar se pega a los pulsos o a los compases según el modo de los bucles
+        self.timeline.sectionClicked.connect(self.sections.strip_clicked)       # la franja de las secciones: elegir, repetir y menú
+        self.timeline.sectionActivated.connect(self.sections.practice)
+        self.timeline.sectionMenuRequested.connect(self.sections.show_menu)
         self.timeline.loopSet.connect(lambda on: self._update_repeat_ui())
         self.timeline.strumsEdited.connect(self._edited)
         self.timeline.viewChanged.connect(self._sync_scrollbar)
@@ -249,6 +257,8 @@ class MainWindow(QMainWindow):
         self.btn_panel.setChecked(_vis not in (False, "false", "0", 0))
         self.inspector.setVisible(self.btn_panel.isChecked())
         self.zoom_row.attach_cuts(self.recorte_panel)
+        self.zoom_row.attach_loops(self.bucle_panel)
+        self.zoom_row.attach_mode(self.loop_mode_panel)           # el último: queda pegado a «Ajustar la vista al bucle», delante de las herramientas
         self._tl_extras = [self.grip, self.zoom_row]          # lo que se oculta con la línea de tiempo
         _tv = self.settings.value("timeline_visible", True)
         self.btn_timeline.setChecked(_tv not in (False, "false", "0", 0))
@@ -275,6 +285,7 @@ class MainWindow(QMainWindow):
             self.set_workmode("ver", remember=False)                # sin vídeo no se puede hacer nada: se enseña «Ver»…
             self._mode_after_open = m                               # …y al abrir el primero se vuelve al último modo usado
         self.cutter.apply_lock()                                    # sin vídeo, los modos y exportar están desactivados
+        self.sections.update_save_state()                           # y los botones de los bucles y la franja vacía lo dicen (sin vídeo no se puede marcar)
         if video:
             self.open_video(video)
 
@@ -365,7 +376,8 @@ class MainWindow(QMainWindow):
 
     @property
     def duration(self) -> float:
-        return self.analysis.duration if self.analysis else self.player.duration() / 1000.0 * self._factor()
+        """Lo que dura el vídeo (s del original): lo sabe el análisis; sin analizar (aunque ya tenga guardados sus bucles), el reproductor."""
+        return self.analysis.duration if (self.analysis and self.analysis.analyzed) else self.player.duration() / 1000.0 * self._factor()
 
     @staticmethod
     def _fmt(t):
@@ -439,6 +451,9 @@ class MainWindow(QMainWindow):
         if hasattr(self, "cutter"):
             self.cutter.enter() if key == "recortar" else self.cutter.leave()
         self._update_recorte_bar()
+        self.timeline.set_sections_always(key == "practica")        # en la Práctica la franja de bucles se ve siempre: ahí se marcan
+        if key != "practica":
+            self.sections.cancel_mark()
         if key == "practica":
             self.practice.enter()
         elif self.practice.entered:
@@ -853,8 +868,10 @@ class MainWindow(QMainWindow):
         self._update_recorte_bar()
 
     def _update_recorte_bar(self):
-        """Las herramientas de «Recortar» van en la fila del zoom, bajo la línea de tiempo, y solo se ven en ese modo."""
-        self.recorte_panel.setVisible(self.workmode == "recortar" and self.timeline.isVisibleTo(self))
+        """Las herramientas de «Recortar» y las de los bucles de la Práctica van en la fila del zoom, bajo la línea de tiempo, cada una solo en su modo."""
+        shown = self.timeline.isVisibleTo(self)
+        self.recorte_panel.setVisible(self.workmode == "recortar" and shown)
+        self.bucle_panel.setVisible(self.workmode == "practica" and shown)
 
     def _overlay_toggled(self, on):
         self._set_overlay_flag("enabled", on)
@@ -1141,6 +1158,7 @@ class MainWindow(QMainWindow):
         self.practice.before_video_change()
         self.player.pause()
         self.timeline.loop = None
+        self.sections.cancel_mark()
         self._sel_seg = -1
         self.video = path
         self.cutter.apply_lock()                                    # ya hay vídeo: se activan los modos
@@ -1469,7 +1487,7 @@ class MainWindow(QMainWindow):
         """Sin análisis la línea de tiempo no tiene duración propia: la toma del reproductor. Sin ella un clic o un arrastre se quedaban en el
         segundo 0 (se acota a la duración) y el zoom no pasaba de 3 s."""
         dur = self.duration
-        if self.analysis is None and dur > 0 and abs(self.timeline.duration - dur) > 1e-6:
+        if not (self.analysis and self.analysis.analyzed) and dur > 0 and abs(self.timeline.duration - dur) > 1e-6:
             self.timeline.set_data(dur, [], None)
 
     def _on_duration(self, ms):
@@ -1479,7 +1497,7 @@ class MainWindow(QMainWindow):
             self.cutter.on_duration()
             self._load_watch.stop()
             if self.status.text() in (self.LOADING,) or self.status.text().startswith("El vídeo tarda"):
-                self.status.setText(self.OPENED if self.analysis is None else "")
+                self.status.setText(self.OPENED if not (self.analysis and self.analysis.analyzed) else "")
         if not self.practice.active:
             self.lbl_time.setText(f"{self._fmt(self.orig_pos())} / {self._fmt(self.duration)}")      # el total llega con el vídeo
 
@@ -1599,10 +1617,13 @@ class MainWindow(QMainWindow):
             self.seek_orig(nxt)
 
     def _loop_changed(self, loop):
+        self.sections.loop_replaced()                          # otro bucle a mano: el inicio marcado a medias se descarta y ninguna sección sigue elegida
         self.sections.update_save_state()
         self.practice.loop_changed()                           # (el bucle ya se ve en la línea de tiempo y en el botón de repetir)
 
     def _clear_loop(self):
+        self.sections.cancel_mark()
+        self.sections.release_chosen_loop()                    # si lo que se repetía era la sección elegida, ya no lo está
         self.timeline.loop = None
         self.timeline.update()
         self._update_repeat_ui()
