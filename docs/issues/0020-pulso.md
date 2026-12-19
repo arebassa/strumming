@@ -8,7 +8,7 @@ HITL = necesita que una persona lo juzgue; se deja implementado pero **sin valid
 |---|------|------|---------------|-----------|--------|
 | 1 | El modo «Pulso» y su metrónomo | HITL | — | 1, 2, 10–16, 59–62 | Hecha (sin validar a ojo) |
 | 2 | El plan de subida | AFK | 1 | 35–41 | Hecha (sin validar a ojo) |
-| 3 | Oír la guitarra: tarjeta, entrada, nivel y corrección | HITL | 1 | 3–9 | Pendiente |
+| 3 | Oír la guitarra: tarjeta, entrada, nivel y corrección | HITL | 1 | 3–9 | Hecha, falta la tarjeta real |
 | 4 | Cada rasgueo respecto al pulso, en vivo | HITL | 3 | 17–31 | Pendiente |
 | 5 | La toma: la línea temporal, parar y guardar | HITL | 2, 4 | 32–34, 42–47, 58 | Pendiente |
 | 6 | Las tomas: la lista y revisar una toma | HITL | 5 | 48–57 | Pendiente |
@@ -81,14 +81,17 @@ La sección «Plan de práctica» del panel: «De [60] a [100] BPM», «Subir [5
 La sección «Tarjeta de audio» del panel: elegir la tarjeta (entre las que tienen entrada y salida) y el canal de la guitarra, el medidor de nivel y el campo «Corrección (ms)» con la latencia que declara la tarjeta. El metrónomo pasa a sonar por una corriente dúplex abierta sobre esa tarjeta, de modo que cada bloque de guitarra que llega y de clic que sale comparten posición. Permiso de micrófono y fallos (sin permiso, sin tarjeta, tarjeta que se desconecta) con mensajes claros. Incluye la comprobación con la tarjeta real que el ADR 0005 deja pendiente.
 
 ### Acceptance criteria
-- [ ] El panel lista las tarjetas con entrada y salida; la elegida y el canal se recuerdan; si la guardada ya no está, lo dice y enseña la lista.
-- [ ] El metrónomo suena por la tarjeta elegida y la guitarra entra por el mismo bloque de la misma corriente (con la tarjeta falsa, una prueba comprueba posición a posición que lo que sale y lo que entra comparten reloj).
-- [ ] El medidor de nivel sigue la entrada (con una señal conocida marca el valor esperado) y se pone rojo cerca de saturar.
-- [ ] «Corrección (ms)» acepta valores negativos y positivos (−50 a +50) y se recuerda; el panel dice la latencia de ida y vuelta que declara la tarjeta.
-- [ ] Sin permiso de micrófono: el modo dice dónde concederlo y el resto de la app sigue; sin tarjeta, o con la tarjeta desconectada a mitad: aviso claro y el botón de empezar explica por qué está desactivado; nada se cuelga.
-- [ ] El texto del permiso de micrófono está en el `.spec` del paquete (la comprobación en un paquete construido es de la fase 7).
+- [x] El panel lista las tarjetas con entrada y salida; la elegida y el canal se recuerdan; si la guardada ya no está, lo dice y enseña la lista.
+- [x] El metrónomo suena por la tarjeta elegida y la guitarra entra por el mismo bloque de la misma corriente (con la tarjeta falsa, una prueba comprueba posición a posición que lo que sale y lo que entra comparten reloj).
+- [x] El medidor de nivel sigue la entrada (con una señal conocida marca el valor esperado) y se pone rojo cerca de saturar.
+- [x] «Corrección (ms)» acepta valores negativos y positivos (−50 a +50) y se recuerda; el panel dice la latencia de ida y vuelta que declara la tarjeta.
+- [x] Sin permiso de micrófono: el modo dice dónde concederlo y el resto de la app sigue; sin tarjeta, o con la tarjeta desconectada a mitad: aviso claro y el botón de empezar explica por qué está desactivado; nada se cuelga.
+- [x] El texto del permiso de micrófono está en el `.spec` del paquete (la comprobación en un paquete construido es de la fase 7).
 - [ ] **(La persona, con su tarjeta)** Con un cable de la salida a la entrada, un guion de comprobación compara la latencia medida con la declarada y su variación entre arranques; el resultado se anota en el ADR 0005 y, si se desvía más de 2–3 ms, se propone «Calibrar con cable» como fase aparte.
-- [ ] Pruebas de la ventana sin pantalla con la tarjeta falsa (lista, elección, nivel, mensajes) y de lo que no necesita tarjeta en el adaptador de PortAudio (listar, errores).
+- [x] Pruebas de la ventana sin pantalla con la tarjeta falsa (lista, elección, nivel, mensajes) y de lo que no necesita tarjeta en el adaptador de PortAudio (listar, errores).
+
+
+**Hecha el 2026-12-19 salvo lo que pide la tarjeta de verdad; sin validar a ojo ni de oído.** Probada sin pantalla con la tarjeta falsa (lista, elección, recuerdo, nivel, corrección, desconexión, silencio) y con capturas. Falta, para la persona: (1) ver que la lista, el canal y el medidor funcionan con su tarjeta y su guitarra; (2) que macOS pide el permiso del micrófono al abrir la tarjeta y que, si se niega, el aviso de «no llega señal» aparece (se sospecha por tres segundos de silencio digital, porque PortAudio no avisa); (3) desenchufar la tarjeta con el modo abierto; (4) ejecutar el guion de latencia con un cable (`tools/pulso_latencia.py`) y anotar el resultado en el ADR 0005. Decisiones al hacerla: la corriente se abre al entrar en el modo (no al empezar) para que el medidor de nivel siga la guitarra; con una sola tarjeta y nada recordado se elige sola, con varias se obliga a elegir; si la recordada ya no está se dice y no se elige otra; sin tarjeta (o sin poder abrirla) el botón de empezar y la barra espaciadora dicen por qué y no suena nada (el metrónomo de la fase 1 por la salida del Mac ya no se usa); la lista de tarjetas se vuelve a pedir a PortAudio solo con la corriente cerrada (hacerlo con una abierta la corta) y la corrección no se cambia mientras suena.
 
 ### Blocked by
 - 1

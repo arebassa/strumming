@@ -5,11 +5,12 @@ Son vistas: no conocen la sesión de audio ni los casos de uso; avisan con seña
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QCheckBox, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout
+from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout
 
 from ...domain.metronome import BEATS_RANGE, MAX_BPM, MIN_BPM, PLAN_BARS_RANGE, PLAN_STEP_RANGE, SUBS_RANGE, Plan
 from .panels import Panel
 from .practice_panel import StairsView
+from .pulse_view import LevelMeter
 from .widgets import hbox, shrinkable
 
 LINK = "#7fb0ff"            # el color va en línea: la paleta no llega a un enlace bajo la hoja de estilos
@@ -17,6 +18,108 @@ LINK = "#7fb0ff"            # el color va en línea: la paleta no llega a un enl
 
 def link(href: str, text: str) -> str:
     return f'<a href="{href}" style="color:{LINK};text-decoration:none">{text}</a>'          # enlaces, no botones: sin cajas con borde
+
+
+CORRECTION_RANGE_MS = (-50.0, 50.0)
+
+
+class CardPanel(Panel):
+    """Sección «Tarjeta de audio»: la tarjeta, la entrada de la guitarra, el nivel, la latencia que declara y la «Corrección (ms)»."""
+    cardChosen = Signal(str)                     # nombre de la tarjeta elegida ("" = ninguna)
+    channelChosen = Signal(int)                  # entrada elegida (desde 0)
+    correctionChanged = Signal(float)            # ms
+    refreshRequested = Signal()
+    EXPOSED = ()
+
+    def __init__(self, correction: float = 0.0):
+        super().__init__()
+        self.cmb_card = QComboBox(); self.cmb_channel = QComboBox()
+        self.spin_correction = QDoubleSpinBox(); self.spin_correction.setRange(*CORRECTION_RANGE_MS); self.spin_correction.setDecimals(1)
+        self.spin_correction.setSingleStep(0.5); self.spin_correction.setValue(correction)
+        for c in (self.cmb_card, self.cmb_channel):
+            c.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon); c.setMinimumContentsLength(8)
+        shrinkable(self.cmb_card, self.cmb_channel, self.spin_correction, minw=62)
+        self.level = LevelMeter()
+        self.lbl_latency = QLabel(""); self.lbl_latency.setObjectName("hint"); self.lbl_latency.setWordWrap(True)
+        self.lbl_note = QLabel(""); self.lbl_note.setWordWrap(True); self.lbl_note.setTextFormat(Qt.PlainText); self.lbl_note.hide()
+        self.lbl_refresh = QLabel(link("refresh", "Buscar tarjetas")); self.lbl_refresh.setTextFormat(Qt.RichText)
+        self.lbl_refresh.setCursor(Qt.PointingHandCursor); self.lbl_refresh.setToolTip("Vuelve a mirar qué tarjetas de audio hay conectadas")
+        tips = {self.cmb_card: "La tarjeta de audio a la que está conectada la guitarra (solo las que tienen entrada y salida)",
+                self.cmb_channel: "La entrada de la tarjeta en la que está la guitarra",
+                self.spin_correction: "Milisegundos que se suman a la latencia que declara la tarjeta: positivo si la guitarra te llega con retraso "
+                                      "(por ejemplo, por un simulador de amplificador), negativo si te llega antes"}
+        for w, tip in tips.items():
+            w.setToolTip(tip)
+        gr = QGridLayout(); gr.setSpacing(6)
+        for col, (text, w) in enumerate((("Entrada", self.cmb_channel), ("Corrección (ms)", self.spin_correction))):
+            lb = QLabel(text); lb.setToolTip(w.toolTip())
+            gr.addWidget(lb, 0, col); gr.addWidget(w, 1, col)
+        lb = QLabel("Tarjeta"); lb.setToolTip(self.cmb_card.toolTip())
+        lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(6)
+        lay.addWidget(lb); lay.addWidget(self.cmb_card); lay.addLayout(gr)
+        lay.addWidget(self.level); lay.addWidget(self.lbl_latency); lay.addWidget(self.lbl_note); lay.addWidget(self.lbl_refresh)
+        self.cmb_card.activated.connect(lambda _i: self.cardChosen.emit(self.cmb_card.currentData() or ""))
+        self.cmb_channel.activated.connect(lambda _i: self.channelChosen.emit(int(self.cmb_channel.currentData() or 0)))
+        self.spin_correction.valueChanged.connect(self.correctionChanged)
+        self.lbl_refresh.linkActivated.connect(lambda _href: self.refreshRequested.emit())
+        self._locked, self._has_cards = False, False
+        self.set_latency(None, correction)
+
+    def _apply_enabled(self) -> None:
+        free = not self._locked
+        self.cmb_card.setEnabled(free and self._has_cards)
+        self.cmb_channel.setEnabled(free and self.cmb_channel.count() > 0)
+        self.spin_correction.setEnabled(free)
+        self.lbl_refresh.setEnabled(free)
+
+    # ------------------------------------------------------------------ se rellena desde fuera
+    def set_cards(self, names: list, current: str = "", empty_text: str = "— elige una tarjeta —") -> None:
+        """La lista de tarjetas; `current` es la elegida ("" = ninguna, y entonces va delante `empty_text`)."""
+        b = self.cmb_card.blockSignals(True)
+        self.cmb_card.clear()
+        if not names:
+            self.cmb_card.addItem("— no hay ninguna conectada —", "")
+        else:
+            if current not in names:
+                self.cmb_card.addItem(empty_text, "")
+            for n in names:
+                self.cmb_card.addItem(n, n)
+        i = self.cmb_card.findData(current) if current else 0
+        self.cmb_card.setCurrentIndex(max(0, i))
+        self.cmb_card.blockSignals(b)
+        self._has_cards = bool(names)
+        self._apply_enabled()
+
+    def set_channels(self, count: int, current: int = 0) -> None:
+        b = self.cmb_channel.blockSignals(True)
+        self.cmb_channel.clear()
+        for i in range(count):
+            self.cmb_channel.addItem(f"Entrada {i + 1}", i)
+        self.cmb_channel.setCurrentIndex(min(max(0, current), max(0, count - 1)))
+        self.cmb_channel.blockSignals(b)
+        self._apply_enabled()
+
+    def set_latency(self, declared_ms, correction_ms: float) -> None:
+        """La latencia de ida y vuelta que declara la tarjeta (None = no hay corriente abierta) y lo que queda con la corrección."""
+        if declared_ms is None:
+            self.lbl_latency.setText("Latencia de ida y vuelta de la tarjeta: —")
+            return
+        fmt = lambda v: f"{v:.1f}".replace(".", ",")
+        text = f"Latencia de ida y vuelta de la tarjeta: {fmt(declared_ms)} ms"
+        if abs(correction_ms) >= 0.05:
+            text += f" · con la corrección, {fmt(declared_ms + correction_ms)} ms"
+        self.lbl_latency.setText(text)
+
+    def set_note(self, text: str, warn: bool = True) -> None:
+        """Un aviso (sin tarjeta, tarjeta desconectada, sin permiso…); "" lo quita."""
+        self.lbl_note.setText(text)
+        self.lbl_note.setStyleSheet(f"color:{'#f0a020' if warn else '#8d919b'};")
+        self.lbl_note.setVisible(bool(text))
+
+    def set_locked(self, locked: bool) -> None:
+        """Con la toma en marcha la tarjeta, la entrada y la corrección no se tocan."""
+        self._locked = locked
+        self._apply_enabled()
 
 
 class MetronomePanel(Panel):
@@ -90,7 +193,9 @@ class PlanPanel(Panel):
         self.plan_step.setToolTip("Cuántos BPM sube (o baja) cada escalón"); self.plan_bars.setToolTip("Cuántos compases dura cada escalón")
         self.plan_text = QLabel(""); self.plan_text.setObjectName("hint"); self.plan_text.setWordWrap(True)
         self.btn_ramp = QPushButton("▶ Empezar con subida"); self.btn_skip = QPushButton("Saltar escalón"); self.btn_restart = QPushButton("Reiniciar")
-        self.btn_ramp.setToolTip("Empieza en el primer escalón y sube el tempo cada vez que acaban sus compases (el botón de empezar de siempre toca a tempo fijo)")
+        self.ramp_tip = "Empieza en el primer escalón y sube el tempo cada vez que acaban sus compases (el botón de empezar de siempre toca a tempo fijo)"
+        self.btn_ramp.setToolTip(self.ramp_tip)
+        self._can_start, self._why_not = True, ""
         self.btn_skip.setToolTip("Pasa al escalón siguiente en el compás que viene"); self.btn_restart.setToolTip("Vuelve al primer escalón en el compás que viene")
         shrinkable(self.btn_ramp, self.btn_skip, self.btn_restart, minw=60)
         lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(6)
@@ -98,7 +203,8 @@ class PlanPanel(Panel):
         lay.addLayout(hbox(QLabel("De"), self.plan_start, QLabel("a"), self.plan_end, QLabel("BPM")))
         lay.addLayout(hbox(QLabel("Subir"), self.plan_step, QLabel("BPM cada"), self.plan_bars, QLabel("compases")))
         lay.addWidget(self.plan_text)
-        lay.addLayout(hbox(self.btn_ramp, self.btn_skip, self.btn_restart))
+        lay.addWidget(self.btn_ramp)
+        lay.addLayout(hbox(self.btn_skip, self.btn_restart))
         self.btn_ramp.clicked.connect(self.startRamp); self.btn_skip.clicked.connect(self.skipStep); self.btn_restart.clicked.connect(self.restartRamp)
         self.set_running(False, False)
 
@@ -117,6 +223,13 @@ class PlanPanel(Panel):
         """Con la subida en marcha, el primer botón la para y los otros dos actúan; con el tempo fijo sonando, el plan no se toca; parado, vale todo."""
         for w in (self.plan_start, self.plan_end, self.plan_step, self.plan_bars):
             w.setEnabled(not running)
+        self._running, self._ramp = running, ramp
         self.btn_ramp.setText("■ Parar" if ramp else "▶ Empezar con subida")
-        self.btn_ramp.setEnabled(not running or ramp)
+        self.btn_ramp.setEnabled(ramp or (not running and self._can_start))
+        self.btn_ramp.setToolTip(self._why_not if not (ramp or running or self._can_start) else self.ramp_tip)
         self.btn_skip.setEnabled(ramp); self.btn_restart.setEnabled(ramp)
+
+    def set_start_enabled(self, enabled: bool, reason: str = "") -> None:
+        """Sin tarjeta (o sin poder oírla) no se puede empezar: el botón dice por qué."""
+        self._can_start, self._why_not = enabled, "" if enabled else reason
+        self.set_running(self._running, self._ramp)

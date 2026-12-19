@@ -22,8 +22,9 @@ def _sd():
 class _Stream:
     """Una corriente abierta; envuelve la de PortAudio y nunca deja que una excepción de la llamada de audio la rompa."""
 
-    def __init__(self, sd, device: Optional[int], sample_rate: int, in_channel: Optional[int], n_out: int, callback: AudioCallback):
+    def __init__(self, sd, device: Optional[int], sample_rate: int, in_channel: Optional[int], n_out: int, callback: AudioCallback, on_close=None):
         self.sample_rate = int(sample_rate)
+        self._on_close = on_close
         self.errors = 0                                    # llamadas de audio que fallaron (se sigue con silencio)
         self._cb = callback
         self._in = in_channel
@@ -55,6 +56,13 @@ class _Stream:
     def _out_only(self, outdata, frames, _time, status):
         self._fill(outdata, None, frames, status)
 
+    @property
+    def active(self) -> bool:
+        try:
+            return bool(self._stream.active)
+        except Exception:                                  # una corriente cerrada por el sistema ya no contesta
+            return False
+
     def start(self) -> None:
         try:
             self._stream.start()
@@ -73,12 +81,28 @@ class _Stream:
             self._stream.close()
         except Exception:
             pass
+        if self._on_close is not None:
+            self._on_close(self)
+
+
+_LIVE: set = set()                                         # las corrientes abiertas ahora (de todo el programa: `bootstrap` puede crear otro adaptador)
 
 
 class PortAudioDuplex:
+    def _forget(self, stream) -> None:
+        _LIVE.discard(stream)
+
     def cards(self) -> list[AudioCard]:
+        """Las tarjetas con entrada y salida. PortAudio solo se entera de las que se conectan o quitan al reiniciarse, y reiniciarlo
+        corta las corrientes abiertas: por eso se reinicia solo si no hay ninguna abierta."""
         try:
-            devices = _sd().query_devices()
+            sd = _sd()
+            if not _LIVE:
+                try:
+                    sd._terminate(); sd._initialize()
+                except Exception:
+                    pass
+            devices = sd.query_devices()
         except Exception:
             return []
         out = []
@@ -102,4 +126,6 @@ class PortAudioDuplex:
             raise AudioError(f"No hay salida de audio disponible: {e}") from e
         if in_channel is not None and int(info["max_input_channels"]) <= in_channel:
             raise AudioError(f"La tarjeta «{info['name']}» no tiene la entrada {in_channel + 1}.")
-        return _Stream(sd, device, int(info["default_samplerate"]), in_channel, min(2, int(info["max_output_channels"])), callback)
+        stream = _Stream(sd, device, int(info["default_samplerate"]), in_channel, min(2, int(info["max_output_channels"])), callback, self._forget)
+        _LIVE.add(stream)
+        return stream

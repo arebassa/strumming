@@ -12,7 +12,7 @@ from PySide6.QtCore import QObject, QTimer
 
 from ... import bootstrap
 from ...application.errors import AudioError
-from ...application.pulse_session import PulseSession
+from ...application.pulse_session import SILENCE_HINT_S, PulseSession
 from ...domain.click import ClickSettings
 from ...domain.metronome import Meter, MetronomeLine, Plan, Segment, clamp_bpm
 from .click_dialog import ClickDialog
@@ -20,6 +20,10 @@ from .click_dialog import ClickDialog
 TICK_MS = 33                       # la ventana lee el estado ~30 veces por segundo
 SKIP_MARGIN_S = 0.3                # «Saltar escalón» y «Reiniciar» actúan en el primer compás que empieza al menos tanto después de lo ya entregado a la tarjeta
 LOCK_TIP = "Está sonando el metrónomo del modo Pulso: páralo antes (barra espaciadora)."
+NO_CARDS = "No hay ninguna tarjeta de audio con entrada y salida conectada. Conecta la tuya y pulsa «Buscar tarjetas»."
+PICK_CARD = "Elige la tarjeta de audio a la que has conectado la guitarra (sección «Tarjeta de audio»)."
+NO_SIGNAL = ("No llega ninguna señal por la entrada {n}. Comprueba la guitarra y el cable y, si macOS te pidió permiso para usar el micrófono "
+             "y lo negaste, concédelo en Ajustes del Sistema → Privacidad y seguridad → Micrófono.")
 # las acciones de teclado que mueven el vídeo: en este modo no actúan (no se mueve nada sin querer mientras se toca)
 VIDEO_KEYS = ("La canción empieza aquí", "Inicio automático de la canción", "Invertir direcciones ↑↓", "Ir al principio", "Rasgueo anterior",
               "Rasgueo siguiente", "Quitar el bucle", "Sección anterior", "Sección siguiente", "Acercar la línea de tiempo",
@@ -32,8 +36,11 @@ class PulseController(QObject):
         super().__init__(win)
         self.win = win
         self.metro, self.screen, self.transport = win.pulse_metronome, win.pulse_screen, win.pulse_transport
-        self.plan_panel = win.pulse_plan
+        self.plan_panel, self.card_panel = win.pulse_plan, win.pulse_card
         self.entered = False                            # el modo Pulso está elegido
+        self.cards: dict = {}                           # las tarjetas con entrada y salida que hay ahora, por nombre
+        self.problem = ""                               # por qué no se puede empezar ("" = se puede)
+        self._hint_on = False                           # el aviso de «no llega señal» está puesto
         self.ramp = False                               # lo que suena sigue el plan de subida (y no un tempo fijo)
         self._run_plan = Plan()                         # el plan con el que empezó lo que suena
         self._fixed_bpm = 80.0                          # el tempo fijo de antes de empezar (el campo de BPM enseña el escalón mientras corre el plan)
@@ -53,6 +60,9 @@ class PulseController(QObject):
         pp = self.plan_panel
         pp.planChanged.connect(self._plan_edited); pp.startRamp.connect(self._ramp_clicked); pp.skipStep.connect(self.skip)
         pp.restartRamp.connect(self.restart)
+        cp = self.card_panel
+        cp.cardChosen.connect(self._card_picked); cp.channelChosen.connect(self._channel_picked)
+        cp.correctionChanged.connect(self._correction_edited); cp.refreshRequested.connect(self.refresh_cards)
         self.transport.toggleRequested.connect(self.toggle)
         self._show_idle()
 
@@ -106,13 +116,15 @@ class PulseController(QObject):
             a.setEnabled(False)
         if w.video is None and w.status.text() == "Abre un vídeo para empezar.":
             self._say("Modo Pulso: no necesita vídeo.")                 # el aviso de arranque no vale aquí
-        self._show_idle()
+        self.refresh_cards()                            # abre la tarjeta elegida (el medidor de nivel ya sigue la guitarra)
+        self.timer.start()
 
     def leave(self) -> None:
         if not self.entered:
             return
         w = self.win
         self.stop()
+        self.timer.stop()
         self.close_session()
         self.entered = False
         w.pulse_screen.hide(); w.pulse_transport.hide()
@@ -144,39 +156,33 @@ class PulseController(QObject):
     def shutdown(self) -> None:
         """Al cerrar la ventana: se para lo que suene y se suelta la tarjeta."""
         self.stop()
+        self.timer.stop()
         self.close_session()
 
     # ------------------------------------------------------------------ empezar y parar
     def toggle(self) -> None:
         self.stop() if self.running else self.start()
 
-    def _open_session(self) -> PulseSession:
-        if self.session is None or not self.session.is_open:
-            s = PulseSession(self._audio())
-            s.open(None, None)
-            self.session = s
-        return self.session
-
     def close_session(self) -> None:
         if self.session is not None:
             self.session.close()
             self.session = None
+        self.card_panel.level.reset()
 
     def start(self, ramp: bool = False) -> bool:
         """Empieza a sonar el metrónomo (cuenta atrás incluida), a tempo fijo o con el plan de subida. False si no se pudo."""
         if self.running:
             return True
-        try:
-            session = self._open_session()
-        except AudioError as e:
-            self._say(str(e))
-            self.close_session()
+        if self.problem or self.session is None:
+            self._say(self.problem or PICK_CARD)                         # el botón explica por qué no, y la barra de estado también
             return False
+        session = self.session
         self._run_plan, self._fixed_bpm, self.ramp = self.plan, self.bpm, ramp
         self._pending_c, self._pending = None, 0
         segments = self._run_plan.segments() if ramp else [Segment(self.bpm)]
         session.start(MetronomeLine(self.meter, segments, self.count_in), self.click_settings())
         self.metro.set_locked(True, "Mientras suena no se puede cambiar: para antes con la barra espaciadora")
+        self.card_panel.set_locked(True)
         self.plan_panel.set_running(True, ramp)
         self.transport.set_running(True)
         self.apply_lock()
@@ -188,10 +194,10 @@ class PulseController(QObject):
         if not self.running:
             return
         self.session.stop()
-        self.timer.stop()
         self.ramp = False
         self.metro.set_locked(False)
         self.metro.set_bpm_silently(self._fixed_bpm)                    # el campo vuelve a su tempo fijo (mientras corría el plan enseñaba el escalón)
+        self.card_panel.set_locked(False)
         self.plan_panel.set_running(False, False)
         self.transport.set_running(False)
         self.apply_lock()
@@ -262,7 +268,7 @@ class PulseController(QObject):
         m = self.meter
         self.screen.set_tempo(self.bpm, m.beats, m.subs)
         self.screen.dots.set_state(m.beats, m.subs, -1, False)
-        self.screen.set_state("Pulsa ● o la barra espaciadora para empezar.")
+        self.screen.set_state(self.problem or "Pulsa ● o la barra espaciadora para empezar.")
         self.transport.set_time(0.0)
         self.transport.set_status("")
         self._show_plan(-1)
@@ -274,7 +280,14 @@ class PulseController(QObject):
 
     def _tick(self) -> None:
         s = self.session
-        if s is None or not s.running:
+        if s is None:
+            return
+        if not s.alive:
+            self._card_lost()
+            return
+        self.card_panel.level.set_level(s.take_peak())
+        self._silence_hint(s)
+        if not s.running:
             return
         line, el = s.line, s.elapsed()
         heard = el - s.latency / 2                      # lo que se oye ahora: el audio recién entregado sonará un poco después
@@ -302,6 +315,86 @@ class PulseController(QObject):
             text = "Cuenta atrás" if counting else f"Compás {bar}"
         self.screen.set_state(text)
         self.transport.set_status(text)
+
+    # ------------------------------------------------------------------ la tarjeta de audio
+    def refresh_cards(self, lost: str = "") -> None:
+        """Mira qué tarjetas hay, pone la que se usó la última vez (o dice que ya no está) y abre la corriente en ella.
+        `lost` es la tarjeta que acaba de desaparecer."""
+        if self.running:
+            return
+        self.close_session()
+        self.cards = {c.name: c for c in self._audio().cards()}
+        names = list(self.cards)
+        saved = str(self.win.settings.value("pulso/card", "") or "")
+        chosen, note = "", ""
+        if lost:
+            note = f"La tarjeta «{lost}» se ha desconectado. Conéctala y pulsa «Buscar tarjetas»."
+        elif saved in self.cards:
+            chosen = saved
+        elif saved:
+            note = f"La tarjeta «{saved}» ya no está conectada. Elige otra o conéctala y pulsa «Buscar tarjetas»."
+        elif len(names) == 1:
+            chosen = names[0]                           # con una sola tarjeta no hay nada que elegir
+        self.card_panel.set_cards(names, chosen)
+        self._open_card(note)
+
+    def _card_picked(self, name: str) -> None:
+        self.win.settings.setValue("pulso/card", name)
+        self._open_card()
+
+    def _channel_picked(self, channel: int) -> None:
+        self.win.settings.setValue("pulso/channel", int(channel))
+        self._open_card()
+
+    def _open_card(self, note: str = "") -> None:
+        """Abre la corriente en la tarjeta y la entrada que enseña el panel (o deja dicho por qué no se puede)."""
+        cp = self.card_panel
+        self.close_session()
+        self._hint_on = False
+        name = cp.cmb_card.currentData() or ""
+        card = self.cards.get(name)
+        cp.set_channels(card.inputs if card else 0, int(self.win.settings.value("pulso/channel", 0, type=int)))
+        problem = "" if (card is not None) else (PICK_CARD if self.cards else NO_CARDS)
+        if card is not None:
+            try:
+                s = PulseSession(self._audio())
+                s.correction = cp.spin_correction.value() / 1000.0
+                s.open(name, int(cp.cmb_channel.currentData() or 0))
+                self.session = s
+            except AudioError as e:
+                problem = str(e)
+        self.problem = problem
+        cp.set_note(note or problem)
+        self._show_latency()
+        self.transport.set_start_enabled(not problem, problem)
+        self.plan_panel.set_start_enabled(not problem, problem)
+        self._show_idle()
+
+    def _show_latency(self) -> None:
+        s = self.session
+        self.card_panel.set_latency(s.latency * 1000.0 if s else None, self.card_panel.spin_correction.value())
+
+    def _correction_edited(self, ms: float) -> None:
+        self.win.settings.setValue("pulso/correction", float(ms))
+        if self.session is not None:
+            self.session.correction = ms / 1000.0
+        self._show_latency()
+
+    def _silence_hint(self, s: PulseSession) -> None:
+        """Si la entrada lleva segundos en silencio digital (todo ceros) lo más probable es que falte el permiso del micrófono o la conexión."""
+        quiet = s.has_input and s.silent_s >= SILENCE_HINT_S
+        if quiet and not self._hint_on:
+            self.card_panel.set_note(NO_SIGNAL.format(n=s.in_channel + 1))
+        elif not quiet and self._hint_on:
+            self.card_panel.set_note("")
+        self._hint_on = quiet
+
+    def _card_lost(self) -> None:
+        """La tarjeta se ha ido a mitad: se para lo que sonaba, se avisa y se enseña la lista de ahora."""
+        name = (self.session.card if self.session else "") or ""
+        self.stop()
+        self.refresh_cards(lost=name)
+        self._say(f"La tarjeta de audio «{name}» se ha desconectado.")
 
     # ------------------------------------------------------------------ los ajustes
     def _bpm_edited(self, bpm: float) -> None:

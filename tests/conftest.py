@@ -80,3 +80,21 @@ def isolated_settings(tmp_path, monkeypatch):
     QApplication.setOrganizationName("strumming-test")
     QApplication.setApplicationName("t")
     yield
+
+
+@pytest.fixture(autouse=True)
+def no_real_audio_card(monkeypatch, request):
+    """Ninguna prueba abre la tarjeta de audio de verdad (ni la cambia de sitio): sin tarjetas, salvo las del módulo que prueba el adaptador
+    y las falsas que ponen las pruebas del modo «Pulso»."""
+    if request.module.__name__.endswith("test_portaudio_duplex"):
+        yield
+        return
+    from strumming.adapters import portaudio_duplex as pa
+    from strumming.application.errors import AudioError
+
+    def refuse(self, card, in_channel, callback):
+        raise AudioError("En las pruebas no se abre ninguna tarjeta de audio de verdad.")
+
+    monkeypatch.setattr(pa.PortAudioDuplex, "cards", lambda self: [])
+    monkeypatch.setattr(pa.PortAudioDuplex, "open", refuse)
+    yield

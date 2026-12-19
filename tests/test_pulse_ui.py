@@ -8,17 +8,27 @@ from PySide6.QtWidgets import QApplication
 
 from fakes_pulse import SR, FakeDuplex
 from strumming.adapters.gui.main import MainWindow
+from strumming.adapters.gui.pulse import PulseController
 from strumming.adapters.gui.modes import WORK_MODES
 from strumming.domain.click import SILENCE, ClickSettings
 from strumming.domain.models import DOWN, SONORO, UP, Analysis, Grid, Strum
 
 
-def make(tmp_path=None, video=False, fake=None, settings_from=None):
+CARD = {"fake": None}                                       # la tarjeta falsa de la prueba en marcha
+
+
+@pytest.fixture(autouse=True)
+def _fake_card(monkeypatch):
+    """Todas las ventanas de estas pruebas (también la que arranca ya en el modo) encuentran la tarjeta falsa, no la de verdad."""
+    CARD["fake"] = FakeDuplex()
+    monkeypatch.setattr(PulseController, "_audio", lambda self: CARD["fake"])
+
+
+def make(tmp_path=None, video=False, fake=None):
     """Una ventana con la tarjeta falsa. Con `video`, con un análisis cargado como si se hubiera abierto un vídeo."""
     QApplication.instance() or QApplication([])
-    fake = fake or FakeDuplex()
+    fake = CARD["fake"] = fake or CARD["fake"]
     w = MainWindow(); w.resize(1320, 880)
-    w.pulse._audio = lambda: fake
     if video:
         v = tmp_path / "v.mp4"; v.write_bytes(b"x"); w.video = v
         sts = [Strum(1.0 + 0.25 * i, SONORO, DOWN if i % 2 == 0 else UP) for i in range(40)]
@@ -60,7 +70,7 @@ def test_entering_puts_the_screen_of_the_mode_where_the_video_the_transport_and_
     assert not (vis(w.vv) or vis(w.transport) or vis(w.timeline) or vis(w.grip) or vis(w.zoom_row))
     assert not w.btn_timeline.isEnabled() and not w._acts["Mostrar la línea de tiempo"].isEnabled()
     shown = [f for f, modes in w._panels.items() if f.isVisibleTo(w)]
-    assert [f.property("titulo") for f in shown] == ["Metrónomo", "Plan de práctica"]
+    assert [f.property("titulo") for f in shown] == ["Tarjeta de audio", "Metrónomo", "Plan de práctica"]
     w.set_workmode("ver")
     assert vis(w.vv) and vis(w.transport) and vis(w.timeline) and vis(w.zoom_row) and not vis(w.pulse_screen) and not vis(w.pulse_transport)
     assert w.btn_timeline.isEnabled() and w._acts["Mostrar la línea de tiempo"].isEnabled()
@@ -184,18 +194,6 @@ def test_the_beat_dots_follow_the_line_and_the_count_in_is_marked():
     fake.stream.seconds(1.0)
     w.pulse._tick()
     assert not d.counting and d.current == 1 and w.pulse_transport.lbl_status.text() == "Compás 1"
-    w.close()
-
-
-def test_a_card_that_cannot_be_opened_says_so_in_the_status_and_nothing_hangs():
-    fake = FakeDuplex(); fake.fail = "No se pudo abrir la tarjeta de audio: ocupada"
-    w, _ = make(fake=fake)
-    w.set_workmode("pulso")
-    space(w)
-    assert not w.pulse.running and "ocupada" in w.status.text() and w.pulse_transport.btn_record.isEnabled()
-    fake.fail = None
-    space(w)
-    assert w.pulse.running
     w.close()
 
 
@@ -510,3 +508,226 @@ def test_closing_the_window_with_the_ramp_running_stops_it(tmp_path):
     w.set_workmode("pulso"); ramp(w)
     w.close()
     assert not w.pulse.running
+
+
+# ───────────────────────────── la tarjeta de audio (fase 3) ─────────────────────────────
+from PySide6.QtWidgets import QPushButton  # noqa: E402
+from strumming.adapters.gui.pulse import NO_CARDS, PICK_CARD  # noqa: E402
+from strumming.adapters.gui.pulse_view import LevelMeter  # noqa: E402
+from strumming.application.ports import AudioCard  # noqa: E402
+
+
+def two_cards():
+    return FakeDuplex(cards=[AudioCard("Interfaz A", 2, 2, SR), AudioCard("Interfaz B", 4, 2, SR)])
+
+
+def pick_card(w, name):
+    cb = w.pulse_card.cmb_card
+    i = cb.findData(name); cb.setCurrentIndex(i); cb.activated.emit(i)
+
+
+def pick_channel(w, i):
+    cb = w.pulse_card.cmb_channel
+    cb.setCurrentIndex(i); cb.activated.emit(i)
+
+
+def sine(amp):
+    return lambda pos, n: (amp * np.sin(2 * np.pi * 440 * (pos + np.arange(n)) / SR)).astype(np.float32)
+
+
+def test_with_a_single_card_it_is_the_one_and_it_is_opened_on_entering_with_the_first_input_and_the_latency_it_declares():
+    w, fake = make()
+    cp = w.pulse_card
+    assert not fake.opened                                                          # fuera del modo no se toca la tarjeta
+    w.set_workmode("pulso")
+    assert fake.opened == [("Tarjeta falsa", 0)] and fake.stream.started
+    assert cp.cmb_card.currentData() == "Tarjeta falsa" and [cp.cmb_channel.itemText(i) for i in range(cp.cmb_channel.count())] == ["Entrada 1", "Entrada 2"]
+    assert "12,0 ms" in cp.lbl_latency.text() and cp.lbl_note.isHidden() and w.pulse.problem == ""
+    assert w.pulse_transport.btn_record.isEnabled() and w.pulse_plan.btn_ramp.isEnabled()
+    w.close()
+
+
+def test_with_several_cards_none_is_chosen_until_the_person_picks_and_the_pick_and_the_input_are_remembered():
+    w, fake = make(fake=two_cards())
+    w.set_workmode("pulso")
+    cp = w.pulse_card
+    assert cp.cmb_card.currentData() == "" and [cp.cmb_card.itemData(i) for i in range(cp.cmb_card.count())] == ["", "Interfaz A", "Interfaz B"]
+    assert not fake.opened and w.pulse.problem == PICK_CARD and cp.lbl_note.text() == PICK_CARD
+    assert not w.pulse_transport.btn_record.isEnabled() and w.pulse_transport.btn_record.toolTip() == PICK_CARD
+    assert not w.pulse_plan.btn_ramp.isEnabled() and w.pulse_plan.btn_ramp.toolTip() == PICK_CARD
+    space(w)
+    assert not w.pulse.running and w.status.text() == PICK_CARD
+    pick_card(w, "Interfaz B")
+    assert fake.opened == [("Interfaz B", 0)] and cp.cmb_channel.count() == 4 and w.pulse.problem == "" and cp.lbl_note.isHidden()
+    assert w.pulse_transport.btn_record.isEnabled() and w.pulse_transport.btn_record.toolTip().startswith("Empezar")
+    first = fake.stream
+    pick_channel(w, 2)
+    assert fake.opened[-1] == ("Interfaz B", 2) and first.closed and fake.stream is not first and fake.stream.started
+    w.close()
+    w2, fake2 = make(fake=two_cards())
+    w2.set_workmode("pulso")
+    assert fake2.opened == [("Interfaz B", 2)] and w2.pulse_card.cmb_card.currentData() == "Interfaz B" and w2.pulse_card.cmb_channel.currentData() == 2
+    w2.close()
+
+
+def test_a_remembered_card_that_is_gone_says_so_and_shows_the_list_without_choosing_for_the_person():
+    w, fake = make(fake=two_cards())
+    w.set_workmode("pulso"); pick_card(w, "Interfaz B"); w.close()
+    w2, fake2 = make(fake=FakeDuplex(cards=[AudioCard("Interfaz A", 2, 2, SR)]))
+    w2.set_workmode("pulso")
+    cp = w2.pulse_card
+    assert "«Interfaz B» ya no está conectada" in cp.lbl_note.text() and cp.lbl_note.isVisibleTo(w2)
+    assert cp.cmb_card.currentData() == "" and cp.cmb_card.findData("Interfaz A") >= 0 and not fake2.opened
+    assert not w2.pulse_transport.btn_record.isEnabled()
+    pick_card(w2, "Interfaz A")
+    assert fake2.opened == [("Interfaz A", 0)] and cp.lbl_note.isHidden() and w2.pulse_transport.btn_record.isEnabled()
+    w2.close()
+
+
+def test_without_any_card_the_start_says_why_and_looking_again_finds_the_one_plugged_in_later():
+    w, fake = make(fake=FakeDuplex(cards=[]))
+    w.set_workmode("pulso")
+    cp = w.pulse_card
+    assert w.pulse.problem == NO_CARDS and cp.lbl_note.text() == NO_CARDS and not cp.cmb_card.isEnabled() and not cp.cmb_channel.isEnabled()
+    assert not w.pulse_transport.btn_record.isEnabled() and w.pulse_transport.btn_record.toolTip() == NO_CARDS
+    assert w.pulse_screen.lbl_state.text() == NO_CARDS                              # y la pantalla del modo dice lo mismo en lugar de «pulsa para empezar»
+    space(w)
+    assert not w.pulse.running and w.status.text() == NO_CARDS and not fake.opened
+    fake.card_list.append(AudioCard("Recién conectada", 2, 2, SR))
+    cp.refreshRequested.emit()                                                      # «Buscar tarjetas»
+    assert cp.cmb_card.currentData() == "Recién conectada" and w.pulse.problem == "" and w.pulse_transport.btn_record.isEnabled()
+    space(w)
+    assert w.pulse.running
+    w.close()
+
+
+def test_a_card_that_cannot_be_opened_says_why_in_the_panel_and_the_start_and_nothing_hangs():
+    fake = FakeDuplex(); fake.fail = "No se pudo abrir la tarjeta de audio: ocupada"
+    w, _ = make(fake=fake)
+    w.set_workmode("pulso")
+    assert w.pulse.problem == fake.fail and w.pulse_card.lbl_note.text() == fake.fail and not w.pulse_transport.btn_record.isEnabled()
+    space(w)
+    assert not w.pulse.running and "ocupada" in w.status.text()
+    fake.fail = None
+    w.pulse_card.refreshRequested.emit()
+    assert w.pulse.problem == "" and w.pulse_transport.btn_record.isEnabled()
+    space(w)
+    assert w.pulse.running
+    w.close()
+
+
+def test_the_level_meter_follows_the_input_and_goes_red_near_clipping():
+    w, fake = make()
+    w.set_workmode("pulso")
+    m = w.pulse_card.level
+    fake.source = sine(0.5)
+    fake.stream.seconds(0.1); w.pulse._tick()
+    assert m.db == pytest.approx(20 * np.log10(0.5), abs=0.1) and m.fraction == pytest.approx(0.9, abs=0.01) and not m.clipping
+    fake.source = sine(0.99)
+    fake.stream.seconds(0.1); w.pulse._tick()
+    assert m.clipping and m.fraction > 0.99
+    fake.source = None                                                              # la guitarra calla: el nivel baja solo
+    fake.stream.seconds(0.1)
+    levels = []
+    for _ in range(12):
+        w.pulse._tick(); levels.append(m.level)
+    assert levels == sorted(levels, reverse=True) and levels[-1] < 0.1 * 0.99
+    w.close()
+
+
+def test_the_level_meter_draws_green_amber_and_red_zones():
+    m = LevelMeter(); m.resize(200, 10)
+    px = lambda x: (lambda c: (c.red(), c.green(), c.blue()))(m.grab().toImage().pixelColor(x, 5))
+    m.set_level(10 ** (-30 / 20))                                                  # −30 dB: solo verde
+    assert px(60)[1] > px(60)[0] and px(190) == (0x1d, 0x1f, 0x24)
+    m.reset(); m.set_level(10 ** (-6 / 20))                                        # −6 dB: verde y ámbar
+    assert px(60)[1] > px(60)[0] and px(165)[0] > 200 and 120 < px(165)[1] < 200
+    m.reset(); m.set_level(0.99)                                                   # saturando: llega al rojo
+    r, g, b = px(196)
+    assert r > 200 and g < 110 and b < 110
+
+
+def test_the_correction_goes_from_minus_fifty_to_plus_fifty_adds_to_the_declared_latency_and_is_remembered():
+    w, fake = make()
+    w.set_workmode("pulso")
+    sp, cp = w.pulse_card.spin_correction, w.pulse_card
+    assert (sp.minimum(), sp.maximum(), sp.decimals()) == (-50.0, 50.0, 1) and sp.value() == 0.0 and "con la corrección" not in cp.lbl_latency.text()
+    sp.setValue(-30.5)
+    assert sp.value() == -30.5 and w.pulse.session.correction == pytest.approx(-0.0305) and w.pulse.session.round_trip == pytest.approx(0.012 - 0.0305)
+    assert "con la corrección, -18,5 ms" in cp.lbl_latency.text()
+    sp.setValue(80)
+    assert sp.value() == 50.0 and "con la corrección, 62,0 ms" in cp.lbl_latency.text()
+    w.close()
+    w2, _ = make()
+    assert w2.pulse_card.spin_correction.value() == 50.0
+    w2.set_workmode("pulso")
+    assert w2.pulse.session.correction == pytest.approx(0.05)
+    w2.close()
+
+
+def test_while_it_sounds_the_card_the_input_and_the_correction_are_locked_and_free_again_when_it_stops():
+    w, _ = make(fake=two_cards())
+    w.set_workmode("pulso"); pick_card(w, "Interfaz B")
+    cp = w.pulse_card
+    assert all(x.isEnabled() for x in (cp.cmb_card, cp.cmb_channel, cp.spin_correction, cp.lbl_refresh))
+    space(w)
+    assert not any(x.isEnabled() for x in (cp.cmb_card, cp.cmb_channel, cp.spin_correction, cp.lbl_refresh))
+    space(w)
+    assert all(x.isEnabled() for x in (cp.cmb_card, cp.cmb_channel, cp.spin_correction, cp.lbl_refresh))
+    w.close()
+
+
+def test_a_card_that_goes_away_while_idle_closes_it_says_so_and_can_be_found_again():
+    w, fake = make()
+    w.set_workmode("pulso")
+    gone = fake.stream
+    gone.unplug(); fake.card_list = []                                              # (y el sistema ya no la lista)
+    w.pulse._tick()
+    cp = w.pulse_card
+    assert gone.closed and w.pulse.session is None and "«Tarjeta falsa» se ha desconectado" in cp.lbl_note.text()
+    assert "se ha desconectado" in w.status.text() and not w.pulse_transport.btn_record.isEnabled() and w.pulse.problem != ""
+    fake.card_list = [AudioCard("Tarjeta falsa", 2, 2, SR)]
+    cp.refreshRequested.emit()
+    assert w.pulse.session is not None and fake.stream is not gone and fake.stream.started and w.pulse_transport.btn_record.isEnabled()
+    w.close()
+
+
+def test_a_card_that_goes_away_while_it_sounds_stops_the_metronome_and_gives_back_the_window(tmp_path):
+    w, fake = make(tmp_path, video=True)
+    w.set_workmode("pulso"); space(w)
+    assert w.pulse.running and not w.mode_buttons["rasgueos"].isEnabled()
+    fake.stream.unplug(); fake.card_list = []
+    w.pulse._tick()
+    assert not w.pulse.running and "se ha desconectado" in w.status.text() and w.pulse_card.lbl_note.isVisibleTo(w)
+    assert all(b.isEnabled() for b in w.mode_buttons.values()) and w._acts["Abrir…"].isEnabled()
+    assert w.pulse_metronome.spin_bpm.isEnabled() and w.pulse_card.spin_correction.isEnabled()
+    w.close()
+
+
+def test_no_signal_for_a_few_seconds_suggests_checking_the_microphone_permission_and_clears_when_the_signal_comes():
+    w, fake = make()
+    w.set_workmode("pulso")
+    cp = w.pulse_card
+    fake.stream.seconds(2.0); w.pulse._tick()
+    assert cp.lbl_note.isHidden()                                                   # todavía no: un silencio corto no es raro
+    fake.stream.seconds(1.2); w.pulse._tick()
+    assert cp.lbl_note.isVisibleTo(w) and "entrada 1" in cp.lbl_note.text() and "Privacidad y seguridad → Micrófono" in cp.lbl_note.text()
+    assert w.pulse_transport.btn_record.isEnabled()                                 # (es un aviso: se puede empezar igualmente)
+    fake.source = sine(0.2)
+    fake.stream.seconds(0.1); w.pulse._tick()
+    assert cp.lbl_note.isHidden()
+    w.close()
+
+
+def test_the_card_stays_open_while_idle_in_the_mode_and_is_let_go_when_leaving_it(tmp_path):
+    w, fake = make(tmp_path, video=True)
+    w.set_workmode("pulso")
+    first = fake.stream
+    w.pulse._tick(); w.pulse._tick()
+    assert first.started and not first.closed and len(fake.opened) == 1
+    w.set_workmode("ver")
+    assert first.closed and w.pulse.session is None
+    w.set_workmode("pulso")
+    assert len(fake.opened) == 2 and fake.stream is not first and fake.stream.started
+    w.close()
+    assert fake.stream.closed

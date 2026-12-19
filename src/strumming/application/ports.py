@@ -304,6 +304,7 @@ class DuplexStream(Protocol):
     cada muestra de uno y de otro tienen una posición común (ADR 0005)."""
     sample_rate: int
     latency: float                 # s: lo que la tarjeta declara entre que una muestra sale y la guitarra que suena entonces entra
+    active: bool                   # False cuando la tarjeta se ha ido (se desconectó) o el sistema paró la corriente
 
     def start(self) -> None: ...
 

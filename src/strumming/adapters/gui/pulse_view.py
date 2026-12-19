@@ -4,6 +4,8 @@ transporte con el botón de empezar y parar y, en las fases siguientes, la franj
 Son vistas: se rellenan con `set_*` y avisan con señales; no conocen la sesión de audio."""
 from __future__ import annotations
 
+import math
+
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
@@ -24,6 +26,53 @@ def _icon(kind: str) -> QIcon:
         p.drawEllipse(QPointF(18, 18), 7, 7)
     p.end()
     return QIcon(pm)
+
+
+class LevelMeter(QWidget):
+    """Medidor de nivel de la entrada: una barra de pico en dB (de −60 a 0), verde, ámbar y roja cerca de saturar."""
+    FLOOR_DB, WARN_DB, CLIP_DB = -60.0, -12.0, -3.0
+    FALL = 0.82                                          # lo que queda del nivel en cada lectura (~30 por segundo) si no hay un pico mayor
+
+    def __init__(self):
+        super().__init__()
+        self.level = 0.0                                 # pico lineal (0–1; más de 1 = saturado)
+        self.setFixedHeight(10)
+        self.setMinimumWidth(60)
+        self.setToolTip("Nivel de la entrada de la guitarra: si llega al rojo, baja la ganancia en la tarjeta")
+
+    def set_level(self, peak: float) -> None:
+        self.level = max(float(peak), self.level * self.FALL)
+        self.update()
+
+    def reset(self) -> None:
+        self.level = 0.0
+        self.update()
+
+    @property
+    def db(self) -> float:
+        return 20.0 * math.log10(max(self.level, 1e-6))
+
+    @property
+    def fraction(self) -> float:
+        return min(1.0, max(0.0, (self.db - self.FLOOR_DB) / -self.FLOOR_DB))
+
+    @property
+    def clipping(self) -> bool:
+        return self.db >= self.CLIP_DB
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        p.setPen(Qt.NoPen); p.setBrush(QColor("#1d1f24")); p.drawRoundedRect(r, 4, 4)
+        w, f = r.width(), self.fraction
+        p.setClipRect(QRectF(r.left(), r.top(), w * f, r.height()))
+        p.setBrush(QColor(GREEN)); p.drawRoundedRect(r, 4, 4)
+        warn, clip = (self.WARN_DB - self.FLOOR_DB) / -self.FLOOR_DB, (self.CLIP_DB - self.FLOOR_DB) / -self.FLOOR_DB
+        for lo, col in ((warn, ORANGE), (clip, RED)):
+            p.setClipRect(QRectF(r.left() + w * lo, r.top(), max(0.0, w * (f - lo)), r.height()))
+            p.setBrush(QColor(col)); p.drawRoundedRect(r, 4, 4)
+        p.end()
 
 
 class BeatDots(QWidget):
@@ -102,15 +151,23 @@ class PulseTransport(QFrame):
         lay.addWidget(self.btn_record); lay.addWidget(self.lbl_time); lay.addWidget(self.lbl_rec); lay.addWidget(self.lbl_status, 1)
         lay.addWidget(self.lbl_bpm)
         self.btn_record.clicked.connect(self.toggleRequested)
+        self._running, self._reason = False, ""
         self.set_running(False)
 
     def set_running(self, running: bool) -> None:
+        self._running = running
         self.btn_record.setIcon(_icon("stop" if running else "dot"))
         self.btn_record.setStyleSheet(f"QPushButton#round{{background:{RED};}}QPushButton#round:hover{{background:#ee6a63;}}" if running else "")
-        self.btn_record.setToolTip("Parar (barra espaciadora)" if running else "Empezar (barra espaciadora)")
         self.btn_record.setAccessibleName("Parar" if running else "Empezar")
         self.lbl_rec.setText("● sonando" if running else "")
         self.lbl_bpm.setVisible(running)
+        self._tip()
+
+    def _tip(self) -> None:
+        if self._running:
+            self.btn_record.setToolTip("Parar (barra espaciadora)")
+        else:
+            self.btn_record.setToolTip("Empezar (barra espaciadora)" if self._reason == "" else self._reason)
 
     def set_time(self, seconds: float) -> None:
         s = int(max(0.0, seconds))
@@ -124,6 +181,6 @@ class PulseTransport(QFrame):
 
     def set_start_enabled(self, enabled: bool, reason: str = "") -> None:
         """Sin poder empezar (sin tarjeta, sin permiso…), el botón explica por qué."""
-        self.btn_record.setEnabled(enabled)
-        if not enabled and reason:
-            self.btn_record.setToolTip(reason)
+        self._reason = "" if enabled else reason
+        self.btn_record.setEnabled(enabled or self._running)
+        self._tip()

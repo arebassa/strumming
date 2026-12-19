@@ -36,3 +36,15 @@ ninguna entrada.
 - Lo que declara la tarjeta puede no ser exacto: se comprueba con la tarjeta real (fase 3) y el resultado se anota aquí.
 - La llamada de audio de PortAudio corre en un hilo suyo y no puede esperar: solo copia y mezcla; el análisis y la escritura a disco
   van en otros hilos.
+
+## Comprobación con la tarjeta real (pendiente de la persona)
+Hecho con la tarjeta falsa (2026-12-19): la corriente dúplex se abre al entrar en el modo y se mantiene abierta mientras se está en él, de modo
+que el medidor de nivel sigue la guitarra antes de empezar; lo que sale y lo que entra comparten la posición de la corriente bloque a bloque;
+la desconexión se detecta cuando PortAudio deja la corriente inactiva y el permiso de micrófono denegado se sospecha cuando la entrada lleva
+tres segundos en silencio digital (PortAudio no avisa del permiso). **Ninguna de las tres cosas se ha visto con una tarjeta de verdad.**
+
+Falta: conectar con un cable la salida de la tarjeta a la entrada que se vaya a usar y ejecutar
+`venv/bin/python tools/pulso_latencia.py "Nombre de la tarjeta" 1 5`. Compara la latencia medida con la declarada y su variación entre
+arranques, y dice qué hacer. Anotar aquí el resultado (tarjeta, frecuencia, declarada, medida, variación); si la variación pasa de 1 ms o la
+diferencia de 2–3 ms que no se arregle con «Corrección (ms)», proponer «Calibrar con cable» como fase aparte y cambiar el estado de esta
+decisión.

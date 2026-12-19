@@ -15,6 +15,7 @@ from .errors import AudioError
 from .ports import DuplexAudio, DuplexStream
 
 LEAD_S = 0.1            # el metrónomo empieza un instante después de pedirlo: el primer clic sale entero, no a medias
+SILENCE_HINT_S = 3.0    # tanto silencio digital seguido en la entrada hace sospechar del permiso del micrófono o de la conexión
 
 
 @dataclass
@@ -35,6 +36,9 @@ class PulseSession:
         self.latency = 0.0               # s: ida y vuelta que declara la tarjeta
         self.frames = 0                  # muestras que ha procesado ya la llamada de audio (el reloj de todo)
         self.glitches = 0                # cortes que avisó el sistema
+        self.correction = 0.0            # s: lo que la persona suma (o resta) a la latencia que declara la tarjeta
+        self._peak = 0.0                 # pico de la guitarra desde la última lectura (lo escribe la llamada de audio, lo lee la ventana)
+        self._silent = 0                 # muestras seguidas de silencio digital en la entrada
         self._run: Optional[_Run] = None
         self._voices: Optional[ClickVoices] = None
 
@@ -47,6 +51,27 @@ class PulseSession:
     def has_input(self) -> bool:
         return self.in_channel is not None
 
+    @property
+    def alive(self) -> bool:
+        """La corriente está abierta y sigue viva (False si la tarjeta se desconectó o el sistema la paró)."""
+        s = self.stream
+        return s is not None and bool(getattr(s, "active", True))
+
+    @property
+    def round_trip(self) -> float:
+        """s: la latencia de ida y vuelta que se aplica a lo que entra (la que declara la tarjeta más la corrección)."""
+        return self.latency + self.correction
+
+    def take_peak(self) -> float:
+        """El pico (0–1) de la guitarra desde la última vez que se preguntó."""
+        p, self._peak = self._peak, 0.0
+        return p
+
+    @property
+    def silent_s(self) -> float:
+        """Segundos seguidos que lleva la entrada en silencio digital (todo ceros); 0 si no hay guitarra conectada."""
+        return self._silent / self.sr if (self.has_input and self.sr > 0) else 0.0
+
     def open(self, card: Optional[str] = None, in_channel: Optional[int] = None) -> None:
         """Abre la corriente en `card` (None = la salida por defecto, sin guitarra). `AudioError` si no se puede."""
         self.close()
@@ -54,7 +79,7 @@ class PulseSession:
         stream = self.audio.open(card, in_channel, self._on_block)
         self.card, self.in_channel = card, in_channel
         self.sr, self.latency = int(stream.sample_rate), float(stream.latency)
-        self.frames = 0
+        self.frames, self._peak, self._silent = 0, 0.0, 0
         self._voices = ClickVoices(self.sr)
         try:
             stream.start()
@@ -123,6 +148,11 @@ class PulseSession:
             skip = max(0, -a)                                  # lo que queda antes de que empiece la línea es silencio
             if skip < frames:
                 out[skip:] = render_click(run.line, run.settings, self._voices, a + skip, frames - skip)
+        if guitar is not None and len(guitar):
+            p = float(np.max(np.abs(guitar)))
+            if p > self._peak:
+                self._peak = p
+            self._silent = self._silent + frames if p == 0.0 else 0
         if glitch:
             self.glitches += 1
         self.frames = start + frames

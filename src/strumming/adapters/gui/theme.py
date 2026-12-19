@@ -102,6 +102,7 @@ QToolButton#skip::menu-arrow { width: 8px; height: 8px; }
 QToolButton#skip:pressed { background: #25272c; }
 QPushButton#round { background: #3b78f0; border: none; border-radius: 18px; padding: 0; }
 QPushButton#round:hover { background: #5a8ff5; }
+QPushButton#round:disabled { background: #34363d; }
 QFrame#strip { background: #202125; border-top: 1px solid #0e0e10; border-bottom: 1px solid #0e0e10; }
 QFrame#vsep { background: #3a3c44; max-width: 1px; min-width: 1px; }
 QLabel#mono { font-family: Menlo; font-size: 12px; color: #8fb4ff; }

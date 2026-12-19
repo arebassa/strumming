@@ -37,6 +37,8 @@ app = BUNDLE(
         "LSMinimumSystemVersion": "12.0",
         "LSApplicationCategoryType": "public.app-category.music",
         "NSHumanReadableCopyright": "Strumming",
+        # el modo «Pulso» oye la guitarra por la entrada de la tarjeta de audio: macOS pide este permiso al abrirla
+        "NSMicrophoneUsageDescription": "Strumming oye tu guitarra, conectada a la tarjeta de audio, para enseñarte dónde cae cada rasgueo respecto al pulso.",
         # «Abrir con» desde el Finder y arrastrar un vídeo sobre el icono
         "CFBundleDocumentTypes": [{
             "CFBundleTypeName": "Vídeo",
