@@ -20,32 +20,33 @@ SOUND_LABELS = {"clic": "Clic", "madera": "Madera", "cencerro": "Cencerro", "pit
 BEAT_VOLUME, SUB_VOLUME = 80, 45            # valores por defecto de un pulso y de una subdivisión (%)
 
 
-def _env(n: int, tau: float, attack: float = 0.0015) -> np.ndarray:
-    t = np.arange(n) / SR
+def _env(n: int, tau: float, attack: float = 0.0015, sr: int = SR) -> np.ndarray:
+    t = np.arange(n) / sr
     e = np.exp(-t / tau)
-    a = int(attack * SR)
+    a = int(attack * sr)
     if a:
         e[:a] *= np.linspace(0, 1, a)
     return e
 
 
-def synth(name: str) -> np.ndarray:
-    """Muestras (float, pico 0,9) del sonido `name`. «Silencio» devuelve un vector vacío."""
+def synth(name: str, sr: int = SR) -> np.ndarray:
+    """Muestras (float, pico 0,9) del sonido `name` a `sr` muestras por segundo (por defecto, la del clic de siempre).
+    «Silencio» devuelve un vector vacío. El modo «Pulso» lo pide a la frecuencia de la tarjeta de audio, sin remuestrear."""
     if name == SILENCE or name not in SOUNDS:
         return np.zeros(0, dtype=np.float32)
     if name == "clic":                                  # el clic de siempre: seno de 1500 Hz muy corto
-        n = int(0.03 * SR); t = np.arange(n) / SR
+        n = int(0.03 * sr); t = np.arange(n) / sr
         x = np.sin(2 * np.pi * 1500 * t) * np.exp(-t / 0.006)
     elif name == "madera":                              # golpe seco de bloque de madera
-        n = int(0.07 * SR); t = np.arange(n) / SR
-        x = (np.sin(2 * np.pi * 880 * t) + 0.5 * np.sin(2 * np.pi * 1760 * t) + 0.25 * np.sin(2 * np.pi * 2640 * t)) * _env(n, 0.012, 0.0005)
+        n = int(0.07 * sr); t = np.arange(n) / sr
+        x = (np.sin(2 * np.pi * 880 * t) + 0.5 * np.sin(2 * np.pi * 1760 * t) + 0.25 * np.sin(2 * np.pi * 2640 * t)) * _env(n, 0.012, 0.0005, sr)
     elif name == "cencerro":                            # metálico y agudo: dos tonos no armónicos
-        n = int(0.22 * SR); t = np.arange(n) / SR
-        x = (np.sign(np.sin(2 * np.pi * 587 * t)) * 0.5 + np.sign(np.sin(2 * np.pi * 845 * t)) * 0.5) * _env(n, 0.05, 0.0005)
+        n = int(0.22 * sr); t = np.arange(n) / sr
+        x = (np.sign(np.sin(2 * np.pi * 587 * t)) * 0.5 + np.sign(np.sin(2 * np.pi * 845 * t)) * 0.5) * _env(n, 0.05, 0.0005, sr)
     else:                                               # pitido: tono limpio con ataque y final suaves
-        n = int(0.09 * SR); t = np.arange(n) / SR
+        n = int(0.09 * sr); t = np.arange(n) / sr
         x = np.sin(2 * np.pi * 1000 * t)
-        a = int(0.006 * SR); x[:a] *= np.linspace(0, 1, a); x[-a:] *= np.linspace(1, 0, a)
+        a = int(0.006 * sr); x[:a] *= np.linspace(0, 1, a); x[-a:] *= np.linspace(1, 0, a)
     return (x / max(float(np.max(np.abs(x))), 1e-9) * 0.9).astype(np.float32)
 
 

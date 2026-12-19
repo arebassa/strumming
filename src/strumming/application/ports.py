@@ -283,3 +283,41 @@ class Archive(Protocol):
     def unpack(self, src: Path, folder: Path, progress: Optional[Callable[[float], None]] = None,
                cancel: Optional[threading.Event] = None) -> None:
         """Extrae todo en `folder` (que se crea) sin salirse nunca de él. `progress` (0 a 1, por bytes); con `cancel` activado lanza `Cancelled`."""
+
+
+@dataclass(frozen=True)
+class AudioCard:
+    """Una tarjeta de audio con entrada y salida (lo que el modo «Pulso» puede usar)."""
+    name: str
+    inputs: int                    # canales de entrada
+    outputs: int                   # canales de salida
+    sample_rate: int               # frecuencia con la que trabaja por defecto
+
+
+# El que pide la corriente de audio: recibe un bloque de la guitarra (mono; None si no hay entrada) y devuelve el del clic
+# (frames × canales de salida, o solo frames para el mismo en todas). `glitch`: el sistema avisa de un corte (se perdió audio).
+AudioCallback = Callable[[Optional[np.ndarray], int, bool], np.ndarray]
+
+
+class DuplexStream(Protocol):
+    """Una corriente de audio abierta en una tarjeta: cada llamada recibe un bloque de entrada y entrega el de salida, así que
+    cada muestra de uno y de otro tienen una posición común (ADR 0005)."""
+    sample_rate: int
+    latency: float                 # s: lo que la tarjeta declara entre que una muestra sale y la guitarra que suena entonces entra
+
+    def start(self) -> None: ...
+
+    def stop(self) -> None: ...
+
+    def close(self) -> None: ...
+
+
+class DuplexAudio(Protocol):
+    """La tarjeta de audio, entrada y salida a la vez."""
+
+    def cards(self) -> list[AudioCard]:
+        """Las tarjetas con entrada y salida; [] si no hay ninguna (o el sistema no responde)."""
+
+    def open(self, card: Optional[str], in_channel: Optional[int], callback: AudioCallback) -> DuplexStream:
+        """Abre una corriente en la tarjeta `card` (None = la salida por defecto del sistema, sin entrada) con la guitarra en el
+        canal `in_channel` (desde 0; None = sin entrada). Lanza `AudioError` con un texto que se puede enseñar tal cual."""

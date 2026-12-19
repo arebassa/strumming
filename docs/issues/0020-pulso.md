@@ -1,12 +1,12 @@
 # Fases (tracer bullets) del PRD 0020 — Pulso: practicar a tocar sobre, antes o después del pulso
 
-Estado a 2026-12-19: propuestas, sin implementar; a la espera del visto bueno de la persona sobre el reparto y los puntos de prueba.
+Estado a 2026-12-19: reparto aprobado por la persona; implementación en la rama `pulso`, un commit por fase (sin fusionar). Lo marcado «sin validar a ojo» está hecho y probado con la tarjeta falsa, pero nadie lo ha visto ni oído en la app real.
 Padre: `docs/prd/0020-pulso.md`. Vocabulario: `CONTEXT.md` (Pulso, Toma, Carpeta de tomas, Objetivo, Desvío, Tarjeta de audio, Franja de desvío, Línea de la toma, Clic, Escalón). Archivo local (`README.md`).
 HITL = necesita que una persona lo juzgue; se deja implementado pero **sin validar a ojo** hasta que lo vea. Las fases que tocan la tarjeta además piden su tarjeta de audio y su guitarra para la comprobación final; todo lo demás se prueba sin pantalla y con una tarjeta falsa.
 
 | # | Fase | Tipo | Bloqueada por | Historias | Estado |
 |---|------|------|---------------|-----------|--------|
-| 1 | El modo «Pulso» y su metrónomo | HITL | — | 1, 2, 10–16, 59–62 | Pendiente |
+| 1 | El modo «Pulso» y su metrónomo | HITL | — | 1, 2, 10–16, 59–62 | Hecha (sin validar a ojo) |
 | 2 | El plan de subida | AFK | 1 | 35–41 | Pendiente |
 | 3 | Oír la guitarra: tarjeta, entrada, nivel y corrección | HITL | 1 | 3–9 | Pendiente |
 | 4 | Cada rasgueo respecto al pulso, en vivo | HITL | 3 | 17–31 | Pendiente |
@@ -27,16 +27,19 @@ Las fases 2 y 3 salen las dos de la 1 y no dependen una de otra: la 2 se puede h
 El modo en la barra (⌘9), que funciona sin vídeo, con su pantalla en lugar del vídeo, el transporte y la línea de tiempo, y un metrónomo que suena: BPM, pulsos por compás, subdivisiones, «Sonidos del clic…» (el editor del clic, con ajustes propios del modo) y la cuenta atrás. La barra espaciadora lo empieza y lo para. Todavía no hay entrada de guitarra: el clic sale por la salida del sistema, generado por muestras desde una línea temporal pura, a través del puerto de audio nuevo con su adaptador de PortAudio (el ADR 0005, `sounddevice` declarada).
 
 ### Acceptance criteria
-- [ ] «Pulso» aparece tras «Práctica» y en el menú Modo, con ⌘9; sin vídeo abierto es el único modo activo; si fue el último usado, la app arranca en él sin vídeo, y abrir un vídeo con él activo no cambia de modo.
-- [ ] Al entrar, el vídeo, el transporte y la línea de tiempo dejan su sitio a la pantalla del modo (zona principal, panel de opciones a la derecha y, abajo, el sitio de la línea de la toma); al salir vuelven tal como estaban (posición, bucle, velocidad); si la Práctica sonaba, se para.
-- [ ] La barra espaciadora empieza y para el metrónomo; las teclas del vídeo no actúan en este modo.
-- [ ] BPM (30–300, un decimal), pulsos por compás (1–12) y subdivisiones (1–4) con los rangos del panel de la cuadrícula; de serie 4 pulsos, 2 subdivisiones, clic en los pulsos y silencio en las «y».
-- [ ] «Sonidos del clic…» abre el editor del clic (un sonido y un volumen por hueco) con ajustes propios del modo: no tocan los de las canciones ni la preferencia global, y se recuerdan; cambian al cambiar los pulsos o las subdivisiones, conservando lo que sigue existiendo (como en el clic del vídeo).
-- [ ] La casilla «Cuenta atrás de 1 compás» (activada de serie) hace sonar un compás completo antes del primer pulso.
-- [ ] La línea temporal del metrónomo es pura y exacta: en una prueba, la posición de cada hueco coincide con el tempo sin deriva acumulada (menos de una muestra de error en 10 minutos), y el audio del clic se corresponde con los sonidos y volúmenes de cada hueco, llevados a la frecuencia de la salida.
-- [ ] Con el metrónomo sonando, BPM, pulsos y subdivisiones están bloqueados; parado, valen.
-- [ ] El puerto de audio y su adaptador de PortAudio (salida) y el falso para pruebas existen; `sounddevice` está declarada en `pyproject.toml`; `tests/test_architecture.py` sigue en verde; el ADR 0005 está escrito.
-- [ ] Pruebas puras (línea temporal) y de la ventana sin pantalla (modo, teclas, ajustes, sin vídeo y con vídeo) con la tarjeta falsa.
+- [x] «Pulso» aparece tras «Práctica» y en el menú Modo, con ⌘9; sin vídeo abierto es el único modo activo; si fue el último usado, la app arranca en él sin vídeo, y abrir un vídeo con él activo no cambia de modo.
+- [x] Al entrar, el vídeo, el transporte y la línea de tiempo dejan su sitio a la pantalla del modo (zona principal, panel de opciones a la derecha y, abajo, el sitio de la línea de la toma); al salir vuelven tal como estaban (posición, bucle, velocidad); si la Práctica sonaba, se para.
+- [x] La barra espaciadora empieza y para el metrónomo; las teclas del vídeo no actúan en este modo.
+- [x] BPM (30–300, un decimal), pulsos por compás (1–12) y subdivisiones (1–4) con los rangos del panel de la cuadrícula; de serie 4 pulsos, 2 subdivisiones, clic en los pulsos y silencio en las «y».
+- [x] «Sonidos del clic…» abre el editor del clic (un sonido y un volumen por hueco) con ajustes propios del modo: no tocan los de las canciones ni la preferencia global, y se recuerdan; cambian al cambiar los pulsos o las subdivisiones, conservando lo que sigue existiendo (como en el clic del vídeo).
+- [x] La casilla «Cuenta atrás de 1 compás» (activada de serie) hace sonar un compás completo antes del primer pulso.
+- [x] La línea temporal del metrónomo es pura y exacta: en una prueba, la posición de cada hueco coincide con el tempo sin deriva acumulada (menos de una muestra de error en 10 minutos), y el audio del clic se corresponde con los sonidos y volúmenes de cada hueco, llevados a la frecuencia de la salida.
+- [x] Con el metrónomo sonando, BPM, pulsos y subdivisiones están bloqueados; parado, valen.
+- [x] El puerto de audio y su adaptador de PortAudio (salida) y el falso para pruebas existen; `sounddevice` está declarada en `pyproject.toml`; `tests/test_architecture.py` sigue en verde; el ADR 0005 está escrito.
+- [x] Pruebas puras (línea temporal) y de la ventana sin pantalla (modo, teclas, ajustes, sin vídeo y con vídeo) con la tarjeta falsa.
+
+
+**Hecha el 2026-12-19, sin validar a ojo ni de oído.** Probada sin pantalla y con la tarjeta falsa (el audio exacto de cada hueco, la ventana, las teclas, los bloqueos) y con capturas de la ventana; falta que una persona vea la pantalla en la app real y oiga el metrónomo por la salida del Mac. Decisiones al hacerla: al entrar en el modo el vídeo, si sonaba, se pausa (no se mueve); la corriente de audio se abre la primera vez que se empieza y se mantiene abierta hasta salir del modo; sin tarjeta elegida (todavía no hay panel de tarjeta) suena por la salida por defecto del sistema.
 
 ### Blocked by
 None - can start immediately.

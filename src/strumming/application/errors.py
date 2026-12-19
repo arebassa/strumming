@@ -11,3 +11,7 @@ class StemsUnavailable(Exception):
 
 class ProjectError(Exception):
     """No se pudo crear, importar o exportar un proyecto o un paquete (el texto se puede enseñar tal cual)."""
+
+
+class AudioError(Exception):
+    """No se pudo abrir o usar la tarjeta de audio (el texto se puede enseñar tal cual)."""

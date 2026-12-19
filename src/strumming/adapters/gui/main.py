@@ -27,6 +27,9 @@ from .menus import build_menu
 from .modes import DEFAULT_MODE, MODE_ICONS, WORK_MODES
 from .practice import PracticeController
 from .practice_panel import PracticePanel
+from .pulse import PulseController
+from .pulse_panel import MetronomePanel
+from .pulse_view import PulseScreen, PulseTransport
 from .panels import (MODE_FAST, MODE_QUALITY, AnalysisPanel, BarsPanel, BlockEditPanel, GridPanel, MarkPanel, NamePanel, NowPanel, PatternLabel,
                      SegmentsPanel, SpeedPanel, TopBar, TransportStrip)
 from .speed_menu import SpeedMenu
@@ -178,6 +181,10 @@ class MainWindow(QMainWindow):
         self.practice_panel = PracticePanel(self.settings.value("practice/show_video", True, type=bool),
                                             self.settings.value("practice/count_in", False, type=bool),
                                             self.settings.value("practice/silence_db", int(SILENCE_DB), type=int))
+        self.pulse_metronome = MetronomePanel(float(self.settings.value("pulso/bpm", 80.0)), self.settings.value("pulso/beats", 4, type=int),
+                                              self.settings.value("pulso/subs", 2, type=int), self.settings.value("pulso/count_in", True, type=bool))
+        self.pulse_screen = PulseScreen()               # la pantalla del modo Pulso: ocupa el sitio del vídeo (PRD 0020)
+        self.pulse_transport = PulseTransport()         # y su franja de transporte, el del transporte del vídeo
         for p in (self.top, self.transport, self.speed_panel, self.analysis_panel, self.grid_panel, self.block_panel, self.bars_panel,
                   self.mark_panel, self.name_panel, self.segs_panel, self.now_panel):
             vars(self).update(p.exposed())              # los controles quedan accesibles como atributos de la ventana
@@ -191,6 +198,7 @@ class MainWindow(QMainWindow):
         self.cutter = CutsController(self)              # el recorte del vídeo (modo «Recortar»)
         self.lyrics = LyricsController(self)            # la letra de la canción y «Pegar acordes»
         self.practice = PracticeController(self)        # el modo Práctica: audio propio, mezclador y subida de velocidad
+        self.pulse = PulseController(self)              # el modo Pulso: metrónomo propio y, con una tarjeta de audio, lo que tocas
         self.speed_menu = SpeedMenu(self)               # la pastilla de velocidad como desplegable (velocidades en caché)
         self.tasks.changed.connect(self._update_speed_ui)   # con una tarea en curso la pastilla no cambia la velocidad
 
@@ -224,6 +232,7 @@ class MainWindow(QMainWindow):
                            sec("Ajustar en bloque", self.block_panel, "rasgueos"),
                            sec("Patrón dominante · ( ) = fantasma", self.pattern, "rasgueos"),
                            sec("", self.practice_panel, "practica"),
+                           sec("Metrónomo", self.pulse_metronome, "pulso"),
                            sec("Secciones", self.sections_panel, "ver", "ralentizar", "rasgueos", "practica"),
                            sec("Letra", self.letra_panel, "letra", stretch=1),
                            sec("Compases (clic para ir)", self.bars_panel, "ver", "ralentizar", "rasgueos", "practica", stretch=1),
@@ -236,10 +245,13 @@ class MainWindow(QMainWindow):
         self.inspector = QScrollArea(); self.inspector.setWidgetResizable(True); self.inspector.setWidget(insp_w)
         self.inspector.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.inspector.setFixedWidth(self.INSPECTOR_W)             # ancho fijo (luego `_fit_inspector` lo ajusta a las fuentes): enseña siempre todos los controles, se redimensione lo que se redimensione
-        self.split = QSplitter(Qt.Horizontal); self.split.addWidget(self.vv); self.split.addWidget(self.inspector)
-        self.split.setStretchFactor(0, 1); self.split.setStretchFactor(1, 0); self.split.setSizes([880, 420]); self.split.setHandleWidth(1)
+        self.split = QSplitter(Qt.Horizontal); self.split.addWidget(self.vv); self.split.addWidget(self.pulse_screen); self.split.addWidget(self.inspector)
+        self.split.setStretchFactor(0, 1); self.split.setStretchFactor(1, 1); self.split.setStretchFactor(2, 0)
+        self.split.setSizes([880, 0, 420]); self.split.setHandleWidth(1)
         self.split.setChildrenCollapsible(False)
-        self.split.handle(1).setEnabled(False)                     # el asa no se arrastra: el panel no cambia de ancho
+        self.pulse_screen.hide()                                   # solo se ve en el modo Pulso, en el sitio del vídeo
+        for i in (1, 2):
+            self.split.handle(i).setEnabled(False)                 # el asa no se arrastra: el panel no cambia de ancho
 
         self.grip = ResizeGrip(); self.grip.current_height = self.timeline.height
         self.grip.resized.connect(self._set_timeline_height); self.grip.released.connect(self._save_timeline_height)
@@ -252,7 +264,8 @@ class MainWindow(QMainWindow):
         self.status.setContentsMargins(10, 0, 10, 4)
         root = QVBoxLayout(); root.setContentsMargins(0, 0, 0, 0); root.setSpacing(0)
         root.addWidget(self.top); root.addWidget(self.split, 1); root.addWidget(self.transport); root.addWidget(self.grip)
-        root.addWidget(self.timeline); root.addWidget(self.zoom_row)
+        root.addWidget(self.timeline); root.addWidget(self.zoom_row); root.addWidget(self.pulse_transport)
+        self.pulse_transport.hide()
         footer = QHBoxLayout(); footer.setContentsMargins(0, 0, 10, 0)             # pie: el estado a la izquierda y, en «Recortar», cuánto durará el resultado a la derecha
         footer.addWidget(self.status, 1); footer.addWidget(self.recorte_panel.lbl_lock); footer.addSpacing(16); footer.addWidget(self.recorte_panel.lbl_summary)
         root.addLayout(footer)
@@ -283,8 +296,8 @@ class MainWindow(QMainWindow):
         m = self.settings.value("workmode", DEFAULT_MODE)
         m = m if m in dict(WORK_MODES) else DEFAULT_MODE
         self._mode_after_open = None
-        if video:
-            self.set_workmode(m)
+        if video or m == "pulso":
+            self.set_workmode(m, remember=bool(video))              # «Pulso» es el único modo que no necesita vídeo: si fue el último, se arranca en él
         else:
             self.set_workmode("ver", remember=False)                # sin vídeo no se puede hacer nada: se enseña «Ver»…
             self._mode_after_open = m                               # …y al abrir el primero se vuelve al último modo usado
@@ -458,10 +471,14 @@ class MainWindow(QMainWindow):
         self.timeline.set_sections_always(key == "practica")        # en la Práctica la franja de bucles se ve siempre: ahí se marcan
         if key != "practica":
             self.sections.cancel_mark()
+        if key != "pulso" and self.pulse.entered:
+            self.pulse.leave()                                      # antes de entrar en otro modo: el vídeo y su línea de tiempo vuelven a su sitio
         if key == "practica":
             self.practice.enter()
         elif self.practice.entered:
             self.practice.leave()
+        if key == "pulso":
+            self.pulse.enter()
 
     def _apply_chord_row(self):
         k = self.workmode
@@ -1107,10 +1124,14 @@ class MainWindow(QMainWindow):
         self.settings.setValue("muted", self.chk_mute.isChecked())
 
     def dragEnterEvent(self, e):
+        if self.pulse.running:
+            return                                                  # con una toma en marcha no se cambia de vídeo
         if any(u.isLocalFile() and u.toLocalFile().lower().endswith(VIDEO_EXTS) for u in e.mimeData().urls()):
             e.acceptProposedAction()
 
     def dropEvent(self, e):
+        if self.pulse.running:
+            return
         for u in e.mimeData().urls():
             if u.isLocalFile() and u.toLocalFile().lower().endswith(VIDEO_EXTS):
                 self.projects.request_open(u.toLocalFile())
@@ -1118,6 +1139,8 @@ class MainWindow(QMainWindow):
                 return
 
     def open_dialog(self):
+        if self.pulse.running:
+            return                                                  # con una toma en marcha no se cambia de vídeo
         start = str(self.video.parent) if self.video else self.settings.value("last_dir", str(Path.home()))
         if not Path(start).is_dir():
             start = str(Path.home())
@@ -1137,6 +1160,7 @@ class MainWindow(QMainWindow):
             e.ignore()
             return
         self.practice.shutdown()
+        self.pulse.shutdown()
         ws = ([self._worker] if self._worker else []) + list(self._orphans)
         for w in ws:
             if hasattr(w, "cancel"):
@@ -1502,6 +1526,9 @@ class MainWindow(QMainWindow):
 
     # ---------- reproducción ----------
     def toggle_play(self):
+        if self.workmode == "pulso":
+            self.pulse.toggle()                                     # en este modo la barra espaciadora empieza y para el metrónomo
+            return
         if self.practice.active:
             self.practice.toggle()
             return

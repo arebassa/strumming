@@ -1,0 +1,294 @@
+"""El modo «Pulso» dentro de la ventana principal: conecta sus paneles, la sesión de audio, las teclas y los bloqueos.
+
+La ventana lo crea después de sus paneles y lo llama desde `set_workmode` (entrar y salir), la barra espaciadora y el cierre. Las
+reglas viven en el dominio (`metronome`) y en la sesión (`application/pulse_session`); aquí solo se conectan con la pantalla."""
+from __future__ import annotations
+
+import json
+import math
+from typing import Optional
+
+from PySide6.QtCore import QObject, QTimer
+
+from ... import bootstrap
+from ...application.errors import AudioError
+from ...application.pulse_session import PulseSession
+from ...domain.click import ClickSettings
+from ...domain.metronome import Meter, MetronomeLine, Segment, clamp_bpm
+from .click_dialog import ClickDialog
+
+TICK_MS = 33                       # la ventana lee el estado ~30 veces por segundo
+LOCK_TIP = "Está sonando el metrónomo del modo Pulso: páralo antes (barra espaciadora)."
+# las acciones de teclado que mueven el vídeo: en este modo no actúan (no se mueve nada sin querer mientras se toca)
+VIDEO_KEYS = ("La canción empieza aquí", "Inicio automático de la canción", "Invertir direcciones ↑↓", "Ir al principio", "Rasgueo anterior",
+              "Rasgueo siguiente", "Quitar el bucle", "Sección anterior", "Sección siguiente", "Acercar la línea de tiempo",
+              "Alejar la línea de tiempo", "Ver todo el vídeo en la línea de tiempo", "Ajustar la línea de tiempo al bucle",
+              "Elegir la zona del zoom", "Acercar el vídeo", "Alejar el vídeo", "Ver el vídeo entero")
+
+
+class PulseController(QObject):
+    def __init__(self, win):
+        super().__init__(win)
+        self.win = win
+        self.metro, self.screen, self.transport = win.pulse_metronome, win.pulse_screen, win.pulse_transport
+        self.entered = False                            # el modo Pulso está elegido
+        self.session: Optional[PulseSession] = None
+        self._saved_keys: dict = {}                     # estado de las acciones de teclado del vídeo al entrar
+        self._dlg: Optional[ClickDialog] = None
+        self._click = self._load_click()
+        self.timer = QTimer(self)
+        self.timer.setInterval(TICK_MS)
+        self.timer.timeout.connect(self._tick)
+        m = self.metro
+        m.bpmChanged.connect(self._bpm_edited); m.meterChanged.connect(self._meter_edited); m.countInToggled.connect(self._count_in_toggled)
+        m.soundsRequested.connect(self.open_sounds)
+        self.transport.toggleRequested.connect(self.toggle)
+        self._show_idle()
+
+    # ------------------------------------------------------------------ lo que la ventana y las pruebas consultan
+    @property
+    def running(self) -> bool:
+        return bool(self.session and self.session.running)
+
+    @property
+    def meter(self) -> Meter:
+        return Meter(self.metro.spin_beats.value(), self.metro.spin_subs.value())
+
+    @property
+    def bpm(self) -> float:
+        return clamp_bpm(self.metro.spin_bpm.value())
+
+    @property
+    def count_in(self) -> bool:
+        return self.metro.chk_count_in.isChecked()
+
+    def click_settings(self) -> ClickSettings:
+        """Los sonidos del clic de este modo (propios: no son los de ninguna canción), ajustados al compás de ahora."""
+        return self._click.fitted(self.meter.beats, self.meter.subs)
+
+    def _audio(self):
+        return bootstrap.services().duplex
+
+    def _say(self, text: str) -> None:
+        self.win.status.setText(text)
+
+    # ------------------------------------------------------------------ entrar y salir
+    def enter(self) -> None:
+        if self.entered:
+            return
+        w = self.win
+        self.entered = True
+        w.player.pause()                                # el vídeo, si sonaba, calla; no se mueve (posición, bucle y velocidad quedan igual)
+        for x in (w.vv, w.transport, w.grip, w.timeline, w.zoom_row):
+            x.hide()
+        w.pulse_screen.show(); w.pulse_transport.show()
+        self._split_sizes(screen=True)
+        for x in (w.btn_timeline, w.act_timeline):
+            x.setEnabled(False)                         # la línea de tiempo del vídeo no pinta nada aquí
+        acts = self._video_actions()
+        self._saved_keys = {a: a.isEnabled() for a in acts}
+        for a in acts:
+            a.setEnabled(False)
+        if w.video is None and w.status.text() == "Abre un vídeo para empezar.":
+            self._say("Modo Pulso: no necesita vídeo.")                 # el aviso de arranque no vale aquí
+        self._show_idle()
+
+    def leave(self) -> None:
+        if not self.entered:
+            return
+        w = self.win
+        self.stop()
+        self.close_session()
+        self.entered = False
+        w.pulse_screen.hide(); w.pulse_transport.hide()
+        w.vv.show(); w.transport.show()
+        self._split_sizes(screen=False)
+        on = w.btn_timeline.isChecked()
+        for x in (w.timeline, *w._tl_extras):
+            x.setVisible(on)
+        for x in (w.btn_timeline, w.act_timeline):
+            x.setEnabled(True)
+        driven = {a for acts in w.mode_only.values() for a in acts}          # las de cada modo las pone `set_workmode`
+        for a, was in self._saved_keys.items():
+            if a not in driven:
+                a.setEnabled(was)
+        self._saved_keys = {}
+        w._update_recorte_bar()
+
+    def _split_sizes(self, screen: bool) -> None:
+        """El divisor no reparte solo el sitio de lo que se enseña de nuevo: se lo damos a la pantalla del modo o al vídeo, y el panel conserva el suyo."""
+        sp, ins = self.win.split, self.win.inspector.width()
+        room = max(1, sp.width() - ins)
+        sp.setSizes([0, room, ins] if screen else [room, 0, ins])
+
+    def _video_actions(self) -> list:
+        acts = self.win._acts
+        names = [n for n in acts if n.startswith(("Retroceder ", "Avanzar "))] + [n for n in VIDEO_KEYS if n in acts]
+        return [acts[n] for n in names]
+
+    def shutdown(self) -> None:
+        """Al cerrar la ventana: se para lo que suene y se suelta la tarjeta."""
+        self.stop()
+        self.close_session()
+
+    # ------------------------------------------------------------------ empezar y parar
+    def toggle(self) -> None:
+        self.stop() if self.running else self.start()
+
+    def _open_session(self) -> PulseSession:
+        if self.session is None or not self.session.is_open:
+            s = PulseSession(self._audio())
+            s.open(None, None)
+            self.session = s
+        return self.session
+
+    def close_session(self) -> None:
+        if self.session is not None:
+            self.session.close()
+            self.session = None
+
+    def start(self) -> bool:
+        """Empieza a sonar el metrónomo (cuenta atrás incluida). False si no se pudo."""
+        if self.running:
+            return True
+        try:
+            session = self._open_session()
+        except AudioError as e:
+            self._say(str(e))
+            self.close_session()
+            return False
+        line = MetronomeLine(self.meter, [Segment(self.bpm)], self.count_in)
+        session.start(line, self.click_settings())
+        self.metro.set_locked(True, "Mientras suena no se puede cambiar: para antes con la barra espaciadora")
+        self.transport.set_running(True)
+        self.apply_lock()
+        self.timer.start()
+        self._tick()
+        return True
+
+    def stop(self) -> None:
+        if not self.running:
+            return
+        self.session.stop()
+        self.timer.stop()
+        self.metro.set_locked(False)
+        self.transport.set_running(False)
+        self.apply_lock()
+        self._show_idle()
+
+    # ------------------------------------------------------------------ bloqueos
+    def apply_lock(self) -> None:
+        """Pone al día lo que se puede usar: la regla de siempre (sin vídeo, recortes sin aplicar) y, encima, la de este modo."""
+        self.win.cutter.apply_lock()                    # termina llamando a `apply_running_lock`
+
+    def apply_running_lock(self) -> None:
+        """Mientras suena, los demás modos, «Abrir…» y «Nuevo…» no se pueden usar (con su motivo en la ayuda)."""
+        w, running = self.win, self.running
+        if "Abrir…" not in w._acts:
+            return                                      # la ventana aún se está montando
+        for a in (w._acts["Abrir…"], w._acts["Nuevo…"]):
+            a.setEnabled(not running)
+        w.menu_recent.setEnabled(not running and bool(w._recent()))        # (sin archivos recientes, ese menú está apagado de todos modos)
+        w.btn_open.setEnabled(not running)
+        if not running:
+            return
+        for key, btn in w.mode_buttons.items():
+            btn.setEnabled(key == "pulso")
+        for key, act in w.mode_actions.items():
+            act.setEnabled(key == "pulso")
+        for key, btn in w.mode_buttons.items():         # (el motivo, después de activar y desactivar: cambiar la acción repone la ayuda de siempre)
+            if key != "pulso":
+                btn.setToolTip(LOCK_TIP)
+        w.btn_open.setToolTip(LOCK_TIP)
+
+    # ------------------------------------------------------------------ lo que se ve
+    def _show_idle(self) -> None:
+        m = self.meter
+        self.screen.set_tempo(self.bpm, m.beats, m.subs)
+        self.screen.dots.set_state(m.beats, m.subs, -1, False)
+        self.screen.set_state("Pulsa ● o la barra espaciadora para empezar.")
+        self.transport.set_time(0.0)
+        self.transport.set_status("")
+
+    def _tick(self) -> None:
+        s = self.session
+        if s is None or not s.running:
+            return
+        line, el = s.line, s.elapsed()
+        heard = el - s.latency / 2                      # lo que se oye ahora: el audio recién entregado sonará un poco después
+        m = line.meter
+        if heard < 0:
+            self.screen.dots.set_state(m.beats, m.subs, -1, False)
+            return
+        counting = heard < line.lead
+        k = math.floor(line.slot_at(heard))
+        self.screen.dots.set_state(m.beats, m.subs, line.in_bar(k), counting)
+        bpm = line.bpm_at(k)
+        self.screen.set_tempo(bpm, m.beats, m.subs)
+        self.transport.set_time(heard - line.lead)
+        self.transport.set_bpm(bpm)
+        if counting:
+            text = "Cuenta atrás"
+        else:
+            text = f"Compás {line.bar_in_segment(k)}"
+        self.screen.set_state(text)
+        self.transport.set_status(text)
+
+    # ------------------------------------------------------------------ los ajustes
+    def _bpm_edited(self, bpm: float) -> None:
+        self.win.settings.setValue("pulso/bpm", self.bpm)
+        self._show_idle()
+
+    def _meter_edited(self) -> None:
+        m = self.meter
+        self._click = self._click.fitted(m.beats, m.subs)
+        w = self.win.settings
+        w.setValue("pulso/beats", m.beats); w.setValue("pulso/subs", m.subs)
+        self._save_click()
+        if self._dlg is not None:
+            self._dlg.set_settings(self._click.copy())
+        self._show_idle()
+
+    def _count_in_toggled(self, on: bool) -> None:
+        self.win.settings.setValue("pulso/count_in", bool(on))
+
+    # ------------------------------------------------------------------ los sonidos del clic
+    def _load_click(self) -> ClickSettings:
+        s = self.win.settings
+        beats, subs = s.value("pulso/beats", 4, type=int), s.value("pulso/subs", 2, type=int)
+        try:
+            raw = s.value("pulso/click", "")
+            loaded = ClickSettings.from_dict(json.loads(raw)) if raw else None
+        except (TypeError, ValueError):
+            loaded = None
+        return (loaded or ClickSettings.default(beats, subs)).fitted(beats, subs)
+
+    def _save_click(self) -> None:
+        self.win.settings.setValue("pulso/click", json.dumps(self._click.to_dict()))
+
+    def open_sounds(self) -> None:
+        """«Sonidos del clic…»: el editor del clic de siempre, pero con los ajustes de este modo (no tocan los de las canciones)."""
+        if self.running:
+            return
+        if self._dlg is None:
+            d = ClickDialog(self._click.copy(), has_grid=True, parent=self.win)
+            d.setWindowTitle("Sonidos del clic (Pulso)")
+            d.btn_default.hide()
+            d.btn_reset.setToolTip("Vuelve a los sonidos de fábrica: clic en los pulsos y silencio en las subdivisiones")
+            d.edited.connect(self._click_edited)
+            d.previewRequested.connect(self.win.click_player.play)
+            d.resetRequested.connect(self._click_reset)
+            self._dlg = d
+        self._dlg.set_settings(self._click.copy(), has_grid=True)
+        self._dlg.show(); self._dlg.raise_(); self._dlg.activateWindow()
+
+    def _click_edited(self, s: ClickSettings) -> None:
+        self._click = s.copy()
+        self._save_click()
+
+    def _click_reset(self) -> None:
+        m = self.meter
+        self._click = ClickSettings.default(m.beats, m.subs)
+        self._save_click()
+        if self._dlg is not None:
+            self._dlg.set_settings(self._click.copy())

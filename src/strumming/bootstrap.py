@@ -16,6 +16,7 @@ from .adapters.json_store import JsonSongRepository
 from .adapters.macos_desktop import MacDesktop
 from .adapters.librosa_audio import LibrosaAudio, LibrosaTempo
 from .adapters.opencv_hand import OpenCVHand, OpenCVVideo
+from .adapters.portaudio_duplex import PortAudioDuplex
 from .adapters.rubberband import RubberBand
 from .adapters import rubberband_live
 from .adapters.stem_files import SoundFileAudio
@@ -113,6 +114,7 @@ class Services:
     versions: Versions
     package: SongPackage
     trim: TrimVideo
+    duplex: PortAudioDuplex             # la tarjeta de audio del modo «Pulso» (ADR 0005)
 
 
 def build(stretch: Optional[str] = None, tempo: Optional[str] = None) -> Services:
@@ -138,6 +140,7 @@ def build(stretch: Optional[str] = None, tempo: Optional[str] = None) -> Service
         diagnostic_report=DiagnosticReport(PlainTextFiles()),
         projects=Projects(project_files, repository), versions=Versions(repository),
         package=SongPackage(project_files, ZipArchive(), repository), trim=TrimVideo(ff, ff, project_files, repository),
+        duplex=PortAudioDuplex(),
     )
 
 

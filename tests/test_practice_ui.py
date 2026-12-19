@@ -59,7 +59,7 @@ def advance(w, seconds):
 def test_practice_is_the_sixth_mode_and_needs_a_video(tmp_path):
     QApplication.instance() or QApplication([])
     w = MainWindow()
-    assert list(w.mode_buttons)[-1] == "practica" and w._acts["Práctica"].shortcuts()[0].toString() == "Ctrl+6"
+    assert list(w.mode_buttons)[-2:] == ["practica", "pulso"] and w._acts["Práctica"].shortcuts()[0].toString() == "Ctrl+6"
     w.set_workmode("practica")
     assert not w.practice.active and "Abre un vídeo" in w.practice_panel.prep_text.text()
     w.close()
