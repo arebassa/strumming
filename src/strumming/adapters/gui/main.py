@@ -17,11 +17,11 @@ from typing import Optional
 from PySide6.QtCore import QEvent, QObject, QPoint, QSettings, QSize, QStringListModel, Qt, QUrl, QTimer, Signal
 from PySide6.QtGui import QActionGroup, QColor, QPalette, QAction, QFont, QKeySequence, QShortcut
 from PySide6.QtMultimedia import QAudio, QAudioOutput, QMediaPlayer, QSoundEffect
-from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication, QTextEdit, QFrame, QGridLayout, QSizePolicy, QLayout, QScrollArea, QSplitter, QButtonGroup, QCheckBox, QComboBox, QCompleter, QLineEdit, QDoubleSpinBox, QFileDialog,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFrame, QGridLayout, QSizePolicy, QLayout, QScrollArea, QSplitter, QButtonGroup, QCheckBox, QComboBox, QCompleter, QLineEdit, QDoubleSpinBox, QFileDialog,
                                QHBoxLayout, QLabel, QListView, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QDialog,
                                QMenu, QPushButton, QScrollBar, QSlider, QSpinBox, QToolButton, QToolTip, QVBoxLayout, QWidget)
 
-from . import diagnostics, icloud, icons
+from . import diagnostics, icloud, icons, text_keys
 from .theme import stylesheet
 from .menus import build_menu
 from .modes import DEFAULT_MODE, MODE_ICONS, WORK_MODES
@@ -97,6 +97,7 @@ def undoable(label: str, key: Optional[str] = None):
 class MainWindow(QMainWindow):
     def __init__(self, video: Optional[str] = None):
         super().__init__()
+        text_keys.install()                          # las teclas de editar son del campo de texto, no de los atajos
         self.setWindowTitle("Strumming")
         self.resize(1320, 880)
         self.setMinimumSize(1060, 700)
@@ -1546,7 +1547,7 @@ class MainWindow(QMainWindow):
 
     def _skip_key(self, d: float):
         """Salto por atajo de teclado: no actúa mientras se escribe (⌥← mueve el cursor del texto, no el vídeo)."""
-        if isinstance(QApplication.focusWidget(), (QLineEdit, QAbstractSpinBox, QTextEdit, QComboBox)):
+        if text_keys.is_typing():
             return
         self.skip(d)
 
@@ -1557,7 +1558,7 @@ class MainWindow(QMainWindow):
         self.seek_orig(self.timeline.loop[0] if self.timeline.loop else 0.0)
 
     def _start_key(self):
-        if isinstance(QApplication.focusWidget(), (QLineEdit, QAbstractSpinBox, QTextEdit, QComboBox)):
+        if text_keys.is_typing():
             return                                       # Inicio en un campo de texto mueve el cursor, no el vídeo
         self.go_start()
 
