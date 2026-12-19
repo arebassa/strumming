@@ -172,6 +172,7 @@ Lo que se escribe en el cuadro de acordes sobre el vídeo lo dice una **plantill
 
 - Cada **línea** de la plantilla es una línea del cuadro: la primera va grande y las demás, pequeñas y debajo.
 - Una línea cuyas etiquetas no tienen ningún valor no se escribe (así `→ {next}` no sale en el último acorde); una etiqueta sin valor en una línea que sí lo tiene se escribe vacía. Las mayúsculas dan igual (`{Current}`); una etiqueta que no existe se deja tal cual y la página avisa de ella.
+- Lo que va entre **[corchetes]** es una **parte opcional**: solo se escribe si todas las etiquetas que lleva dentro tienen valor. `{current}[->{next}][ // {grade}]` se escribe «Am->F // vi» y, en el último acorde (sin siguiente), «Am // vi» en vez de «Am-> // vi»; sin tonalidad, «Am->F». Pon los espacios dentro de los corchetes. Puede haber partes seguidas y unas dentro de otras (`[ → {next}[ ({next_grade})]]`: cada corchete mira solo sus etiquetas). Para un corchete de verdad, `\[` y `\]` (y `\\` para una barra); uno al que le falta su pareja se escribe tal cual y la página avisa. Los corchetes no cruzan líneas.
 - La plantilla de entrada es `{current}`: el cuadro de siempre. Bajo la caja hay ejemplos de un clic: **Nombre**, **Nombre y grado**, **Solo el grado** y **Con el siguiente**.
 - La fila con los acordes del compás usa la primera línea de la plantilla con los valores de cada acorde.
 - Es un ajuste de la superposición (el mismo para todas las canciones) y el vídeo exportado dibuja exactamente lo mismo que la pantalla.

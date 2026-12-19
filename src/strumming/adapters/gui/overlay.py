@@ -5,7 +5,7 @@ from dataclasses import dataclass, fields, replace
 from typing import Optional
 
 from ...domain.chord_reading import ChordInfo  # noqa: F401  (se reexporta: antes vivía aquí)
-from ...domain.chord_template import DEFAULT as DEFAULT_TEMPLATE, render, render_one, unknown_tags
+from ...domain.chord_template import DEFAULT as DEFAULT_TEMPLATE, render, render_one, unknown_tags, unpaired_brackets
 from ...domain.video_zoom import WHOLE, Zoom, rubber_rect
 from PySide6.QtCore import QPointF, QRectF, QSettings, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QCursor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen, QTransform
@@ -797,9 +797,10 @@ class VideoView(QGraphicsView):
 
 
 EXAMPLES = (("Nombre", DEFAULT_TEMPLATE), ("Nombre y grado", "{current}\n{grade}"), ("Solo el grado", "{grade}"),
-            ("Con el siguiente", "{current}->{next} // {grade}"))             # plantillas de un clic para la página de los acordes
+            ("Con el siguiente", "{current}[->{next}][ // {grade}]"))         # plantillas de un clic para la página de los acordes
 TEMPLATE_HELP = ("Etiquetas: {current} el acorde, {grade} su grado en la tonalidad, {next} el siguiente, {next_grade} su grado y {in} cuándo llega. "
-                 "Cada línea del texto es una línea del cuadro: la primera va grande y las demás pequeñas.")
+                 "Cada línea del texto es una línea del cuadro: la primera va grande y las demás pequeñas. "
+                 "Lo que va entre [corchetes] solo se escribe si todas sus etiquetas tienen valor. Un corchete de verdad: \\[ o \\].")
 
 ANCHOR_NAMES = ["Arriba a la izquierda", "Arriba al centro", "Arriba a la derecha", "Centro a la izquierda", "Centro",
                 "Centro a la derecha", "Abajo a la izquierda", "Abajo al centro", "Abajo a la derecha"]
@@ -938,7 +939,7 @@ class OverlayDialog(QDialog):
                 wide(QLabel("Texto del cuadro"))
                 box = QPlainTextEdit(); box.setFixedHeight(66); box.setTabChangesFocus(True); box.setPlaceholderText(DEFAULT_TEMPLATE)
                 box.setStyleSheet("QPlainTextEdit{background:#17181b;color:#e3e5ea;border:1px solid #3a3c44;border-radius:5px;padding:4px 8px;}")
-                box.setToolTip("Por ejemplo: {current}->{next} // {grade}")
+                box.setToolTip("Por ejemplo: {current}[->{next}][ // {grade}]")
                 box.textChanged.connect(self._changed); self.templates[el.template] = box; wide(box)
                 self.template_help = QLabel(TEMPLATE_HELP); self.template_help.setObjectName("hint"); self.template_help.setWordWrap(True); wide(self.template_help)
                 self.template_warning = QLabel(); self.template_warning.setWordWrap(True); self.template_warning.setStyleSheet("color:#e5894a;")
@@ -1020,14 +1021,21 @@ class OverlayDialog(QDialog):
             sl.setValue(getattr(c, field))
         for w in widgets:
             w.blockSignals(False)
-        self._labels(); self._paint_color_buttons(); self._warn_about_tags()
+        self._labels(); self._paint_color_buttons(); self._warn_about_template()
 
-    def _warn_about_tags(self):
-        """Avisa de las etiquetas que no existen en el texto del cuadro (una errata se vería tal cual sobre el vídeo)."""
-        bad = [x for w in self.templates.values() for x in unknown_tags(w.toPlainText())]
-        if self.template_warning is not None:
-            self.template_warning.setText("No existe: " + ", ".join("{" + x + "}" for x in bad) + ". Se escribirá tal cual." if bad else "")
-            self.template_warning.setVisible(bool(bad))
+    def _warn_about_template(self):
+        """Avisa de lo que no se entiende en el texto del cuadro, etiquetas que no existen y corchetes sin pareja (una errata se vería tal cual sobre el vídeo)."""
+        if self.template_warning is None:
+            return
+        texts = [w.toPlainText() for w in self.templates.values()]
+        bad = [x for text in texts for x in unknown_tags(text)]
+        warnings = []
+        if bad:
+            warnings.append("No existe: " + ", ".join("{" + x + "}" for x in bad) + ". Se escribirá tal cual.")
+        if any(unpaired_brackets(text) for text in texts):
+            warnings.append("A un corchete le falta su pareja: se escribirá tal cual (un corchete de verdad se escribe \\[ o \\]).")
+        self.template_warning.setText("\n".join(warnings))
+        self.template_warning.setVisible(bool(warnings))
 
     def _show_anchor(self, el: Element, free: bool):
         """Marca la esquina del elemento (o ninguna si está en posición libre) y dice cuál es el caso."""
@@ -1064,7 +1072,7 @@ class OverlayDialog(QDialog):
             setattr(c, field, sl.value())
         for field, w in self.templates.items():
             setattr(c, field, w.toPlainText())
-        self._labels(); self._warn_about_tags()
+        self._labels(); self._warn_about_template()
         c.save()
         self.view.viewport().update(); self.view.refresh_bar()
 

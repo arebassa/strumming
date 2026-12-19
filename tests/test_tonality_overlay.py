@@ -214,3 +214,16 @@ def test_the_exported_frame_of_an_unnamed_chord_with_only_the_grade_writes_its_n
     assert info.degree is None
     only_grade = _frame(OverlayConfig(chord_template="{grade}", chord_flash=False), info)
     assert only_grade == _frame(OverlayConfig(chord_flash=False), info)                  # se escribe el nombre, no queda vacío
+
+
+def test_the_exported_frame_leaves_out_the_parts_between_brackets_that_have_no_value(tmp_path):
+    w = _window(tmp_path, song())
+    cfg = OverlayConfig(chord_template="{current}[->{next}][ // {grade}]", chord_flash=False)
+    middle = w._overlay_state(2.5)[1]                                              # F, con G detrás
+    assert (middle.label, middle.next_label, middle.degree) == ("F", "G", "IV")
+    assert _frame(cfg, middle) == _frame(OverlayConfig(chord_flash=False), ChordInfo(label="F->G // IV", since=middle.since))
+    last = w._overlay_state(5.0)[1]                                                # el último: tiene grado y no tiene siguiente
+    assert (last.label, last.next_label, last.degree) == ("C", None, "I")
+    assert _frame(cfg, last) == _frame(OverlayConfig(chord_flash=False), ChordInfo(label="C // I", since=last.since))      # sin «->» colgando
+    old = OverlayConfig(chord_template="{current}->{next} // {grade}", chord_flash=False)
+    assert _frame(old, last) == _frame(OverlayConfig(chord_flash=False), ChordInfo(label="C-> // I", since=last.since))     # sin corchetes, como antes

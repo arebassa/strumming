@@ -1,9 +1,9 @@
 # Fases (tracer bullets) del PRD 0019 — Tonalidad y grados, y la plantilla del cuadro de acordes
 
-Estado a 2026-12-19: implementado en la rama `tonalidad-y-grados` (las cinco fases hechas y probadas; lo visual, **sin validar a ojo**), sin fusionar ni publicar.
+Estado a 2026-12-19: implementado en la rama `tonalidad-y-grados` (las seis fases hechas y probadas; lo visual, **sin validar a ojo**), sin fusionar ni publicar.
 Padre: `docs/prd/0019-tonalidad-y-grados.md`. Vocabulario: `CONTEXT.md` (Tonalidad, Grado, Plantilla del cuadro, Tramo de acorde, Superposición, Ajustes). Archivo local (`README.md`).
 HITL = necesita que una persona lo juzgue; se deja implementado pero **sin validar a ojo** hasta que lo vea.
-Las fases eran cuatro; al pedir la plantilla del texto del cuadro (que sirve también sin tonalidad) pasó a ser la fase 2 y las demás se corrieron.
+Las fases eran cuatro; al pedir la plantilla del texto del cuadro (que sirve también sin tonalidad) pasó a ser la fase 2 y las demás se corrieron. La sexta (las partes opcionales de la plantilla) se añadió después, a petición.
 
 | # | Fase | Tipo | Bloqueada por | Historias | Estado |
 |---|------|------|---------------|-----------|--------|
@@ -12,6 +12,7 @@ Las fases eran cuatro; al pedir la plantilla del texto del cuadro (que sirve tam
 | 3 | Fijar la tonalidad y ver el grado en el cuadro de acordes | HITL | 1, 2 | 15, 22, 24–29 | Hecha y probada. **Sin validar a ojo** |
 | 4 | La app propone la tonalidad | HITL | 1, 3 | 30–37 | Hecha y probada. **Sin validar a ojo** |
 | 5 | La lista de acordes con su grado, diagnóstico y documentación | AFK | 1–4 | 38, 39 | Hecha y probada (la lista es visual: **sin validar a ojo**) |
+| 6 | Partes opcionales en la plantilla del cuadro | HITL | 2 | 40–46 | Hecha y probada. **Sin validar a ojo** |
 
 ---
 
@@ -126,3 +127,27 @@ Lo que falta para poder comprobar y explicar la tonalidad: la lista de los acord
 
 ### Blocked by
 - Fases 1–4.
+
+---
+
+## 6. Partes opcionales en la plantilla del cuadro
+
+### Parent
+`docs/prd/0019-tonalidad-y-grados.md`
+
+### What to build
+Lo que va entre `[corchetes]` en la plantilla del cuadro de acordes es una **parte opcional**: solo se escribe si todas las etiquetas que lleva dentro tienen valor. Así `{current}[->{next}][ // {grade}]` se escribe «Am->F // vi» y, en el último acorde o sin tonalidad, «Am // vi» o «Am->F» o «Am», sin la flecha ni la barra colgando. Con partes seguidas y unas dentro de otras, corchetes de verdad con barra (`\[`, `\]`), un aviso en la página cuando a un corchete le falta su pareja, la ayuda, la ayuda emergente y el ejemplo «Con el siguiente» de la página con las partes, y lo mismo en la fila con los acordes del compás y en el vídeo exportado.
+
+### Acceptance criteria
+- [x] Una parte entre corchetes se escribe (sin los corchetes) solo si todas las etiquetas que tiene directamente dentro tienen valor; si no, se va entera con su texto. Con varias etiquetas, todas o ninguna; las mayúsculas dan igual; una etiqueta que no existe es texto y no decide.
+- [x] Puede haber partes seguidas y unas dentro de otras, y cada una mira solo las suyas (si la de fuera se va, la de dentro ni se mira). Una parte sin etiquetas se escribe siempre, sin corchetes.
+- [x] Para la línea cuentan todas sus etiquetas, estén o no dentro de una parte: una línea con etiquetas de las que ninguna tiene valor no se escribe, y si no queda nada se escribe el nombre del acorde. Una plantilla sin corchetes se comporta exactamente como antes.
+- [x] `\[`, `\]` y `\\` escriben el corchete o la barra de verdad; un corchete sin pareja se escribe tal cual (y lo que lleva detrás cuenta como si no estuviera entre corchetes); las partes no cruzan líneas; un valor con corchetes no se vuelve a leer.
+- [x] La página avisa de un corchete sin pareja (junto al aviso de las etiquetas que no existen, cada uno en su línea) al escribir, al abrir con una plantilla así guardada y al recargar; no avisa de una pareja ni de un corchete de verdad.
+- [x] La ayuda de la página explica los corchetes y el escape, la ayuda emergente de la caja y el ejemplo «Con el siguiente» son plantillas con partes, y ninguno de los ejemplos avisa de nada.
+- [x] La fila con los acordes del compás escribe cada acorde con la primera línea y sus partes según lo que tiene ese acorde (sin siguiente y, si no lo tiene, sin grado); el vídeo exportado dibuja lo mismo que la pantalla (los mismos bytes), también con partes.
+- [x] El dibujo de una plantilla sin corchetes no cambia (la referencia de píxeles de la fase 2 sigue igual) y una línea se lee una sola vez, no en cada fotograma.
+- [x] La suite completa y las pruebas de mutación sobre el motor de la plantilla y la página pasan; lo que sobreviva se explica. Suite: 1529 pruebas pasan y 1 se salta. Mutaciones del motor (lectura de la línea, escritura, aviso de corchetes sueltos): 62 de 62 muertas. De la página: 20 de 22; sobreviven dos equivalentes, la guarda «sin aviso que rellenar» (que nunca se da, porque la página de los acordes siempre lo tiene) y «alguna» frente a «todas» las plantillas (solo hay una).
+
+### Blocked by
+- Fase 2.

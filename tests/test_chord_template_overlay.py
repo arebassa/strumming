@@ -63,6 +63,23 @@ def test_a_one_line_template_is_drawn_big_like_the_name():
     assert _paint(_cfg("{grade}"), AM)[1] == _paint(_cfg(), ChordInfo(label="vi", since=9.0))[1]
 
 
+def test_a_part_between_brackets_that_has_a_value_is_drawn_as_if_it_had_no_brackets():
+    assert _same(_paint(_cfg("{current}[->{next}][ // {grade}]"), AM), _paint(_cfg("{current}->{next} // {grade}"), AM))
+    assert _same(_paint(_cfg("{current}[ ({grade})]"), AM), _paint(_cfg("{current} ({grade})"), AM))
+
+
+def test_a_part_between_brackets_that_has_no_value_is_not_drawn_and_leaves_nothing_behind():
+    last = AM_DEG                                                                                        # el último acorde: tiene grado y no tiene siguiente
+    assert _same(_paint(_cfg("{current}[->{next}][ // {grade}]"), last), _paint(_cfg(), ChordInfo(label="Am // vi", since=9.0)))
+    assert _same(_paint(_cfg("{current}[->{next}][ // {grade}]"), AM_PLAIN), _paint(_cfg(), AM_PLAIN))  # sin siguiente ni grado: solo el nombre
+    assert not _same(_paint(_cfg("{current}->{next} // {grade}"), last), _paint(_cfg("{current}[->{next}][ // {grade}]"), last))   # sin corchetes, queda «Am-> // vi»
+
+
+def test_a_line_made_of_parts_that_are_not_written_adds_no_height():
+    assert _same(_paint(_cfg("{current}\n[→ {next}][ · {in}]"), AM_PLAIN), _paint(_cfg(), AM_PLAIN))
+    assert _paint(_cfg("{current}\n[→ {next}][ · {in}]"), AM)[1].height() > _paint(_cfg(), AM)[1].height()
+
+
 def test_a_chord_with_nothing_to_write_is_drawn_by_its_name():
     assert _same(_paint(_cfg("{grade}"), AM_PLAIN), _paint(_cfg(), AM_PLAIN))                           # «solo el grado» sin grado
     assert _same(_paint(_cfg(""), AM), _paint(_cfg(), AM))                                              # plantilla vacía
@@ -142,6 +159,17 @@ def test_each_chord_of_the_bar_row_is_written_with_the_first_line_of_the_templat
     assert _same(_paint(_cfg("{grade}", **on), ROW), _paint(_cfg(**on), only))
 
 
+def test_in_the_bar_row_the_parts_follow_what_each_chord_has():
+    on = {"chord_bar": True}
+    row = ChordInfo(label="Am", since=9.0, degree="vi", bar=G_AM, bar_degrees=[None, "vi"])
+    stand_in = ChordInfo(label="Am // vi", since=9.0, bar=[("G", 0.0, 0.5, "past"), ("Am // vi", 0.5, 1.0, "now")])
+    assert _same(_paint(_cfg("{current}[ // {grade}]", **on), row), _paint(_cfg(**on), stand_in))      # a G, que no tiene grado, no le queda « // »
+    both = ChordInfo(label="Am", since=9.0, degree="vi", bar=G_AM, bar_degrees=["V", "vi"])
+    stand_in = ChordInfo(label="Am // vi", since=9.0, bar=[("G // V", 0.0, 0.5, "past"), ("Am // vi", 0.5, 1.0, "now")])
+    assert _same(_paint(_cfg("{current}[ // {grade}]", **on), both), _paint(_cfg(**on), stand_in))
+    assert _same(_paint(_cfg("{current}[->{next}][ // {grade}]", **on), both), _paint(_cfg("{current}[ // {grade}]", **on), both))     # y no hay siguiente en la fila
+
+
 def test_in_the_bar_row_a_chord_without_a_degree_keeps_its_name():
     row = ChordInfo(label="Am", since=9.0, degree="vi", bar=G_AM, bar_degrees=[None, "vi"])
     stand_in = ChordInfo(label="vi", since=9.0, bar=[("G", 0.0, 0.5, "past"), ("vi", 0.5, 1.0, "now")])
@@ -180,7 +208,7 @@ def test_with_a_single_chord_in_the_bar_there_is_no_row_and_the_whole_template_i
 
 def test_the_exported_overlay_draws_the_template_with_the_same_code_as_the_screen():
     pos = BeatPosition(bar=3, beat=1, sub=0, k=8, since=0.02, phase=0.1)
-    for template in ("{current}", "{current}->{next} // {grade}", "{current}\n{grade}", "{grade}"):
+    for template in ("{current}", "{current}->{next} // {grade}", "{current}\n{grade}", "{grade}", "{current}[->{next}][ // {grade}]", "{current}\n[→ {next}][ · {in}]"):
         cfg = _cfg(template, enabled=False)                                    # sin el metrónomo: solo el cuadro de acordes
         raw = render_overlay_frame((640, 360), cfg, pos, 4, 2, AM)
         assert raw == bytes(_paint(cfg, AM, (640, 360))[0].constBits()), template
@@ -196,6 +224,9 @@ def test_the_template_is_saved_with_the_other_overlay_settings():
     assert OverlayConfig.load(st).chord_template == "{current}->{next}\n{grade}"
     OverlayConfig(chord_template="").save(st)
     assert OverlayConfig.load(st).chord_template == ""                         # vacía se queda vacía: se escribe el nombre
+    tricky = "{current}[->{next}][ // {grade}]\n\\[{grade}\\] \\\\ [a"
+    OverlayConfig(chord_template=tricky).save(st)
+    assert OverlayConfig.load(st).chord_template == tricky                     # los corchetes y las barras vuelven como se guardaron
 
 
 def test_the_overlay_settings_page_has_a_box_to_write_the_template_that_changes_the_overlay_and_saves():
@@ -241,13 +272,13 @@ def test_the_page_offers_examples_that_fill_the_box_in_one_click():
     d = OverlayDialog(view)
     assert [name for name, _t in EXAMPLES] == ["Nombre", "Nombre y grado", "Solo el grado", "Con el siguiente"]
     assert dict(EXAMPLES) == {"Nombre": "{current}", "Nombre y grado": "{current}\n{grade}", "Solo el grado": "{grade}",
-                              "Con el siguiente": "{current}->{next} // {grade}"}
+                              "Con el siguiente": "{current}[->{next}][ // {grade}]"}
     assert all(name in d.examples.text() for name, _t in EXAMPLES)
     for i, (name, template) in enumerate(EXAMPLES):
         d.examples.linkActivated.emit(str(i))                                # lo que pasa al pulsar el enlace
         assert view.cfg.chord_template == template and d.templates["chord_template"].toPlainText() == template, name
-    from strumming.domain.chord_template import unknown_tags
-    assert all(unknown_tags(t) == [] for _n, t in EXAMPLES)
+    from strumming.domain.chord_template import unknown_tags, unpaired_brackets
+    assert all(unknown_tags(t) == [] and unpaired_brackets(t) == 0 for _n, t in EXAMPLES)
 
 
 def test_the_page_warns_about_a_tag_that_does_not_exist_and_says_nothing_otherwise():
@@ -260,6 +291,55 @@ def test_the_page_warns_about_a_tag_that_does_not_exist_and_says_nothing_otherwi
     d.templates["chord_template"].setPlainText("{Current}->{Next}")
     assert d.template_warning.isHidden()
     d.close()
+
+
+def test_the_page_warns_about_a_bracket_without_its_pair_and_says_how_to_write_a_real_one():
+    QApplication.instance() or QApplication([])
+    d = OverlayDialog(VideoView(OverlayConfig()))
+    d.show()
+    box = d.templates["chord_template"]
+    box.setPlainText("{current}[ → {next}")
+    assert not d.template_warning.isHidden() and "corchete" in d.template_warning.text() and "\\[" in d.template_warning.text()
+    assert "No existe" not in d.template_warning.text()
+    box.setPlainText("{current}[ → {next}]")
+    assert d.template_warning.isHidden() and d.template_warning.text() == ""                          # una pareja no avisa de nada
+    box.setPlainText("\\[{current}\\]")
+    assert d.template_warning.isHidden()                                                              # ni los corchetes de verdad
+    box.setPlainText("{foo}[ → {next}")
+    assert "No existe: {foo}" in d.template_warning.text() and "corchete" in d.template_warning.text()  # los dos avisos, cada uno en su línea
+    assert len(d.template_warning.text().splitlines()) == 2
+    d.close()
+
+
+def test_the_page_warns_at_once_when_it_opens_with_a_template_that_has_mistakes():
+    QApplication.instance() or QApplication([])
+    d = OverlayDialog(VideoView(OverlayConfig(chord_template="{foo}[ → {next}")))
+    d.show()
+    assert not d.template_warning.isHidden() and "No existe: {foo}" in d.template_warning.text() and "corchete" in d.template_warning.text()
+    view = VideoView(OverlayConfig())
+    d2 = OverlayDialog(view); d2.show()
+    assert d2.template_warning.isHidden()
+    view.cfg.chord_template = "{current}["
+    d2._load_into_widgets()                                                            # y al recargar la página tras un cambio de fuera
+    assert not d2.template_warning.isHidden() and "corchete" in d2.template_warning.text()
+    d.close(); d2.close()
+
+
+def test_the_page_explains_the_parts_between_brackets():
+    QApplication.instance() or QApplication([])
+    d = OverlayDialog(VideoView(OverlayConfig()))
+    text = d.template_help.text()
+    assert "[corchetes]" in text and "todas sus etiquetas" in text and "\\[" in text and "\\]" in text
+
+
+def test_the_tooltip_of_the_box_shows_an_example_that_is_a_good_template():
+    QApplication.instance() or QApplication([])
+    d = OverlayDialog(VideoView(OverlayConfig()))
+    tip = d.templates["chord_template"].toolTip()
+    assert tip == "Por ejemplo: {current}[->{next}][ // {grade}]"
+    from strumming.domain.chord_template import unknown_tags, unpaired_brackets
+    example = tip.split(": ", 1)[1]
+    assert unknown_tags(example) == [] and unpaired_brackets(example) == 0
 
 
 def test_the_page_lists_the_tags():

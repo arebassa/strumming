@@ -53,6 +53,10 @@ _Avoid_: Nashville o «número de acorde», Función (armónica)
 El texto, con etiquetas entre llaves (`{current}`, `{grade}`, `{next}`, `{next_grade}`, `{in}`) y texto propio en medio, que dice qué se escribe en el cuadro de acordes de la superposición: `{current}->{next} // {grade}` se escribe «Am->F // vi». Cada línea es una línea del cuadro (la primera grande, las demás pequeñas); una línea cuyas etiquetas no tienen valor no se escribe, y si no queda nada se escribe el nombre del acorde. Es un ajuste de la superposición (no de la canción); por defecto es solo el nombre del acorde.
 _Avoid_: Formato, Máscara, Tags
 
+**Parte opcional**:
+Lo que va entre `[corchetes]` en una plantilla del cuadro: solo se escribe si todas las etiquetas que lleva dentro tienen valor, así `{current}[->{next}][ // {grade}]` se escribe «Am // vi» en el último acorde (sin siguiente) y no «Am-> // vi». Puede haber varias seguidas y unas dentro de otras; `\[` y `\]` escriben un corchete de verdad.
+_Avoid_: Condicional, Bloque opcional
+
 **Sección**:
 Tramo de la canción con un nombre que pone la persona (Intro, Verso, Estribillo…). Se crea a mano a partir de un bucle y es **de compases** (un intervalo de compases consecutivos, anclada a ellos: si cambia la cuadrícula, se mueve con ella) o **en segundos** (entre dos instantes, sin depender de ninguna cuadrícula; no tiene compases, así que la Letra no la ofrece). Lo decide el Modo de los bucles con el que se marcó: *Compases* da una sección de compases; *Libre* y *Pulsos*, una en segundos. Un bucle marcado en la Práctica con «Marcar bucle» ya nace como sección, con el nombre provisional «Bucle 1», «Bucle 2»… que la persona cambia cuando quiere. Cada aparición es una sección distinta: el nombre se puede repetir (varios «Estribillo»), no puede cruzarse con otra y puede haber huecos sin sección. Se puede ir a su inicio, saltar a la anterior o la siguiente y convertirla en bucle.
 _Avoid_: Parte, segmento, bloque, tramo de acorde
