@@ -169,7 +169,7 @@ class MainWindow(QMainWindow):
         self.sections_panel = SectionsPanel()
         self.recorte_panel = RecortePanel()
         self.bucle_panel = BuclePanel()
-        self.loop_mode_panel = LoopModePanel()          # «Bucles: Libre | Pulsos | Compases», siempre a la vista bajo la línea de tiempo
+        self.loop_mode_panel = LoopModePanel()          # los tres iconos del modo de los bucles (tras una raya), siempre a la vista bajo la línea de tiempo
         self.letra_panel = LetraPanel(int(self.settings.value("letra/per_line", 2)), str(self.settings.value("letra/mode", "en línea")))
         self.practice_panel = PracticePanel(self.settings.value("practice/show_video", True, type=bool),
                                             self.settings.value("practice/count_in", False, type=bool),

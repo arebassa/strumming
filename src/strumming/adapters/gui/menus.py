@@ -139,7 +139,7 @@ def build_menu(win) -> None:
     add(m, "Quitar el bucle", win._clear_loop, "L")
     add(m, "Sección anterior", lambda *_: win.sections.step(-1), "[")
     add(m, "Sección siguiente", lambda *_: win.sections.step(1), "]")
-    ml = m.addMenu("Modo de los bucles")                                  # lo mismo que el selector «Bucles:» bajo la línea de tiempo
+    ml = m.addMenu("Modo de los bucles")                                  # lo mismo que los tres iconos del modo bajo la línea de tiempo
     ml.setToolTipsVisible(True)
     lgrp = QActionGroup(win); lgrp.setExclusive(True)
     win.loop_mode_actions = {}

@@ -14,9 +14,9 @@ FREE, BEATS, BARS = "free", "beats", "bars"
 MODES = (FREE, BEATS, BARS)
 DEFAULT = FREE                   # el de entrada: no depende de que el análisis haya acertado con la cuadrícula
 LABELS = {FREE: "Libre", BEATS: "Pulsos", BARS: "Compases"}
-TIPS = {FREE: "Libre: los bucles empiezan y acaban donde está la línea de reproducción (o donde sueltas el ratón), sin redondear. Se guardan en segundos.",
-        BEATS: "Pulsos: los extremos de los bucles se pegan al pulso más cercano (un pulso como mínimo). Se guardan en segundos.",
-        BARS: "Compases: los extremos de los bucles se pegan a la raya de compás más cercana (un compás como mínimo). Se guardan como compases, "
+TIPS = {FREE: "Bucles libres: empiezan y acaban donde está la línea de reproducción (o donde sueltas el ratón), sin redondear. Se guardan en segundos.",
+        BEATS: "Bucles en pulsos: sus extremos se pegan al pulso más cercano (un pulso como mínimo). Se guardan en segundos.",
+        BARS: "Bucles en compases: sus extremos se pegan a la raya de compás más cercana (un compás como mínimo). Se guardan como compases, "
               "que la Letra ofrece."}
 NO_GRID_TIP = "Este vídeo no tiene compases: analízalo para pegar los bucles a los pulsos o a los compases."
 

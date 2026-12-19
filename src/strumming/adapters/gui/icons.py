@@ -10,7 +10,7 @@ FG = "#d7d9de"
 KINDS = {"play", "pause", "undo", "redo", "open", "export", "gear", "metro", "note", "next", "volume", "mute", "eye", "slow",
          "strum", "pin", "tag", "pulse", "loop", "cancel", "panel", "flag", "grid", "back", "hit", "dot", "resnap", "plus", "trash",
          "repeat", "repeat_off", "repeat_loop", "panel_bottom", "zoom_fit", "zoom_loop", "scissors", "to_start", "rewind", "forward", "sliders", "click",
-         "save", "loop_in", "loop_out"}
+         "save", "loop_in", "loop_out", "loop_free", "loop_beats", "loop_bars"}
 
 
 # ───────────────────────────── iconos dibujados (un único estilo de trazo) ─────────────────────────────
@@ -168,6 +168,16 @@ def icon(kind: str, color: str = FG, size: int = 22, on_color=None) -> QIcon:
             p.drawLine(QPointF(R - 2.5, T), QPointF(R - 6.5, T)); p.drawLine(QPointF(R - 2.5, B), QPointF(R - 6.5, B))
             p.drawLine(QPointF(L, cy), QPointF(R - 6, cy))
             p.drawLine(QPointF(R - 6, cy), QPointF(R - 9.2, cy - 3)); p.drawLine(QPointF(R - 6, cy), QPointF(R - 9.2, cy + 3))
+        elif kind == "loop_free":       # modo Libre: una línea continua con dos asas, que se pueden dejar en cualquier punto
+            p.drawLine(QPointF(L, cy), QPointF(R, cy)); p.setBrush(c); p.setPen(Qt.NoPen)
+            p.drawEllipse(QPointF(L + 2.5, cy), 2.3, 2.3); p.drawEllipse(QPointF(R - 2.5, cy), 2.3, 2.3)
+        elif kind == "loop_beats":      # modo Pulsos: una fila de puntos, los pulsos
+            p.setBrush(c); p.setPen(Qt.NoPen)
+            for x in (L + 1.5, cx, R - 1.5):
+                p.drawEllipse(QPointF(x, cy), 2.1, 2.1)
+        elif kind == "loop_bars":       # modo Compases: tres rayas de compás
+            for x in (L + 1.5, cx, R - 1.5):
+                p.drawLine(QPointF(x, T + 0.5), QPointF(x, B - 0.5))
         elif kind in ("zoom_fit", "zoom_loop"):     # lupa; dentro, un punto (ver todo) o unos corchetes (bucle)
             zx, zy = cx - 1.5, cy - 1.5
             p.drawEllipse(QPointF(zx, zy), 6, 6); p.drawLine(QPointF(zx + 4.4, zy + 4.4), QPointF(R + 1, B + 1))

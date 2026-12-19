@@ -6,10 +6,12 @@ import json
 
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import QApplication, QLabel
 
 from strumming import bootstrap
 from strumming.adapters.gui.main import MainWindow
+from strumming.adapters.gui import icons
 from strumming.domain import loop_modes as M
 from strumming.domain.models import Section
 from tests.test_sections_mark import mark_at, no_grid, spans, unanalysed
@@ -105,8 +107,7 @@ def test_a_new_window_starts_free_and_remembers_the_mode_that_was_chosen():
 def test_the_selector_sits_in_the_zoom_row_next_to_the_loop_zoom_and_is_there_in_every_mode(win):
     w = win
     p = w.loop_mode_panel
-    assert w.zoom_row.isAncestorOf(p) and p.label.text() == "Bucles:"
-    assert [b.text() for b in p.buttons.values()] == ["Libre", "Pulsos", "Compases"]
+    assert w.zoom_row.isAncestorOf(p)
     lay = w.zoom_row.layout()
     assert lay.indexOf(p) == lay.indexOf(w.zoom_row.btn_loop) + 1               # justo tras «Ajustar la vista al bucle»
     for mode in ("ver", "rasgueos", "practica", "recortar"):
@@ -114,6 +115,46 @@ def test_the_selector_sits_in_the_zoom_row_next_to_the_loop_zoom_and_is_there_in
         assert p.isVisibleTo(w), mode                                           # Mayús+arrastrar vale en todos
     w._set_timeline(False)
     assert not p.isVisibleTo(w)                                                 # con la línea de tiempo oculta se oculta con ella
+
+
+def test_the_selector_is_three_icons_without_text_behind_a_line_that_groups_them_with_the_loop_tools(win):
+    w = win
+    p = w.loop_mode_panel
+    assert [b.text() for b in p.buttons.values()] == ["", "", ""]               # solo iconos: el nombre y lo que hace salen en el tooltip
+    assert all(b.isCheckable() and not b.icon().isNull() for b in p.buttons.values())
+    for mode, kind in ((M.FREE, "loop_free"), (M.BEATS, "loop_beats"), (M.BARS, "loop_bars")):
+        want = icons.icon(kind, "#7d818b", 22, on_color="#ffffff").pixmap(20, 20, QIcon.Normal, QIcon.Off).toImage()
+        assert p.buttons[mode].icon().pixmap(20, 20, QIcon.Normal, QIcon.Off).toImage() == want        # cada botón lleva el icono de su modo
+    assert [b.accessibleName() for b in p.buttons.values()] == [f"Modo de los bucles: {M.LABELS[m]}" for m in M.MODES]
+    assert [b.toolTip() for b in p.buttons.values()] == [M.TIPS[m] for m in M.MODES]
+    assert p.findChildren(QLabel) == []                                         # y sin etiqueta de texto
+    inner = p.layout()
+    items = [inner.itemAt(i).widget() for i in range(inner.count()) if inner.itemAt(i).widget() is not None]
+    assert items == [p.separator, *p.buttons.values()] and p.separator.objectName() == "vsep"      # la raya, y tras ella los tres modos
+    row = w.zoom_row.layout()
+    assert row.indexOf(w.zoom_row.btn_loop) < row.indexOf(p) < row.indexOf(w.bucle_panel)           # zoom | raya y modos | marcar y papelera
+
+
+def test_a_selector_nobody_has_told_anything_yet_shows_free_chosen_and_the_three_usable():
+    from strumming.adapters.gui.loop_mode_panel import LoopModePanel
+    QApplication.instance() or QApplication([])
+    p = LoopModePanel()                                                         # sola, antes de que la ventana le diga si hay cuadrícula
+    assert [b.isChecked() for b in p.buttons.values()] == [True, False, False]
+    assert all(b.isEnabled() for b in p.buttons.values())
+
+
+def test_the_mode_icons_each_draw_something_of_their_own_and_the_chosen_one_is_drawn_apart():
+    QApplication.instance() or QApplication([])
+    seen = []
+    for kind in ("loop_free", "loop_beats", "loop_bars"):
+        assert kind in icons.KINDS
+        ic = icons.icon(kind, "#7d818b", 22, on_color="#ffffff")             # como los pinta `icon_button(..., checkable=True)`
+        off = ic.pixmap(20, 20, QIcon.Normal, QIcon.Off).toImage()
+        on = ic.pixmap(20, 20, QIcon.Normal, QIcon.On).toImage()
+        assert any(off.pixelColor(x, y).alpha() for x in range(off.width()) for y in range(off.height()))   # un nombre mal escrito da un icono vacío
+        assert off != on                                                      # el elegido se dibuja en blanco
+        seen.append(off)
+    assert seen[0] != seen[1] and seen[1] != seen[2] and seen[0] != seen[2]  # y cada modo, el suyo
 
 
 def test_the_buttons_choose_the_mode_and_the_menu_follows(win):
