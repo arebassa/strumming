@@ -1,6 +1,6 @@
 # Fases (tracer bullets) del PRD 0019 — Tonalidad y grados, y la plantilla del cuadro de acordes
 
-Estado a 2026-12-19: implementado en la rama `tonalidad-y-grados` (las seis fases hechas y probadas; lo visual, **sin validar a ojo**), sin fusionar ni publicar.
+Estado a 2026-12-19: implementadas y fusionadas en `main` (rama `tonalidad-y-grados`; las seis fases hechas y probadas; lo visual, **sin validar a ojo**), sin publicar en ninguna versión.
 Padre: `docs/prd/0019-tonalidad-y-grados.md`. Vocabulario: `CONTEXT.md` (Tonalidad, Grado, Plantilla del cuadro, Tramo de acorde, Superposición, Ajustes). Archivo local (`README.md`).
 HITL = necesita que una persona lo juzgue; se deja implementado pero **sin validar a ojo** hasta que lo vea.
 Las fases eran cuatro; al pedir la plantilla del texto del cuadro (que sirve también sin tonalidad) pasó a ser la fase 2 y las demás se corrieron. La sexta (las partes opcionales de la plantilla) se añadió después, a petición.
