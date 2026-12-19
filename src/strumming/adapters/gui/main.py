@@ -1168,6 +1168,7 @@ class MainWindow(QMainWindow):
             self.set_workmode(m)                                    # el primer vídeo de la sesión: el último modo usado
         self.media_speed = 1.0
         self.speed.setValue(100)
+        self.vv.reset_zoom()                                        # otro vídeo: se ve entero (el zoom no se guarda; al cambiar de velocidad sí se conserva)
         self.set_media(self.video)
         self._update_speed_ui()                                     # la pastilla: 100 % y, si se puede, desplegable (sin esperar a que suene)
         self._load_watch.start()
