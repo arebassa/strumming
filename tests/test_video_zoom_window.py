@@ -11,6 +11,7 @@ from strumming.domain.video_zoom import MAX_ZOOM, STEP, WHOLE, Zoom
 
 from test_menus_layout import all_actions, make_window, menus
 from test_text_keys import focus, lyrics
+from test_video_zoom_view import feed
 
 ZONE = Zoom(0.25, 0.5, 0.25)
 
@@ -145,3 +146,41 @@ def test_the_keys_of_the_video_zoom_are_shown_in_the_shortcut_help_and_the_toolt
     rows = _rows(win._shortcuts_dlg)
     assert rows["Acercar el vídeo"] == "+" and rows["Alejar el vídeo"] == "-" and rows["Ver el vídeo entero"] == "0"
     assert rows["Acercar la línea de tiempo"] == "⌘="                           # el otro zoom, aparte
+
+
+# ───────────────────────────── la botonera y la lupa desde la ventana ─────────────────────────────
+def test_the_bar_buttons_show_their_keys_in_the_tooltips(win):
+    bar = win.vv.bar
+    assert bar.btn_in.toolTip().endswith("(+)") and bar.btn_out.toolTip().endswith("(-)") and bar.btn_all.toolTip().endswith("(0)")
+    assert "Acercar" in bar.btn_in.toolTip() and "Alejar" in bar.btn_out.toolTip() and "entero" in bar.btn_all.toolTip()
+    assert "⇧" in bar.btn_pick.toolTip() and "zona" in bar.btn_pick.toolTip()
+
+
+def test_the_menu_entry_arms_and_disarms_the_magnifier(win):
+    feed(win.vv)
+    entry = acts(win)["Elegir la zona del zoom"]
+    entry.trigger()
+    assert win.vv.picking and win.vv.bar.btn_pick.isChecked() and "Esc" in win.status.text()
+    entry.trigger()
+    assert not win.vv.picking and not win.vv.bar.btn_pick.isChecked()
+
+
+def test_without_a_video_on_screen_the_menu_entry_only_says_so(win):
+    acts(win)["Elegir la zona del zoom"].trigger()
+    assert not win.vv.picking and "Abre un vídeo" in win.status.text()
+
+
+def test_escape_cancels_the_magnifier_wherever_the_focus_is(win):
+    feed(win.vv)
+    target = focus(win, win.btn_play)
+    win.vv.set_picking(True)
+    QTest.keyClick(target, Qt.Key_Escape)
+    assert not win.vv.picking and not win.vv.bar.btn_pick.isChecked()
+
+
+def test_opening_another_video_switches_the_magnifier_off(win, tmp_path):
+    feed(win.vv)
+    win.vv.set_picking(True)
+    other = tmp_path / "otro.mp4"; other.write_bytes(b"x")
+    win.open_video(other)
+    assert not win.vv.picking

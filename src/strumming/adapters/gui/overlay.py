@@ -375,6 +375,10 @@ class OverlayBar(QWidget):
     markStart = Signal()
     flagToggled = Signal(str, bool)      # (campo de la configuración, activado)
     openSettings = Signal()
+    pickToggled = Signal(bool)           # la lupa (elegir la zona del zoom) se ha pulsado o soltado
+    zoomIn = Signal()
+    zoomOut = Signal()
+    zoomAll = Signal()
 
     TOGGLES = (("metro", "enabled", "Metrónomo visual"), ("note", "chord_enabled", "Acordes"),
                ("slow", "speed_enabled", "Velocidad"), ("tag", "show_section", "Sección de la canción"))
@@ -385,6 +389,7 @@ class OverlayBar(QWidget):
         self.setStyleSheet("OverlayBar{background:rgba(0,0,0,150);border-radius:8px;}"
                            "QPushButton{background:rgba(255,255,255,24);border:1px solid rgba(255,255,255,60);border-radius:6px;padding:0;}"
                            "QPushButton:hover{background:rgba(255,255,255,80);}"
+                           "QPushButton:disabled{background:rgba(255,255,255,10);border-color:rgba(255,255,255,28);}"
                            "QPushButton:checked{background:rgba(91,141,239,190);border-color:rgba(255,255,255,120);}")
         lay = QHBoxLayout(self); lay.setContentsMargins(6, 4, 6, 4); lay.setSpacing(4)
         self.btn_mark = self._button(lay, "flag", "La canción empieza en este instante (tecla I; también doble clic sobre el vídeo)", False)
@@ -396,7 +401,20 @@ class OverlayBar(QWidget):
             self.toggles[flag] = b
         self.btn_settings = self._button(lay, "gear", "Ajustes de la superposición…", False)
         self.btn_settings.clicked.connect(lambda: self.openSettings.emit())
+        # zoom del vídeo, tras una raya: lupa (elegir la zona) · alejar · acercar · ver todo
+        self.zoom_sep = QFrame(self); self.zoom_sep.setFixedSize(1, 18)
+        self.zoom_sep.setStyleSheet("background:rgba(255,255,255,70);border:none;")
+        lay.addSpacing(2); lay.addWidget(self.zoom_sep); lay.addSpacing(2)
+        self.btn_pick = self._button(lay, "lupa", "Elegir la zona del zoom: arrastra sobre el vídeo (o mantén ⇧ y arrastra)", True)
+        self.btn_pick.toggled.connect(lambda on: self.pickToggled.emit(bool(on)))
+        self.btn_out = self._button(lay, "minus", "Alejar el vídeo", False)
+        self.btn_out.clicked.connect(lambda: self.zoomOut.emit())
+        self.btn_in = self._button(lay, "plus", "Acercar el vídeo", False)
+        self.btn_in.clicked.connect(lambda: self.zoomIn.emit())
+        self.btn_all = self._button(lay, "zoom_all", "Ver el vídeo entero", False)
+        self.btn_all.clicked.connect(lambda: self.zoomAll.emit())
         self.btn_mark.hide()
+        self.sync_zoom(WHOLE)
         self.adjustSize()
 
     @staticmethod
@@ -416,6 +434,16 @@ class OverlayBar(QWidget):
         self.btn_mark.setVisible(on)
         self.adjustSize()
 
+    def sync_zoom(self, zoom: Zoom) -> None:
+        """Acercar, alejar y «ver todo» valen solo donde hay algo que hacer."""
+        self.btn_in.setEnabled(zoom.can_zoom_in)
+        self.btn_out.setEnabled(zoom.can_zoom_out)
+        self.btn_all.setEnabled(zoom.can_zoom_out)
+
+    def set_picking(self, on: bool) -> None:
+        """La lupa se ve pulsada mientras espera el arrastre (sin avisar: ya lo sabe quien la cambió)."""
+        self.btn_pick.blockSignals(True); self.btn_pick.setChecked(on); self.btn_pick.blockSignals(False)
+
 
 class VideoView(QGraphicsView):
     """Vídeo con el metrónomo visual encima (un widget de vídeo nativo no admite dibujar sobre él)."""
@@ -424,6 +452,7 @@ class VideoView(QGraphicsView):
     resized = Signal()               # el área del vídeo ha cambiado de tamaño (el progreso de las tareas largas se recoloca)
     overlayMoved = Signal()          # se acaba de arrastrar el metrónomo o los acordes (ya está en `cfg`)
     zoomChanged = Signal()           # la zona del zoom ha cambiado (también al quitarla)
+    pickingChanged = Signal(bool)    # la lupa (esperar un arrastre para elegir la zona) se ha armado o desarmado
     GRAB = 10                        # px de margen alrededor del recuadro para cogerlo
     WHEEL_STEP = 0.1                 # una muesca de la rueda mueve la zona del zoom este tanto de lo que se ve
 
@@ -439,7 +468,8 @@ class VideoView(QGraphicsView):
         self._moved = False
         self._hover = False
         self._zoom: Zoom = WHOLE      # la zona del vídeo que se ve (el vídeo entero, si no hay zoom)
-        self._pick: Optional[list] = None   # [punto pulsado, punto actual] (viewport) mientras se elige una zona con Mayús
+        self._pick: Optional[list] = None   # [punto pulsado, punto actual] (viewport) mientras se elige una zona (con Mayús o con la lupa)
+        self._picking = False         # lupa armada: el siguiente arrastre (sin Mayús) elige la zona
         self.ghost_allowed = lambda key: True      # ¿tiene sentido enseñar el ejemplo tenue de este elemento? (lo decide la ventana)
         self.setScene(QGraphicsScene(self))
         self.video_item = QGraphicsVideoItem()
@@ -458,6 +488,10 @@ class VideoView(QGraphicsView):
         self.setMinimumHeight(300)
         self.video_item.nativeSizeChanged.connect(self._native_size)
         self.bar = OverlayBar(self.viewport()); self.bar.sync(cfg)
+        self.bar.zoomIn.connect(self.zoom_in); self.bar.zoomOut.connect(self.zoom_out); self.bar.zoomAll.connect(self.reset_zoom)
+        self.bar.pickToggled.connect(self._bar_pick)
+        self.zoomChanged.connect(lambda: self.bar.sync_zoom(self._zoom))
+        self.pickingChanged.connect(self.bar.set_picking)
         self.setMouseTracking(True); self.viewport().setMouseTracking(True)
         self._hide_timer = QTimer(self); self._hide_timer.setSingleShot(True); self._hide_timer.setInterval(2500)
         self._hide_timer.timeout.connect(self._maybe_hide_bar)
@@ -496,6 +530,36 @@ class VideoView(QGraphicsView):
 
     def zoom_out(self) -> None:
         self.set_zoom(self._zoom.zoom_out())
+
+    @property
+    def has_picture(self) -> bool:
+        """¿Hay un vídeo con tamaño sobre el que elegir una zona?"""
+        return not self.scene().sceneRect().isEmpty()
+
+    @property
+    def picking(self) -> bool:
+        return self._picking
+
+    def set_picking(self, on: bool) -> None:
+        """Arma o desarma la lupa: armada, el siguiente arrastre (sin Mayús) elige la zona del zoom. Sin vídeo no se arma."""
+        on = bool(on) and self.has_picture
+        if on == self._picking:
+            return
+        self._picking = on
+        self.viewport().setCursor(Qt.CrossCursor if on else Qt.ArrowCursor)
+        self.pickingChanged.emit(on)
+
+    def _bar_pick(self, on: bool) -> None:
+        self.set_picking(on)
+        if self._picking != on:                                      # sin vídeo la lupa no se arma: el botón vuelve a soltarse
+            self.bar.set_picking(self._picking)
+
+    def cancel_picking(self) -> bool:
+        """Esc: suelta la zona que se estaba dibujando y desarma la lupa. True si había algo que cancelar."""
+        busy = self._pick is not None or self._picking
+        self.cancel_pick()
+        self.set_picking(False)
+        return busy
 
     def wheelEvent(self, e):
         """Con zoom, la rueda y los dos dedos del trackpad mueven la zona (el contenido sigue a los dedos), sin salir del vídeo; sin zoom no hacen nada."""
@@ -581,7 +645,7 @@ class VideoView(QGraphicsView):
         if self._drag is not None:
             self._drag_to(pt); e.accept()
             return
-        self.viewport().setCursor(Qt.OpenHandCursor if self._grab_at(pt) else Qt.ArrowCursor)
+        self.viewport().setCursor(Qt.CrossCursor if self._picking else Qt.OpenHandCursor if self._grab_at(pt) else Qt.ArrowCursor)
         super().mouseMoveEvent(e)
         if self.cfg.toolbar == "hover" and not self.scene().sceneRect().isEmpty():
             self._place_bar(); self.bar.show(); self.bar.raise_()
@@ -618,8 +682,8 @@ class VideoView(QGraphicsView):
         self.viewport().update()
 
     def mousePressEvent(self, e):
-        if e.button() == Qt.LeftButton and not self.scene().sceneRect().isEmpty() and e.modifiers() & Qt.ShiftModifier:
-            self._pick = [QPointF(e.position()), QPointF(e.position())]       # Mayús + arrastrar: elegir la zona del zoom (gana al recuadro)
+        if e.button() == Qt.LeftButton and self.has_picture and (e.modifiers() & Qt.ShiftModifier or self._picking):
+            self._pick = [QPointF(e.position()), QPointF(e.position())]       # Mayús + arrastrar (o con la lupa armada): elegir la zona del zoom (gana al recuadro)
             self.viewport().update(); e.accept()
             return
         which = self._grab_at(e.position()) if e.button() == Qt.LeftButton else None
@@ -675,11 +739,12 @@ class VideoView(QGraphicsView):
             z = self._zoom.pick((r.left() - v.left()) / v.width(), (r.top() - v.top()) / v.height(), r.width() / v.width())
             if z is not None:
                 self.set_zoom(z)
+                self.set_picking(False)                                  # la lupa vale para una elección; un clic o un temblor no la gasta
         self.viewport().update()
 
     def keyPressEvent(self, e):
-        if e.key() == Qt.Key_Escape and self._pick is not None:         # Esc suelta la zona que se estaba eligiendo
-            self.cancel_pick(); e.accept()
+        if e.key() == Qt.Key_Escape and self.cancel_picking():          # Esc suelta la zona que se estaba eligiendo y desarma la lupa
+            e.accept()
             return
         super().keyPressEvent(e)
 

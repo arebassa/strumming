@@ -128,6 +128,23 @@ def build_menu(win) -> None:
     win.zoom_row.btn_loop.setEnabled(False)
     m.addSeparator()
     vv = win.vv                                                            # zoom del vídeo (el de la línea de tiempo es otro: ⌘+, ⌘−, ⌘0)
+    hint = "Arrastra sobre el vídeo para elegir la zona del zoom (Esc cancela)."
+    before = {"text": ""}
+
+    def pick_zone(*_):
+        if not vv.has_picture:
+            win.status.setText("Abre un vídeo primero.")
+            return
+        vv.set_picking(not vv.picking)
+
+    def picking_changed(on):
+        if on:
+            before["text"] = win.status.text()
+            win.status.setText(hint)
+        elif win.status.text() == hint:                                    # la pista se quita al terminar, si no la ha cambiado otro mensaje
+            win.status.setText(before["text"])
+    add(m, "Elegir la zona del zoom", pick_zone)
+    vv.pickingChanged.connect(picking_changed)
     v_in = add(m, "Acercar el vídeo", lambda *_: vv.zoom_in())
     v_in.setShortcuts([QKeySequence("+"), QKeySequence("="), QKeySequence("Shift++")])    # el «+» del teclado inglés lleva ⇧
     add(m, "Alejar el vídeo", lambda *_: vv.zoom_out(), "-")
