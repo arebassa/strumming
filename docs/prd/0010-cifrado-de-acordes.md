@@ -81,8 +81,8 @@ incluir, cuántos compases por línea y, opcionalmente, marcar en qué pulso ent
 
 ## Out of Scope
 
-- **Notación Nashville con grados** (`| 1 | 4 | 5 |`): exige conocer la tonalidad, que la app no guarda.
-- **Detección automática de la tonalidad y de los acordes** desde el audio: funcionalidades aparte y posteriores.
+- **Notación Nashville con grados** (`| 1 | 4 | 5 |`): exige conocer la tonalidad, que la app no guarda. (El PRD 0019 añade la tonalidad y los grados con números romanos; la notación Nashville sigue fuera.)
+- **Detección automática de la tonalidad y de los acordes** desde el audio: funcionalidades aparte y posteriores. (El PRD 0019 propone la tonalidad a partir de los acordes ya nombrados, no del audio.)
 - Marcar subdivisiones dentro del pulso, la duración exacta o los rasgueos en el texto.
 - Otros formatos (PDF, ChordPro) y editar el texto en la ventana.
 - Incluir el cifrado dentro del vídeo exportado.
