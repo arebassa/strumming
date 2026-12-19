@@ -166,8 +166,37 @@ def test_the_menu_entry_arms_and_disarms_the_magnifier(win):
 
 
 def test_without_a_video_on_screen_the_menu_entry_only_says_so(win):
+    win.status.setText("Otro mensaje")
     acts(win)["Elegir la zona del zoom"].trigger()
-    assert not win.vv.picking and "Abre un vídeo" in win.status.text()
+    assert not win.vv.picking and win.status.text() == "Abre un vídeo primero."
+
+
+def test_the_hint_of_the_magnifier_goes_away_when_it_is_switched_off_unless_something_else_was_said(win):
+    feed(win.vv)
+    entry = acts(win)["Elegir la zona del zoom"]
+    win.status.setText("Listo")
+    entry.trigger()
+    assert "Esc" in win.status.text()
+    entry.trigger()
+    assert win.status.text() == "Listo"                                    # la pista se quita y vuelve lo que había
+    entry.trigger()
+    win.status.setText("Guardado")                                         # si mientras tanto la barra dijo otra cosa, se respeta
+    win.vv.set_picking(False)
+    assert win.status.text() == "Guardado"
+
+
+def test_the_window_takes_escape_only_when_it_cancels_the_magnifier(win):
+    from PySide6.QtCore import QEvent
+    from PySide6.QtGui import QKeyEvent
+
+    def esc() -> bool:
+        ev = QKeyEvent(QEvent.KeyPress, Qt.Key_Escape, Qt.NoModifier)
+        win.keyPressEvent(ev)
+        return ev.isAccepted()
+    feed(win.vv)
+    assert esc() is False
+    win.vv.set_picking(True)
+    assert esc() is True and not win.vv.picking
 
 
 def test_escape_cancels_the_magnifier_wherever_the_focus_is(win):

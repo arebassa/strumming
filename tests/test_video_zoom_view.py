@@ -3,8 +3,8 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PySide6.QtCore import QPoint, QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QImage, QPainter, QWheelEvent
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QImage, QKeyEvent, QMouseEvent, QPainter, QWheelEvent
 from PySide6.QtMultimedia import QVideoFrame
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
@@ -323,3 +323,60 @@ def test_moving_the_zone_shows_other_parts_of_the_video(view):
     for _ in range(5):
         wheel(view, angle=(-120, 0))
     assert color_in(view, .5, .5) == GREEN
+
+
+def test_the_zone_is_picked_right_when_the_video_has_bars_above_and_below(view):
+    view.resize(600, 900)                                                           # más estrecha que el vídeo: franjas arriba y abajo
+    QApplication.processEvents()
+    r = view.video_rect()
+    assert r.top() > 50 and r.left() < 5                                            # el vídeo toca los lados y sobra por arriba y abajo
+    drag(view, inside(view, .1, .2), inside(view, .5, .6))
+    assert approx_zoom(view.zoom, .1, .2, .4)
+    img = shot(view)
+    assert outside_is_black(view, img)
+
+
+@pytest.mark.parametrize("a, b", [((.2, .2), (.6, .3)),       # hacia la derecha, casi en horizontal
+                                  ((.7, .8), (.5, .75)),      # hacia la izquierda, casi en horizontal
+                                  ((.3, .7), (.35, .2))])     # hacia arriba, casi en vertical
+def test_the_rubber_band_keeps_the_pressed_point_as_a_corner_when_the_pointer_is_off_the_diagonal(view, a, b):
+    pa, pb = inside(view, *a), inside(view, *b)
+    drag(view, pa, pb, release=False)
+    r = view.pick_rect()
+    corner = (r.left() if pb.x() >= pa.x() else r.right(), r.top() if pb.y() >= pa.y() else r.bottom())
+    assert corner == (pytest.approx(pa.x(), abs=1.5), pytest.approx(pa.y(), abs=1.5))
+    QTest.mouseRelease(view.viewport(), Qt.LeftButton, Qt.ShiftModifier, pb)
+
+
+def hover(view, pt: QPoint) -> None:
+    """Un movimiento del ratón sin botones sobre el vídeo, entregado directamente (QTest.mouseMove depende de lo que hicieran las pruebas anteriores)."""
+    ev = QMouseEvent(QEvent.MouseMove, QPointF(pt), QPointF(view.viewport().mapToGlobal(pt)), Qt.NoButton, Qt.NoButton, Qt.NoModifier)
+    QApplication.sendEvent(view.viewport(), ev)
+
+
+def test_with_the_magnifier_armed_the_cursor_stays_a_cross_while_the_mouse_moves(view):
+    view.set_picking(True)
+    view.viewport().setCursor(Qt.ForbiddenCursor)                                   # lo que sea: al mover el ratón se pone la cruz
+    hover(view, inside(view, .3, .3))
+    assert view.viewport().cursor().shape() == Qt.CrossCursor
+    hover(view, inside(view, .4, .4))
+    assert view.viewport().cursor().shape() == Qt.CrossCursor
+    view.set_picking(False)
+    hover(view, inside(view, .5, .5))
+    assert view.viewport().cursor().shape() == Qt.ArrowCursor
+
+
+def test_escape_is_taken_only_when_there_is_something_to_cancel(view):
+    def esc() -> bool:
+        ev = QKeyEvent(QEvent.KeyPress, Qt.Key_Escape, Qt.NoModifier)
+        view.keyPressEvent(ev)
+        return ev.isAccepted()
+    assert esc() is False and view.cancel_picking() is False                        # nada que cancelar: la tecla sigue su camino
+    view.set_picking(True)
+    assert esc() is True and not view.picking                                       # la lupa esperando
+    view.set_picking(True)
+    assert view.cancel_picking() is True and not view.picking
+    drag(view, inside(view, .2, .2), inside(view, .6, .6), release=False)
+    assert esc() is True and view.pick_rect() is None                               # a medio arrastre
+    QTest.mouseRelease(view.viewport(), Qt.LeftButton, Qt.ShiftModifier, inside(view, .6, .6))
+    assert view.zoom == WHOLE

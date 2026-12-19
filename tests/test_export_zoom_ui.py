@@ -148,3 +148,43 @@ def test_the_saved_height_is_what_the_person_chose_not_what_the_zone_forced(tone
     w.export_dialog()
     assert wait_idle(app, w)
     assert int(w.settings.value("export_height")) == 720
+
+
+@pytest.fixture
+def layer_sizes(monkeypatch):
+    """Los tamaños a los que los hilos de exportación dibujan la capa de la superposición."""
+    from strumming.adapters.gui import exporter
+    sizes, real = [], exporter.render_overlay_frame
+
+    def spy(size, *a, **k):
+        sizes.append(tuple(size))
+        return real(size, *a, **k)
+    monkeypatch.setattr(exporter, "render_overlay_frame", spy)
+    return sizes
+
+
+def test_the_overlay_is_drawn_at_the_size_of_the_zone_when_exporting_from_the_window(tone_video, tmp_path, monkeypatch, layer_sizes):
+    app, w = window_with_overlays(tone_video, tmp_path, monkeypatch)
+    w.vv.set_zoom(ZONE)
+    out = tmp_path / "capa.mp4"
+    accept_dialog(monkeypatch, out)
+    w.export_dialog()
+    assert wait_idle(app, w) and out.exists()
+    assert layer_sizes and set(layer_sizes) == {(160, 120)}
+
+
+def test_the_overlay_is_drawn_at_the_size_of_the_zone_in_every_part(tone_video, tmp_path, monkeypatch, layer_sizes):
+    app, w = window_with_overlays(tone_video, tmp_path, monkeypatch)
+    out = tmp_path / "capas.mp4"
+    w.exporter.start_pieces(out, [(0.0, 1.0, "A"), (1.0, 2.0, "B")], None, 1.0, None, True, True, zoom=ZONE)
+    assert wait_idle(app, w) and out.exists()
+    assert layer_sizes and set(layer_sizes) == {(160, 120)}
+
+
+def test_without_zoom_the_overlay_is_drawn_at_the_size_of_the_whole_video(tone_video, tmp_path, monkeypatch, layer_sizes):
+    app, w = window_with_overlays(tone_video, tmp_path, monkeypatch)
+    out = tmp_path / "entero_capa.mp4"
+    accept_dialog(monkeypatch, out)
+    w.export_dialog()
+    assert wait_idle(app, w) and out.exists()
+    assert layer_sizes and set(layer_sizes) == {(320, 240)}

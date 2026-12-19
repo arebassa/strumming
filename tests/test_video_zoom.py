@@ -157,3 +157,16 @@ def test_the_output_size_of_a_zone_is_its_real_size_and_is_never_enlarged():
     assert output_size(info(), 540, z) == (960, 540)
     w, h = output_size(info(1001, 563), 200, Zoom(0.1, 0.1, 0.5))
     assert w % 2 == 0 and h % 2 == 0 and h <= 200
+
+
+def test_a_perfectly_straight_drag_still_grows_from_the_pressed_corner():
+    # sin desplazamiento en un eje no hay «dirección» en él: el punto pulsado sigue siendo la esquina de arriba a la izquierda
+    l, t, w, h = rubber_rect(AREA, (300.0, 200.0), (300.0, 290.0))                 # justo hacia abajo
+    assert (l, t) == (300.0, 200.0) and (w, h) == (pytest.approx(160.0), pytest.approx(90.0))
+    l, t, w, h = rubber_rect(AREA, (300.0, 200.0), (380.0, 200.0))                 # justo hacia la derecha
+    assert (l, t) == (300.0, 200.0) and (w, h) == (pytest.approx(80.0), pytest.approx(45.0))
+
+
+def test_a_selection_that_is_practically_everything_is_exactly_the_whole_video():
+    assert WHOLE.pick(0.0, 0.0, 1 - 1e-12) == WHOLE                                  # sin restos de coma flotante que se vean como un zoom
+    assert Zoom(.25, .25, .5).pick(0.0, 0.0, 1.0) == Zoom(.25, .25, .5)

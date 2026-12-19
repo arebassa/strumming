@@ -130,6 +130,8 @@ def test_without_a_picture_the_magnifier_does_not_arm():
     assert not v.has_picture
     v.set_picking(True)
     assert not v.picking
+    v.bar.btn_pick.click()                                                                   # el botón también se queda sin pulsar
+    assert not v.picking and not v.bar.btn_pick.isChecked()
     feed(v)
     assert v.has_picture
     v.set_picking(True)
