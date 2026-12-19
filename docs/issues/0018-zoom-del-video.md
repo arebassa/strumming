@@ -1,6 +1,6 @@
 # Fases (tracer bullets) del PRD 0018 — Zoom del vídeo
 
-Estado a 2026-12-19: implementadas en la rama `zoom-del-video`, sin fusionar. Todo está probado sin pantalla (la vista con un fotograma de cuatro colores y eventos de ratón y teclado reales; la exportación con ffmpeg de verdad, también con un vídeo girado). Nada se ha visto en la app real.
+Estado a 2026-12-19: implementadas y fusionadas en `main` (rama `zoom-del-video`), sin publicar en ninguna versión. Todo está probado sin pantalla (la vista con un fotograma de cuatro colores y eventos de ratón y teclado reales; la exportación con ffmpeg de verdad, también con un vídeo girado). Nada se ha visto en la app real.
 Padre: `docs/prd/0018-zoom-del-video.md`. Vocabulario: `CONTEXT.md` (Zoom del vídeo, Superposición, Recorte). Archivo local (`README.md`).
 HITL = necesita que una persona lo juzgue; se deja implementado pero **sin validar a ojo** hasta que lo vea.
 

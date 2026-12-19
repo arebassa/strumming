@@ -1,6 +1,6 @@
 # PRD: Zoom del vídeo: ampliar una zona para verla (y exportarla) mejor
 
-Estado: implementado en la rama `zoom-del-video` (2026-12-19), probado sin pantalla (también exportando con ffmpeg de verdad); **no se ha visto en la app real**. Diseño cerrado en una sesión de preguntas con la persona que usa la app. Sin ADR: no cambia el formato de ningún archivo ni el análisis, y se puede quitar sin dejar rastro.
+Estado: implementado y fusionado en `main` (2026-12-19; rama `zoom-del-video`), sin publicar en ninguna versión; probado sin pantalla (también exportando con ffmpeg de verdad); **no se ha visto en la app real**. Diseño cerrado en una sesión de preguntas con la persona que usa la app. Sin ADR: no cambia el formato de ningún archivo ni el análisis, y se puede quitar sin dejar rastro.
 Vocabulario: `CONTEXT.md` (Zoom del vídeo, Superposición, Recorte, Práctica).
 
 ## Problem Statement
