@@ -28,7 +28,7 @@ from .modes import DEFAULT_MODE, MODE_ICONS, WORK_MODES
 from .practice import PracticeController
 from .practice_panel import PracticePanel
 from .pulse import PulseController
-from .pulse_panel import MetronomePanel
+from .pulse_panel import MetronomePanel, PlanPanel
 from .pulse_view import PulseScreen, PulseTransport
 from .panels import (MODE_FAST, MODE_QUALITY, AnalysisPanel, BarsPanel, BlockEditPanel, GridPanel, MarkPanel, NamePanel, NowPanel, PatternLabel,
                      SegmentsPanel, SpeedPanel, TopBar, TransportStrip)
@@ -42,6 +42,7 @@ from ...domain.grid import (bar_at, bar_pattern, bar_spans, dominant_pattern,
                     format_pattern, pattern_symbol, quantize, slot_label)
 from ...domain import click as clickmod
 from ...domain.click import ClickSettings
+from ...domain.metronome import Plan
 from ...domain.song_key import chord_grades, proposal as key_proposal
 from ...domain.models import DOWN, UP, Analysis, Chord, Grid, Strum
 from ...application.edit_history import EditHistory
@@ -183,6 +184,9 @@ class MainWindow(QMainWindow):
                                             self.settings.value("practice/silence_db", int(SILENCE_DB), type=int))
         self.pulse_metronome = MetronomePanel(float(self.settings.value("pulso/bpm", 80.0)), self.settings.value("pulso/beats", 4, type=int),
                                               self.settings.value("pulso/subs", 2, type=int), self.settings.value("pulso/count_in", True, type=bool))
+        _ps = self.settings
+        self.pulse_plan = PlanPanel(Plan(_ps.value("pulso/plan_start", 60, type=int), _ps.value("pulso/plan_end", 100, type=int),
+                                         _ps.value("pulso/plan_step", 5, type=int), _ps.value("pulso/plan_bars", 8, type=int)))
         self.pulse_screen = PulseScreen()               # la pantalla del modo Pulso: ocupa el sitio del vídeo (PRD 0020)
         self.pulse_transport = PulseTransport()         # y su franja de transporte, el del transporte del vídeo
         for p in (self.top, self.transport, self.speed_panel, self.analysis_panel, self.grid_panel, self.block_panel, self.bars_panel,
@@ -233,6 +237,7 @@ class MainWindow(QMainWindow):
                            sec("Patrón dominante · ( ) = fantasma", self.pattern, "rasgueos"),
                            sec("", self.practice_panel, "practica"),
                            sec("Metrónomo", self.pulse_metronome, "pulso"),
+                           sec("Plan de práctica", self.pulse_plan, "pulso"),
                            sec("Secciones", self.sections_panel, "ver", "ralentizar", "rasgueos", "practica"),
                            sec("Letra", self.letra_panel, "letra", stretch=1),
                            sec("Compases (clic para ir)", self.bars_panel, "ver", "ralentizar", "rasgueos", "practica", stretch=1),

@@ -5,11 +5,12 @@ Son vistas: no conocen la sesión de audio ni los casos de uso; avisan con seña
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QCheckBox, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel, QSpinBox, QVBoxLayout
+from PySide6.QtWidgets import QCheckBox, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout
 
-from ...domain.metronome import BEATS_RANGE, MAX_BPM, MIN_BPM, SUBS_RANGE
+from ...domain.metronome import BEATS_RANGE, MAX_BPM, MIN_BPM, PLAN_BARS_RANGE, PLAN_STEP_RANGE, SUBS_RANGE, Plan
 from .panels import Panel
-from .widgets import shrinkable
+from .practice_panel import StairsView
+from .widgets import hbox, shrinkable
 
 LINK = "#7fb0ff"            # el color va en línea: la paleta no llega a un enlace bajo la hoja de estilos
 
@@ -66,3 +67,56 @@ class MetronomePanel(Panel):
 
     def set_bpm_silently(self, bpm: float) -> None:
         self.spin_bpm.blockSignals(True); self.spin_bpm.setValue(bpm); self.spin_bpm.blockSignals(False)
+
+
+class PlanPanel(Panel):
+    """Sección «Plan de práctica»: de un tempo a otro, subiendo (o bajando) cada tantos compases, con la escalera dibujada."""
+    planChanged = Signal()
+    startRamp = Signal()
+    skipStep = Signal()
+    restartRamp = Signal()
+    EXPOSED = ()
+
+    def __init__(self, plan: Plan = None):
+        super().__init__()
+        plan = plan or Plan()
+        self.stairs = StairsView(unit="")
+        self.plan_start, self.plan_end, self.plan_step, self.plan_bars = (QSpinBox() for _ in range(4))
+        for sp, (lo, hi), val in ((self.plan_start, (int(MIN_BPM), int(MAX_BPM)), plan.start), (self.plan_end, (int(MIN_BPM), int(MAX_BPM)), plan.end),
+                                  (self.plan_step, PLAN_STEP_RANGE, plan.step), (self.plan_bars, PLAN_BARS_RANGE, plan.bars)):
+            sp.setRange(lo, hi); sp.setValue(val); sp.setFixedWidth(76)
+            sp.valueChanged.connect(lambda *_: self.planChanged.emit())
+        self.plan_start.setToolTip("Tempo del primer escalón (BPM)"); self.plan_end.setToolTip("Tempo del último escalón (BPM); si es menor, el tempo baja")
+        self.plan_step.setToolTip("Cuántos BPM sube (o baja) cada escalón"); self.plan_bars.setToolTip("Cuántos compases dura cada escalón")
+        self.plan_text = QLabel(""); self.plan_text.setObjectName("hint"); self.plan_text.setWordWrap(True)
+        self.btn_ramp = QPushButton("▶ Empezar con subida"); self.btn_skip = QPushButton("Saltar escalón"); self.btn_restart = QPushButton("Reiniciar")
+        self.btn_ramp.setToolTip("Empieza en el primer escalón y sube el tempo cada vez que acaban sus compases (el botón de empezar de siempre toca a tempo fijo)")
+        self.btn_skip.setToolTip("Pasa al escalón siguiente en el compás que viene"); self.btn_restart.setToolTip("Vuelve al primer escalón en el compás que viene")
+        shrinkable(self.btn_ramp, self.btn_skip, self.btn_restart, minw=60)
+        lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(6)
+        lay.addWidget(self.stairs)
+        lay.addLayout(hbox(QLabel("De"), self.plan_start, QLabel("a"), self.plan_end, QLabel("BPM")))
+        lay.addLayout(hbox(QLabel("Subir"), self.plan_step, QLabel("BPM cada"), self.plan_bars, QLabel("compases")))
+        lay.addWidget(self.plan_text)
+        lay.addLayout(hbox(self.btn_ramp, self.btn_skip, self.btn_restart))
+        self.btn_ramp.clicked.connect(self.startRamp); self.btn_skip.clicked.connect(self.skipStep); self.btn_restart.clicked.connect(self.restartRamp)
+        self.set_running(False, False)
+
+    def plan(self) -> Plan:
+        return Plan(self.plan_start.value(), self.plan_end.value(), self.plan_step.value(), self.plan_bars.value())
+
+    def set_plan(self, p: Plan) -> None:
+        for sp, v in ((self.plan_start, p.start), (self.plan_end, p.end), (self.plan_step, p.step), (self.plan_bars, p.bars)):
+            sp.blockSignals(True); sp.setValue(v); sp.blockSignals(False)
+
+    def set_stairs(self, steps: list, index: int, text: str) -> None:
+        self.stairs.set_state(steps, index)
+        self.plan_text.setText(text)
+
+    def set_running(self, running: bool, ramp: bool) -> None:
+        """Con la subida en marcha, el primer botón la para y los otros dos actúan; con el tempo fijo sonando, el plan no se toca; parado, vale todo."""
+        for w in (self.plan_start, self.plan_end, self.plan_step, self.plan_bars):
+            w.setEnabled(not running)
+        self.btn_ramp.setText("■ Parar" if ramp else "▶ Empezar con subida")
+        self.btn_ramp.setEnabled(not running or ramp)
+        self.btn_skip.setEnabled(ramp); self.btn_restart.setEnabled(ramp)

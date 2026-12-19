@@ -7,7 +7,7 @@ HITL = necesita que una persona lo juzgue; se deja implementado pero **sin valid
 | # | Fase | Tipo | Bloqueada por | Historias | Estado |
 |---|------|------|---------------|-----------|--------|
 | 1 | El modo «Pulso» y su metrónomo | HITL | — | 1, 2, 10–16, 59–62 | Hecha (sin validar a ojo) |
-| 2 | El plan de subida | AFK | 1 | 35–41 | Pendiente |
+| 2 | El plan de subida | AFK | 1 | 35–41 | Hecha (sin validar a ojo) |
 | 3 | Oír la guitarra: tarjeta, entrada, nivel y corrección | HITL | 1 | 3–9 | Pendiente |
 | 4 | Cada rasgueo respecto al pulso, en vivo | HITL | 3 | 17–31 | Pendiente |
 | 5 | La toma: la línea temporal, parar y guardar | HITL | 2, 4 | 32–34, 42–47, 58 | Pendiente |
@@ -55,14 +55,17 @@ None - can start immediately.
 La sección «Plan de práctica» del panel: «De [60] a [100] BPM», «Subir [5] BPM cada [8] compases», la escalera dibujada con el escalón actual resaltado (como la de la Práctica), el texto de lo que durará, «▶ Empezar con subida», «Saltar escalón» y «Reiniciar». La línea temporal del metrónomo sigue el plan y cambia de tempo en la línea del compás; sin plan, un único escalón sin final.
 
 ### Acceptance criteria
-- [ ] «De 60 a 100 BPM, subir 5 cada 8 compases» da 9 escalones, la escalera los dibuja con el actual resaltado y el texto dice «9 escalones: 60 → 100 BPM · 3,7 min en 4/4».
-- [ ] Un plan de 100 a 60 baja; si el salto no cae justo en el final, el último escalón es el final (como en la Práctica).
-- [ ] El tempo cambia exactamente en la línea del siguiente compás, sin huecos ni saltos del clic (se comprueba en la línea temporal pura y en la salida de la tarjeta falsa).
-- [ ] «Saltar escalón» y «Reiniciar» actúan en la línea del siguiente compás; saltar en el último escalón no hace nada.
-- [ ] Al acabar el último escalón, el metrónomo sigue a ese tempo hasta que se pare.
-- [ ] Empezar a tempo fijo («● Empezar» o la barra espaciadora) sigue siendo lo de la fase 1; solo el botón de la subida sigue el plan.
-- [ ] Los campos del plan se recuerdan; el campo de BPM refleja el escalón actual y está bloqueado mientras corre el plan.
-- [ ] Pruebas de dominio (plan, línea temporal con cambios de tempo) y de la ventana sin pantalla.
+- [x] «De 60 a 100 BPM, subir 5 cada 8 compases» da 9 escalones, la escalera los dibuja con el actual resaltado y el texto dice «9 escalones: 60 → 100 BPM · 3,7 min en 4/4».
+- [x] Un plan de 100 a 60 baja; si el salto no cae justo en el final, el último escalón es el final (como en la Práctica).
+- [x] El tempo cambia exactamente en la línea del siguiente compás, sin huecos ni saltos del clic (se comprueba en la línea temporal pura y en la salida de la tarjeta falsa).
+- [x] «Saltar escalón» y «Reiniciar» actúan en la línea del siguiente compás; saltar en el último escalón no hace nada.
+- [x] Al acabar el último escalón, el metrónomo sigue a ese tempo hasta que se pare.
+- [x] Empezar a tempo fijo («● Empezar» o la barra espaciadora) sigue siendo lo de la fase 1; solo el botón de la subida sigue el plan.
+- [x] Los campos del plan se recuerdan; el campo de BPM refleja el escalón actual y está bloqueado mientras corre el plan.
+- [x] Pruebas de dominio (plan, línea temporal con cambios de tempo) y de la ventana sin pantalla.
+
+
+**Hecha el 2026-12-19, sin validar a ojo ni de oído.** Probada sin pantalla con la tarjeta falsa (el audio de cada cambio de tempo, bajar y subir, saltar y reiniciar en el compás que viene) y con capturas de la ventana. Decisiones al hacerla: «Saltar escalón» y «Reiniciar» actúan en el primer compás que empieza al menos 0,3 s después de lo ya entregado a la tarjeta (nunca durante la cuenta atrás); «Saltar escalón» lleva al escalón siguiente al que sonaría justo antes de ese compás y, si se vuelve a pulsar antes de que llegue, salta uno más (no hace nada en el último); el campo de BPM enseña el escalón mientras corre el plan y recupera el tempo fijo al parar; el plan se recuerda aparte del tempo fijo.
 
 ### Blocked by
 - 1

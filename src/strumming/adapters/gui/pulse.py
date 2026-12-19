@@ -14,10 +14,11 @@ from ... import bootstrap
 from ...application.errors import AudioError
 from ...application.pulse_session import PulseSession
 from ...domain.click import ClickSettings
-from ...domain.metronome import Meter, MetronomeLine, Segment, clamp_bpm
+from ...domain.metronome import Meter, MetronomeLine, Plan, Segment, clamp_bpm
 from .click_dialog import ClickDialog
 
 TICK_MS = 33                       # la ventana lee el estado ~30 veces por segundo
+SKIP_MARGIN_S = 0.3                # «Saltar escalón» y «Reiniciar» actúan en el primer compás que empieza al menos tanto después de lo ya entregado a la tarjeta
 LOCK_TIP = "Está sonando el metrónomo del modo Pulso: páralo antes (barra espaciadora)."
 # las acciones de teclado que mueven el vídeo: en este modo no actúan (no se mueve nada sin querer mientras se toca)
 VIDEO_KEYS = ("La canción empieza aquí", "Inicio automático de la canción", "Invertir direcciones ↑↓", "Ir al principio", "Rasgueo anterior",
@@ -31,7 +32,14 @@ class PulseController(QObject):
         super().__init__(win)
         self.win = win
         self.metro, self.screen, self.transport = win.pulse_metronome, win.pulse_screen, win.pulse_transport
+        self.plan_panel = win.pulse_plan
         self.entered = False                            # el modo Pulso está elegido
+        self.ramp = False                               # lo que suena sigue el plan de subida (y no un tempo fijo)
+        self._run_plan = Plan()                         # el plan con el que empezó lo que suena
+        self._fixed_bpm = 80.0                          # el tempo fijo de antes de empezar (el campo de BPM enseña el escalón mientras corre el plan)
+        self._pending_c: Optional[int] = None           # compás en el que ya hay un salto de escalón pedido…
+        self._pending = 0                               # …y cuántos saltos seguidos
+
         self.session: Optional[PulseSession] = None
         self._saved_keys: dict = {}                     # estado de las acciones de teclado del vídeo al entrar
         self._dlg: Optional[ClickDialog] = None
@@ -42,6 +50,9 @@ class PulseController(QObject):
         m = self.metro
         m.bpmChanged.connect(self._bpm_edited); m.meterChanged.connect(self._meter_edited); m.countInToggled.connect(self._count_in_toggled)
         m.soundsRequested.connect(self.open_sounds)
+        pp = self.plan_panel
+        pp.planChanged.connect(self._plan_edited); pp.startRamp.connect(self._ramp_clicked); pp.skipStep.connect(self.skip)
+        pp.restartRamp.connect(self.restart)
         self.transport.toggleRequested.connect(self.toggle)
         self._show_idle()
 
@@ -61,6 +72,10 @@ class PulseController(QObject):
     @property
     def count_in(self) -> bool:
         return self.metro.chk_count_in.isChecked()
+
+    @property
+    def plan(self) -> Plan:
+        return self.plan_panel.plan()
 
     def click_settings(self) -> ClickSettings:
         """Los sonidos del clic de este modo (propios: no son los de ninguna canción), ajustados al compás de ahora."""
@@ -147,8 +162,8 @@ class PulseController(QObject):
             self.session.close()
             self.session = None
 
-    def start(self) -> bool:
-        """Empieza a sonar el metrónomo (cuenta atrás incluida). False si no se pudo."""
+    def start(self, ramp: bool = False) -> bool:
+        """Empieza a sonar el metrónomo (cuenta atrás incluida), a tempo fijo o con el plan de subida. False si no se pudo."""
         if self.running:
             return True
         try:
@@ -157,9 +172,12 @@ class PulseController(QObject):
             self._say(str(e))
             self.close_session()
             return False
-        line = MetronomeLine(self.meter, [Segment(self.bpm)], self.count_in)
-        session.start(line, self.click_settings())
+        self._run_plan, self._fixed_bpm, self.ramp = self.plan, self.bpm, ramp
+        self._pending_c, self._pending = None, 0
+        segments = self._run_plan.segments() if ramp else [Segment(self.bpm)]
+        session.start(MetronomeLine(self.meter, segments, self.count_in), self.click_settings())
         self.metro.set_locked(True, "Mientras suena no se puede cambiar: para antes con la barra espaciadora")
+        self.plan_panel.set_running(True, ramp)
         self.transport.set_running(True)
         self.apply_lock()
         self.timer.start()
@@ -171,10 +189,48 @@ class PulseController(QObject):
             return
         self.session.stop()
         self.timer.stop()
+        self.ramp = False
         self.metro.set_locked(False)
+        self.metro.set_bpm_silently(self._fixed_bpm)                    # el campo vuelve a su tempo fijo (mientras corría el plan enseñaba el escalón)
+        self.plan_panel.set_running(False, False)
         self.transport.set_running(False)
         self.apply_lock()
         self._show_idle()
+
+    def _ramp_clicked(self) -> None:
+        self.stop() if self.running else self.start(ramp=True)
+
+    # ------------------------------------------------------------------ saltar escalón y reiniciar
+    def _next_bar(self) -> Optional[int]:
+        """El compás en el que actúan «Saltar escalón» y «Reiniciar»: el primero que empieza algo después de lo ya entregado (nunca durante la cuenta atrás)."""
+        s = self.session
+        if not (self.running and self.ramp and s.line is not None):
+            return None
+        c = s.line.bar_line_after(s.elapsed() + SKIP_MARGIN_S)
+        return c if c > 0 else None
+
+    def skip(self) -> None:
+        """Pasa al escalón siguiente al que suena en el compás que viene; pulsarlo otra vez antes de que llegue salta uno más. En el último no hace nada."""
+        c = self._next_bar()
+        if c is None:
+            return
+        line = self.session.line
+        last = len(self._run_plan.steps()) - 1
+        playing = line.step_at(c - 1)                                    # el escalón que suena justo antes del cambio
+        pending = self._pending + 1 if c == self._pending_c else 1
+        target = min(playing + pending, last)
+        if playing >= last:
+            return
+        self._pending_c, self._pending = c, pending
+        self.session.set_line(line.with_future(c, self._run_plan.segments(from_step=target)))
+
+    def restart(self) -> None:
+        """Vuelve al primer escalón en el compás que viene."""
+        c = self._next_bar()
+        if c is None:
+            return
+        self._pending_c, self._pending = None, 0
+        self.session.set_line(self.session.line.with_future(c, self._run_plan.segments()))
 
     # ------------------------------------------------------------------ bloqueos
     def apply_lock(self) -> None:
@@ -209,6 +265,12 @@ class PulseController(QObject):
         self.screen.set_state("Pulsa ● o la barra espaciadora para empezar.")
         self.transport.set_time(0.0)
         self.transport.set_status("")
+        self._show_plan(-1)
+
+    def _show_plan(self, index: int) -> None:
+        """La escalera y lo que dura el plan (con el escalón de ahora resaltado, o ninguno)."""
+        p = self.plan
+        self.plan_panel.set_stairs(p.steps(), index, p.describe(self.meter.beats))
 
     def _tick(self) -> None:
         s = self.session
@@ -227,10 +289,17 @@ class PulseController(QObject):
         self.screen.set_tempo(bpm, m.beats, m.subs)
         self.transport.set_time(heard - line.lead)
         self.transport.set_bpm(bpm)
-        if counting:
-            text = "Cuenta atrás"
+        bar = line.bar_in_segment(k)
+        if self.ramp:
+            plan, step = self._run_plan, line.step_at(k)
+            steps = plan.steps()
+            self.metro.set_bpm_silently(bpm)                            # el campo de BPM enseña el escalón de ahora
+            self._show_plan(step)
+            nxt = f"después {steps[step + 1]} BPM" if step + 1 < len(steps) else "último escalón"
+            where = f"escalón {step + 1} de {len(steps)} · compás {bar}" + (f" de {plan.bars}" if step + 1 < len(steps) else "") + f" · {nxt}"
+            text = "Cuenta atrás" if counting else where
         else:
-            text = f"Compás {line.bar_in_segment(k)}"
+            text = "Cuenta atrás" if counting else f"Compás {bar}"
         self.screen.set_state(text)
         self.transport.set_status(text)
 
@@ -238,6 +307,12 @@ class PulseController(QObject):
     def _bpm_edited(self, bpm: float) -> None:
         self.win.settings.setValue("pulso/bpm", self.bpm)
         self._show_idle()
+
+    def _plan_edited(self) -> None:
+        p, s = self.plan, self.win.settings
+        for key, v in (("start", p.start), ("end", p.end), ("step", p.step), ("bars", p.bars)):
+            s.setValue(f"pulso/plan_{key}", v)
+        self._show_plan(-1)
 
     def _meter_edited(self) -> None:
         m = self.meter
@@ -247,7 +322,7 @@ class PulseController(QObject):
         self._save_click()
         if self._dlg is not None:
             self._dlg.set_settings(self._click.copy())
-        self._show_idle()
+        self._show_idle()                                               # (y lo que dura el plan, que depende de los pulsos del compás)
 
     def _count_in_toggled(self, on: bool) -> None:
         self.win.settings.setValue("pulso/count_in", bool(on))

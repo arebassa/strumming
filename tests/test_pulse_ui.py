@@ -60,7 +60,7 @@ def test_entering_puts_the_screen_of_the_mode_where_the_video_the_transport_and_
     assert not (vis(w.vv) or vis(w.transport) or vis(w.timeline) or vis(w.grip) or vis(w.zoom_row))
     assert not w.btn_timeline.isEnabled() and not w._acts["Mostrar la línea de tiempo"].isEnabled()
     shown = [f for f, modes in w._panels.items() if f.isVisibleTo(w)]
-    assert [f.property("titulo") for f in shown] == ["Metrónomo"]
+    assert [f.property("titulo") for f in shown] == ["Metrónomo", "Plan de práctica"]
     w.set_workmode("ver")
     assert vis(w.vv) and vis(w.transport) and vis(w.timeline) and vis(w.zoom_row) and not vis(w.pulse_screen) and not vis(w.pulse_transport)
     assert w.btn_timeline.isEnabled() and w._acts["Mostrar la línea de tiempo"].isEnabled()
@@ -317,3 +317,196 @@ def test_a_session_that_ended_in_another_mode_still_starts_the_old_way_without_a
     w2, _ = make()
     assert w2.workmode == "ver" and not w2.pulse.entered and w2._mode_after_open == "rasgueos"
     w2.close()
+
+
+# ───────────────────────────── el plan de subida (fase 2) ─────────────────────────────
+from strumming.application.pulse_session import LEAD_S
+from strumming.domain.metronome import Plan
+
+
+def at(fake, line_seconds):
+    """Hace sonar la tarjeta falsa hasta que la línea (cuenta atrás incluida) va por el segundo `line_seconds`."""
+    target = LEAD_S + line_seconds
+    fake.stream.seconds(max(0.0, target - fake.stream.pos / SR))
+
+
+def ramp(w, start=100, end=120, step=10, bars=2, count_in=True):
+    """Pone un plan corto (con compases de 2,4 s a 100 BPM) y empieza con la subida."""
+    p = w.pulse_plan
+    for sp, v in ((p.plan_start, start), (p.plan_end, end), (p.plan_step, step), (p.plan_bars, bars)):
+        sp.setValue(v)
+    w.pulse_metronome.chk_count_in.setChecked(count_in)
+    p.btn_ramp.click()
+    return w.pulse.session
+
+
+def bpms(session, bars):
+    """El tempo de cada uno de los primeros `bars` compases de la línea (desde el primer pulso)."""
+    line, per = session.line, session.line.meter.per_bar
+    return [line.bpm_at(b * per) for b in range(bars)]
+
+
+def test_the_plan_section_comes_after_the_metronome_with_the_default_plan_described():
+    w, _ = make()
+    w.set_workmode("pulso")
+    p = w.pulse_plan
+    assert (p.plan_start.value(), p.plan_end.value(), p.plan_step.value(), p.plan_bars.value()) == (60, 100, 5, 8)
+    assert p.plan_text.text() == "9 escalones: 60 → 100 BPM · 3,7 min en 4/4"
+    assert p.stairs.speeds == [60, 65, 70, 75, 80, 85, 90, 95, 100] and p.stairs.index == -1
+    assert p.btn_ramp.text() == "▶ Empezar con subida" and not p.btn_skip.isEnabled() and not p.btn_restart.isEnabled()
+    assert (p.plan_start.minimum(), p.plan_start.maximum(), p.plan_step.maximum(), p.plan_bars.maximum()) == (30, 300, 100, 99)
+    w.close()
+
+
+def test_the_description_follows_the_plan_and_the_beats_of_the_bar_and_the_plan_is_remembered():
+    w, _ = make()
+    w.set_workmode("pulso")
+    p = w.pulse_plan
+    p.plan_start.setValue(120); p.plan_end.setValue(60); p.plan_step.setValue(20); p.plan_bars.setValue(4)
+    assert p.stairs.speeds == [120, 100, 80, 60] and p.plan_text.text().startswith("4 escalones: 120 → 60 BPM")           # bajando
+    before = p.plan_text.text()
+    w.pulse_metronome.spin_beats.setValue(3)
+    assert p.plan_text.text() != before and p.plan_text.text().endswith("en 3/4")                                     # lo que dura depende de los pulsos del compás
+    w.close()
+    w2, _ = make()
+    q = w2.pulse_plan
+    assert (q.plan_start.value(), q.plan_end.value(), q.plan_step.value(), q.plan_bars.value()) == (120, 60, 20, 4)
+    w2.close()
+
+
+def test_starting_with_the_ramp_plays_the_plan_with_a_tempo_change_on_each_bar_line_and_keeps_going_at_the_last():
+    w, fake = make()
+    w.set_workmode("pulso")
+    s = ramp(w)
+    assert w.pulse.running and w.pulse.ramp and s.line.lead == pytest.approx(2.4)
+    assert bpms(s, 8) == [100, 100, 110, 110, 120, 120, 120, 120]               # y desde el último, a ese tempo hasta que se pare
+    per, lead = s.line.meter.per_bar, s.line.lead
+    assert s.line.slot_time(2 * per) == pytest.approx(lead + 2 * 2.4)            # el segundo escalón empieza donde acaban los dos compases del primero
+    assert s.line.slot_time(4 * per) == pytest.approx(lead + 2 * 2.4 + 2 * 60 / 110 * 4)
+    w.close()
+
+
+def test_while_the_ramp_runs_the_bpm_field_shows_the_step_and_everything_is_locked_and_when_it_stops_the_fixed_tempo_comes_back():
+    w, fake = make()
+    w.set_workmode("pulso")
+    w.pulse_metronome.spin_bpm.setValue(85.0)
+    s = ramp(w)
+    p, m = w.pulse_plan, w.pulse_metronome
+    assert not any(x.isEnabled() for x in (p.plan_start, p.plan_end, p.plan_step, p.plan_bars, m.spin_bpm, m.spin_beats, m.spin_subs))
+    assert p.btn_ramp.text() == "■ Parar" and p.btn_ramp.isEnabled() and p.btn_skip.isEnabled() and p.btn_restart.isEnabled()
+    at(fake, 2.4 + 2 * 2.4 + 0.5)                                                   # la cuenta atrás, los dos compases del primer escalón y medio del segundo
+    w.pulse._tick()
+    assert m.spin_bpm.value() == 110.0 and p.stairs.index == 1
+    assert w.pulse_transport.lbl_bpm.text().startswith("110")
+    assert "escalón 2 de 3 · compás 1 de 2 · después 120 BPM" in w.pulse_transport.lbl_status.text()
+    p.btn_ramp.click()                                                              # el mismo botón la para
+    assert not w.pulse.running and m.spin_bpm.value() == 85.0 and p.stairs.index == -1
+    assert all(x.isEnabled() for x in (p.plan_start, p.plan_end, p.plan_step, p.plan_bars, m.spin_bpm, m.spin_beats, m.spin_subs))
+    assert p.btn_ramp.text() == "▶ Empezar con subida" and not p.btn_skip.isEnabled() and not p.btn_restart.isEnabled()
+    assert w.settings.value("pulso/bpm", type=float) == 85.0                       # lo que se recuerda es el tempo fijo, no el último escalón
+    w.close()
+
+
+def test_with_a_fixed_tempo_the_plan_is_left_alone_and_cannot_be_started_or_skipped():
+    w, _ = make()
+    w.set_workmode("pulso")
+    space(w)
+    p = w.pulse_plan
+    assert not w.pulse.ramp and not any(x.isEnabled() for x in (p.plan_start, p.plan_end, p.plan_step, p.plan_bars, p.btn_ramp, p.btn_skip, p.btn_restart))
+    assert p.stairs.index == -1
+    w.pulse.skip(); w.pulse.restart()                                                # (no hacen nada)
+    assert [c.bpm for c in w.pulse.session.line.segments] == [80.0]
+    w.close()
+
+
+def test_the_status_says_the_step_the_bar_and_what_comes_next_and_the_last_step_says_so():
+    w, fake = make()
+    w.set_workmode("pulso")
+    ramp(w)
+    at(fake, 2.4 + 0.1)
+    w.pulse._tick()
+    assert w.pulse_transport.lbl_status.text() == "escalón 1 de 3 · compás 1 de 2 · después 110 BPM"
+    at(fake, 2.4 + 2 * 2.4 + 2 * 60 / 110 * 4 + 0.1)
+    w.pulse._tick()
+    assert w.pulse_transport.lbl_status.text() == "escalón 3 de 3 · compás 1 · último escalón" and w.pulse_plan.stairs.index == 2
+    w.close()
+
+
+def test_skip_goes_to_the_next_step_at_the_next_bar_line_and_pressing_again_before_it_arrives_skips_one_more():
+    w, fake = make()
+    w.set_workmode("pulso")
+    s = ramp(w, start=100, end=140, step=10, bars=4)                               # 100, 110, 120, 130, 140
+    per, lead = s.line.meter.per_bar, s.line.lead
+    at(fake, lead + 2.4 + 0.6)                                                      # en el segundo compás del primer escalón
+    w.pulse_plan.btn_skip.click()
+    assert bpms(s, 4) == [100, 100, 110, 110]                                       # el compás en curso acaba a 100 y el siguiente ya es del segundo escalón
+    assert s.line.slot_time(2 * per) == pytest.approx(lead + 2 * 2.4)               # (la línea del compás no se mueve)
+    w.pulse_plan.btn_skip.click()                                                   # otra vez, antes de que llegue ese compás: un escalón más
+    assert bpms(s, 6) == [100, 100, 120, 120, 120, 120]
+    w.close()
+
+
+def test_a_skip_pressed_after_its_bar_line_went_by_counts_from_the_step_that_is_playing_then():
+    w, fake = make()
+    w.set_workmode("pulso")
+    s = ramp(w, start=100, end=140, step=10, bars=4)
+    lead = s.line.lead
+    at(fake, lead + 2.4 + 0.6); w.pulse.skip()                                      # 110 desde el compás 3 (a los 7,2 s de la línea)
+    at(fake, lead + 4.8 + 0.7); w.pulse.skip()                                      # ya sonando el 110: el siguiente salto lleva al 120, en su compás
+    assert [g.bpm for g in s.line.segments if g.step is not None][:4] == [100, 110, 120, 130]
+    per = s.line.meter.per_bar
+    c = next(k for k in range(3 * per, 12 * per, per) if s.line.bpm_at(k) == 120)
+    assert s.line.bpm_at(c - 1) == 110 and s.line.bpm_at(c - 3 * per) == 100
+    w.close()
+
+
+def test_skip_does_nothing_in_the_count_in_nor_on_the_last_step():
+    w, fake = make()
+    w.set_workmode("pulso")
+    s = ramp(w, start=100, end=110, step=10, bars=2)                               # 100, 110
+    before = [(g.bpm, g.bars) for g in s.line.segments]
+    at(fake, 0.4)
+    w.pulse.skip(); w.pulse.restart()                                              # en la cuenta atrás
+    assert [(g.bpm, g.bars) for g in s.line.segments] == before
+    at(fake, 2.4 + 2 * 2.4 + 1.0)                                                  # ya en el último escalón
+    after = [(g.bpm, g.bars) for g in s.line.segments]
+    w.pulse.skip()
+    assert [(g.bpm, g.bars) for g in s.line.segments] == after
+    w.close()
+
+
+def test_restart_goes_back_to_the_first_step_at_the_next_bar_line_and_climbs_again():
+    w, fake = make()
+    w.set_workmode("pulso")
+    s = ramp(w, start=100, end=120, step=10, bars=2)
+    per = s.line.meter.per_bar
+    at(fake, 2.4 + 2 * 2.4 + 2 * 60 / 110 * 4 + 0.5)                               # en el tercer escalón (el último)
+    now = s.elapsed()
+    w.pulse_plan.btn_restart.click()
+    c = next(k for k in range(per, 60 * per, per) if s.line.bpm_at(k) == 100 and s.line.bpm_at(k - 1) == 120)
+    assert s.line.slot_time(c) >= now + 0.3 - 1e-6 and s.line.slot_time(c) < now + 0.3 + 2.1                 # el primer compás que empieza algo después de lo ya entregado
+    assert s.line.bpm_at(c + 2 * per) == 110 and s.line.bpm_at(c + 4 * per) == 120
+    w.close()
+
+
+def test_the_audio_of_a_skip_has_the_new_tempo_from_the_bar_line():
+    w, fake = make()
+    w.set_workmode("pulso")
+    s = ramp(w, start=100, end=140, step=40, bars=4)                               # 100 y 140
+    per = s.line.meter.per_bar
+    at(fake, 2.4 + 1.0)
+    w.pulse_plan.btn_skip.click()
+    c = next(k for k in range(per, 10 * per, per) if s.line.bpm_at(k) == 140)
+    t_change = s.line.slot_time(c)
+    at(fake, t_change + 2.0)
+    out = fake.stream.output
+    hits = [i for i in range(int(s.origin + (t_change - 0.01) * SR), int(s.origin + (t_change + 0.01) * SR)) if abs(out[i]) > 0.01 and abs(out[i - 1]) <= 0.01]
+    assert hits and abs((hits[0] - s.origin) / SR - t_change) < 0.002              # el clic del primer pulso del compás nuevo cae en su sitio
+    w.close()
+
+
+def test_closing_the_window_with_the_ramp_running_stops_it(tmp_path):
+    w, _ = make(tmp_path, video=True)
+    w.set_workmode("pulso"); ramp(w)
+    w.close()
+    assert not w.pulse.running
