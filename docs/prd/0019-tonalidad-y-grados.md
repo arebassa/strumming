@@ -1,6 +1,6 @@
 # PRD: Tonalidad y grados: ver qué grado de la tonalidad es cada acorde, y escribir el cuadro de acordes con una plantilla
 
-Estado: en curso en la rama `tonalidad-y-grados` (2026-12-19), sin fusionar ni publicar. Diseño cerrado en una sesión de preguntas con la persona que usa la app, y ampliado después con la plantilla del texto del cuadro de acordes, que sustituye al selector «Nombre / Nombre y grado / Solo el grado» que se había decidido antes. Sin ADR: no cambia el análisis ni ningún archivo existente (la tonalidad es un campo opcional más del `.strum.json`) y se puede quitar sin dejar rastro.
+Estado: implementado en la rama `tonalidad-y-grados` (2026-12-19): las cinco fases están hechas y probadas, pero lo que se ve está **sin validar a ojo** (solo se ha mirado en capturas sin pantalla); sin fusionar ni publicar. Diseño cerrado en una sesión de preguntas con la persona que usa la app, y ampliado después con la plantilla del texto del cuadro de acordes, que sustituye al selector «Nombre / Nombre y grado / Solo el grado» que se había decidido antes. Sin ADR: no cambia el análisis ni ningún archivo existente (la tonalidad es un campo opcional más del `.strum.json`) y se puede quitar sin dejar rastro.
 Vocabulario: `CONTEXT.md` (Tonalidad, Grado, Plantilla del cuadro, Tramo de acorde, Superposición, Ajustes).
 
 ## Problem Statement

@@ -7,7 +7,7 @@ from typing import Optional
 from . import chords as chordlib
 from .key_proposal import Proposal, propose
 from .models import Analysis
-from .tonality import Key
+from .tonality import Key, degree
 
 
 def named_chords(a: Analysis) -> tuple:
@@ -34,3 +34,20 @@ def effective_key(a: Optional[Analysis]) -> Optional[Key]:
         return a.key
     p = proposal(a)
     return None if p is None else p.key
+
+
+def origin(a: Optional[Analysis]) -> str:
+    """De dónde sale la tonalidad vigente: «fijada» (la eligió la persona), «propuesta» (la calcula la app) o «ninguna»."""
+    if a is not None and a.key is not None:
+        return "fijada"
+    return "propuesta" if proposal(a) is not None else "ninguna"
+
+
+def chord_grades(a: Optional[Analysis]) -> tuple:
+    """Los acordes con nombre de la canción, cada uno una sola vez y en el orden en que aparecen, con su grado en la tonalidad vigente
+    ((nombre, grado); el grado es `None` si no hay tonalidad o el nombre no se lee): para comprobar de un vistazo si la tonalidad cuadra."""
+    if a is None:
+        return ()
+    key = effective_key(a)
+    names = dict.fromkeys(name for name, _duration in named_chords(a))
+    return tuple((name, None if key is None else degree(name, key)) for name in names)

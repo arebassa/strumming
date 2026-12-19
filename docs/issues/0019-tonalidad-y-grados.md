@@ -1,6 +1,6 @@
 # Fases (tracer bullets) del PRD 0019 — Tonalidad y grados, y la plantilla del cuadro de acordes
 
-Estado a 2026-12-19: en curso en la rama `tonalidad-y-grados`, sin fusionar ni publicar.
+Estado a 2026-12-19: implementado en la rama `tonalidad-y-grados` (las cinco fases hechas y probadas; lo visual, **sin validar a ojo**), sin fusionar ni publicar.
 Padre: `docs/prd/0019-tonalidad-y-grados.md`. Vocabulario: `CONTEXT.md` (Tonalidad, Grado, Plantilla del cuadro, Tramo de acorde, Superposición, Ajustes). Archivo local (`README.md`).
 HITL = necesita que una persona lo juzgue; se deja implementado pero **sin validar a ojo** hasta que lo vea.
 Las fases eran cuatro; al pedir la plantilla del texto del cuadro (que sirve también sin tonalidad) pasó a ser la fase 2 y las demás se corrieron.
@@ -11,7 +11,7 @@ Las fases eran cuatro; al pedir la plantilla del texto del cuadro (que sirve tam
 | 2 | La plantilla del texto del cuadro de acordes | HITL | — | 1–14 | Hecha y probada. **Sin validar a ojo** |
 | 3 | Fijar la tonalidad y ver el grado en el cuadro de acordes | HITL | 1, 2 | 15, 22, 24–29 | Hecha y probada. **Sin validar a ojo** |
 | 4 | La app propone la tonalidad | HITL | 1, 3 | 30–37 | Hecha y probada. **Sin validar a ojo** |
-| 5 | La lista de acordes con su grado, diagnóstico y documentación | AFK | 1–4 | 38, 39 | Pendiente |
+| 5 | La lista de acordes con su grado, diagnóstico y documentación | AFK | 1–4 | 38, 39 | Hecha y probada (la lista es visual: **sin validar a ojo**) |
 
 ---
 
@@ -118,11 +118,11 @@ La propuesta: a partir de los acordes con nombre y su duración, la tonalidad m�
 Lo que falta para poder comprobar y explicar la tonalidad: la lista de los acordes de la canción con su grado en la tonalidad vigente (en orden de aparición, sin repetir, con un guion donde no hay grado), el informe de diagnóstico con la tonalidad vigente y si es propuesta o fijada, y la documentación (README, registro de cambios, estado del PRD y de las fases, y las líneas de «fuera de alcance» de los PRD 0002, 0010 y 0011 que remitían a esto).
 
 ### Acceptance criteria
-- [ ] La página «Tonalidad» lista los acordes distintos de la canción con su grado, y la lista se actualiza al elegir otra tonalidad y al cambiar los acordes; un acorde sin grado muestra un guion.
-- [ ] El diagnóstico incluye la tonalidad vigente («G mayor») y su origen («propuesta» o «fijada»), y «ninguna» si no hay.
-- [ ] README: una sección «Tonalidad y grados» (qué es, dónde se elige, cómo se corrige) y otra de la plantilla del cuadro de acordes (etiquetas, líneas, ejemplos); `changes.log`: «Sin publicar → Añadido»; PRD y fases pasan a «implementado en la rama».
-- [ ] Los PRD 0002, 0010 y 0011 apuntan a este en sus líneas de «fuera de alcance» sobre grados, tonalidad y transposición (ya hecho al abrir la rama).
-- [ ] La suite completa y las pruebas de mutación sobre el dominio nuevo pasan; lo que sobreviva se explica.
+- [x] La página «Tonalidad» lista los acordes distintos de la canción con su grado (en una tabla de cuatro parejas por fila, para que un grado raro salte a la vista), y la lista se actualiza al elegir otra tonalidad y al cambiar los acordes (también al deshacer y rehacer); un acorde sin grado muestra un guion.
+- [x] El diagnóstico incluye la tonalidad vigente («G mayor») y su origen («propuesta» o «fijada»), y «ninguna» si no hay; además la fijada, la propuesta, las que también encajan y los grados de cada acorde.
+- [x] README: una sección «Tonalidad y grados» (qué es, dónde se elige, cómo se corrige) y otra de la plantilla del cuadro de acordes (etiquetas, líneas, ejemplos); `changes.log`: «Sin publicar → Añadido»; PRD y fases pasan a «implementado en la rama».
+- [x] Los PRD 0002, 0010 y 0011 apuntan a este en sus líneas de «fuera de alcance» sobre grados, tonalidad y transposición (ya hecho al abrir la rama).
+- [x] La suite completa y las pruebas de mutación sobre el dominio nuevo pasan; lo que sobreviva se explica. Suite: 1438 pruebas pasan y 1 se salta. Mutaciones sobre `tonality`, `chord_template`, `key_proposal`, `song_key`, la página, el cableado de `main` y el diagnóstico: todas muertas salvo 3 equivalentes que no cambian lo que se obtiene: 2 de `chord_template` (fase 2) y 1 de `key_proposal` (si ninguna canción dura nada, todos los acordes pesan lo mismo, y pesar 1 o 2 da igual porque la puntuación se divide por el total).
 
 ### Blocked by
 - Fases 1–4.

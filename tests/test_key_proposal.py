@@ -48,6 +48,13 @@ def test_the_notes_are_a_set_of_pitch_classes():
 
 # ───────────────────────── la propuesta con progresiones típicas
 
+def test_the_notes_of_a_chord_are_worked_out_once_per_chord():
+    chord_tones.cache_clear()
+    name = parse_chord("Am7")
+    first, second = chord_tones(name), chord_tones(name)
+    assert first == second and chord_tones.cache_info().misses == 1 and chord_tones.cache_info().hits == 1
+
+
 def test_the_constants_of_the_rule():
     assert (TIE, MAX_ALSO, MIN_DISTINCT) == (0.05, 3, 2)
     assert (TONIC_TIME, FIRST, LAST) == (0.5, 0.2, 0.2)

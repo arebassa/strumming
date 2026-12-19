@@ -9,6 +9,8 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 
+from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtGui import QTextDocument  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from strumming.adapters import json_store as store  # noqa: E402
@@ -58,8 +60,15 @@ def _click(label):
     label.linkActivated.emit("x")
 
 
+def _plain(label) -> str:
+    """Lo que se lee en una etiqueta de texto enriquecido, sin las marcas y con los espacios y los saltos de línea reducidos a un espacio."""
+    doc = QTextDocument(); doc.setHtml(label.text())
+    return " ".join(doc.toPlainText().split())
+
+
 C_MAJOR, G_MAJOR = Key("C", "ionian"), Key("G", "ionian")
 PROPOSAL = Proposal(G_MAJOR, (Key("C", "ionian"), Key("G", "mixolydian")))
+GRADES = (("C", "I"), ("Am", "vi"), ("G7", "V7"), ("N.C.", None))
 
 
 # ───────────────────────── la página sola
@@ -196,6 +205,72 @@ def test_choosing_the_dash_asks_to_go_back_to_the_proposal():
     assert got == [None]
 
 
+# ───────────────────────── la lista de los acordes con su grado
+
+def test_the_page_lists_the_chords_of_the_song_with_their_grade_in_order():
+    p = KeyPage()
+    p.set_state(True, None, PROPOSAL, GRADES)
+    assert not p.lbl_chords_title.isHidden() and not p.lbl_chords.isHidden()
+    assert p.lbl_chords_title.text() == "ACORDES DE LA CANCIÓN"
+    assert _plain(p.lbl_chords) == "C → I Am → vi G7 → V7 N.C. → —"                 # un guion donde no hay grado
+
+
+def test_a_song_with_no_named_chords_says_so_instead_of_an_empty_list():
+    p = KeyPage()
+    p.set_state(True, None, None, ())
+    assert not p.lbl_chords.isHidden() and _plain(p.lbl_chords) == "Aún no hay acordes con nombre."
+
+
+def test_without_a_song_there_is_no_list_at_all():
+    p = KeyPage()
+    p.set_state(True, None, PROPOSAL, GRADES)
+    p.set_state(False, None, None, GRADES)                         # aunque se le diera algo, sin canción no hay lista
+    assert p.lbl_chords_title.isHidden() and p.lbl_chords.isHidden() and "<table" not in p.lbl_chords.text()
+    fresh = KeyPage()
+    assert fresh.lbl_chords_title.isHidden() and fresh.lbl_chords.isHidden()
+
+
+def test_the_names_are_shown_as_they_were_typed_even_if_they_look_like_markup():
+    p = KeyPage()
+    p.set_state(True, None, None, (("A<b>", None), ("Am&7", "i"), ("X", "<i>"), ("Y", "")))
+    assert _plain(p.lbl_chords) == "A<b> → — Am&7 → i X → <i> Y → —"                 # (un grado vacío es como ninguno)
+
+
+def test_the_list_is_not_a_set_of_links_and_choosing_nothing_happens_when_it_is_shown():
+    p = KeyPage(); got = _chosen(p)
+    p.set_state(True, None, PROPOSAL, GRADES)
+    assert "<a " not in p.lbl_chords.text() and got == []
+
+
+def test_the_list_is_formatted_text_and_comes_last_under_its_own_title():
+    p = KeyPage()
+    p.set_state(True, None, PROPOSAL, GRADES)
+    assert p.lbl_chords.textFormat() == Qt.RichText                  # si no, se vería el HTML
+    p.resize(700, 600); p.show()
+    for _ in range(5):
+        _app().processEvents()
+    ys = [w.geometry().y() for w in (p.cmb_tonic, p.cmb_mode, p.lbl_state, p.lbl_action, p.lbl_chords_title, p.lbl_chords)]
+    assert ys == sorted(ys) and len(set(ys)) == len(ys)
+    p.close()
+
+
+def test_the_list_goes_in_rows_of_four_pairs_and_keeps_the_order():
+    names = ["C", "Dm", "Em", "F", "G", "Am", "Bdim", "C7", "D"]
+    p = KeyPage()
+    for count, rows in ((1, 1), (4, 1), (5, 2), (8, 2), (9, 3)):
+        p.set_state(True, None, None, tuple((n, "x") for n in names[:count]))
+        assert p.lbl_chords.text().count("<tr>") == rows, count
+    p.set_state(True, None, None, tuple((n, str(i)) for i, n in enumerate(names)))
+    assert _plain(p.lbl_chords) == " ".join(f"{n} → {i}" for i, n in enumerate(names))
+
+
+def test_the_list_is_replaced_not_added_to_when_the_state_changes():
+    p = KeyPage()
+    p.set_state(True, None, PROPOSAL, GRADES)
+    p.set_state(True, None, PROPOSAL, (("F", "IV"),))
+    assert _plain(p.lbl_chords) == "F → IV"
+
+
 # ───────────────────────── la ventana de ajustes y el menú
 
 def test_the_settings_window_has_the_key_page_after_the_click_page(tmp_path):
@@ -268,6 +343,38 @@ def test_choosing_a_key_in_the_page_fixes_it_saves_the_song_and_repaints_the_cho
     assert w._key_page.cmb_mode.currentText() == "menor" and "Fijada por ti: <b>A menor</b>" in w._key_page.lbl_state.text()
     assert json.loads(store.sidecar_path(w.video).read_text())["key"] == {"tonic": "A", "mode": "aeolian"}      # se guardó con la canción
     assert store.load(w.video).key == Key("A", "aeolian")
+    w._settings_win.close(); w.close()
+
+
+def test_the_page_lists_the_chords_of_the_song_with_the_grades_of_the_key_in_force(tmp_path):
+    w = make_window(tmp_path); w.show()
+    w.open_key_settings()
+    assert _plain(w._key_page.lbl_chords) == "C → I G → V Am → vi F → IV"                    # los de la propuesta (Do mayor), una vez cada uno
+    _pick(w._key_page.cmb_tonic, "A"); _pick(w._key_page.cmb_mode, "aeolian")
+    assert _plain(w._key_page.lbl_chords) == "C → III G → VII Am → i F → VI"                # y al fijar otra, los de la fijada
+    w._key_page.keyChosen.emit(None)
+    assert _plain(w._key_page.lbl_chords) == "C → I G → V Am → vi F → IV"                    # y al volver a la propuesta, otra vez los suyos
+    w._settings_win.close(); w.close()
+
+
+def test_the_list_follows_the_names_of_the_chords_and_what_undo_does_to_them(tmp_path):
+    w = make_window(tmp_path); w.show()
+    w.open_key_settings()
+    w.analysis.chords[1].name = "Dm"
+    w._chords_edited()
+    assert _plain(w._key_page.lbl_chords) == "C → I Dm → ii Am → vi F → IV"
+    w.undo()
+    assert _plain(w._key_page.lbl_chords) == "C → I G → V Am → vi F → IV"
+    w.redo()
+    assert _plain(w._key_page.lbl_chords) == "C → I Dm → ii Am → vi F → IV"
+    w._settings_win.close(); w.close()
+
+
+def test_without_a_song_open_the_page_has_no_list(tmp_path):
+    _app()
+    w = MainWindow(); w.show()
+    w.open_key_settings()
+    assert w._key_page.lbl_chords.isHidden() and w._key_page.lbl_chords_title.isHidden()
     w._settings_win.close(); w.close()
 
 

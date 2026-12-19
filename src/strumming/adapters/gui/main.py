@@ -39,7 +39,7 @@ from ...domain.grid import (bar_at, bar_pattern, bar_spans, dominant_pattern,
                     format_pattern, pattern_symbol, quantize, slot_label)
 from ...domain import click as clickmod
 from ...domain.click import ClickSettings
-from ...domain.song_key import proposal as key_proposal
+from ...domain.song_key import chord_grades, proposal as key_proposal
 from ...domain.models import DOWN, UP, Analysis, Chord, Grid, Strum
 from ...application.edit_history import EditHistory
 from ...application.slow_video import SlowVideo
@@ -930,11 +930,11 @@ class MainWindow(QMainWindow):
             self._click_dlg.set_settings(self._click_settings() or ClickSettings.default(), has_grid=bool(a and a.grid))
 
     def _sync_key_page(self) -> None:
-        """La página «Tonalidad» enseña la de la canción abierta, la que fijó la persona y la que propone la app: se pone al día al abrirla, al cambiar
-        de canción, al deshacer o rehacer y al cambiar los acordes (de los que sale la propuesta)."""
+        """La página «Tonalidad» enseña la de la canción abierta, la que fijó la persona, la que propone la app y los acordes con su grado: se pone al día
+        al abrirla, al cambiar de canción, al elegir otra tonalidad, al deshacer o rehacer y al cambiar los acordes (de los que sale todo)."""
         if self._key_page is not None:
             a = self.analysis
-            self._key_page.set_state(a is not None, a.key if a is not None else None, key_proposal(a))
+            self._key_page.set_state(a is not None, a.key if a is not None else None, key_proposal(a), chord_grades(a))
 
     def open_settings_window(self, tab: str = "superposicion") -> None:
         win = self._ensure_settings_window()

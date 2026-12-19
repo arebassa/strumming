@@ -1,7 +1,7 @@
 """La tonalidad vigente de una canción (PRD 0019, fase 4): los acordes con nombre de los que sale la propuesta, y la fijada frente a la propuesta."""
 from strumming.domain import song_key
 from strumming.domain.models import Analysis, Chord
-from strumming.domain.song_key import effective_key, named_chords, proposal
+from strumming.domain.song_key import chord_grades, effective_key, named_chords, origin, proposal
 from strumming.domain.tonality import Key
 
 
@@ -109,3 +109,61 @@ def test_with_nothing_fixed_and_nothing_to_propose_there_is_no_key():
 
 def test_a_fixed_key_is_used_even_when_there_are_no_chords_at_all():
     assert effective_key(song([], key=Key("D", "dorian"))) == Key("D", "dorian")
+
+
+# ───────────────────────── de dónde sale la tonalidad vigente
+
+def test_the_origin_is_fixed_by_the_person_proposed_by_the_app_or_none():
+    assert origin(song(c_major(), key=Key("D", "dorian"))) == "fijada"
+    assert origin(song(c_major())) == "propuesta"
+    assert origin(song([Chord(0.0, "C")])) == "ninguna"
+    assert origin(song([])) == "ninguna"
+    assert origin(None) == "ninguna"
+
+
+def test_a_fixed_key_is_the_origin_even_with_nothing_to_propose():
+    assert origin(song([], key=Key("D", "dorian"))) == "fijada"
+    assert origin(song([Chord(0.0, "C")], key=Key("C", "ionian"))) == "fijada"
+
+
+# ───────────────────────── los acordes de la canción con su grado
+
+def progression():
+    return song([Chord(0.0, "C"), Chord(2.0, "Am"), Chord(4.0, "C"), Chord(6.0, "G7"), Chord(8.0, "F"), Chord(10.0, "Am")], duration=12.0, start=0.0)
+
+
+def test_each_chord_is_listed_once_in_the_order_it_first_appears_with_its_grade():
+    assert chord_grades(progression()) == (("C", "I"), ("Am", "vi"), ("G7", "V7"), ("F", "IV"))
+
+
+def test_the_grades_are_those_of_the_fixed_key_when_there_is_one():
+    a = progression(); a.key = Key("A", "aeolian")
+    assert chord_grades(a) == (("C", "III"), ("Am", "i"), ("G7", "VII7"), ("F", "VI"))
+
+
+def test_a_chord_that_is_not_a_chord_has_no_grade_but_is_listed():
+    a = song([Chord(0.0, "C"), Chord(2.0, "N.C."), Chord(4.0, "G"), Chord(6.0, "Acorde 3")], duration=8.0, start=0.0)
+    assert chord_grades(a) == (("C", "I"), ("N.C.", None), ("G", "V"), ("Acorde 3", None))
+
+
+def test_without_a_key_the_chords_are_listed_with_no_grades():
+    a = song([Chord(0.0, "C"), Chord(4.0, "C")], duration=8.0, start=0.0)
+    assert effective_key(a) is None
+    assert chord_grades(a) == (("C", None),)
+
+
+def test_chords_that_differ_only_in_how_they_are_spelled_are_listed_separately():
+    a = song([Chord(0.0, "C"), Chord(2.0, "F#m"), Chord(4.0, "Gbm"), Chord(6.0, "G")], duration=8.0, start=0.0, key=Key("C", "ionian"))
+    assert [name for name, _g in chord_grades(a)] == ["C", "F#m", "Gbm", "G"]
+    assert chord_grades(a)[1][1] == chord_grades(a)[2][1] == "♯iv"
+
+
+def test_the_unnamed_chords_and_those_before_the_start_are_not_listed():
+    a = song([Chord(0.0, "Dm"), Chord(9.0, "C"), Chord(10.0), Chord(11.0, "G"), Chord(12.0, "F")], duration=14.0, start=9.0, key=Key("C", "ionian"))
+    assert chord_grades(a) == (("C", "I"), ("G", "V"), ("F", "IV"))
+
+
+def test_no_song_or_no_chords_no_list():
+    assert chord_grades(None) == ()
+    assert chord_grades(song([])) == ()
+    assert chord_grades(song([Chord(0.0)])) == ()
