@@ -6,7 +6,7 @@ HITL = necesita que una persona lo juzgue; se deja implementado pero **sin valid
 
 | # | Fase | Tipo | Bloqueada por | Historias | Estado |
 |---|------|------|---------------|-----------|--------|
-| 1 | El grado de un acorde (dominio puro: nombres de acorde, siete modos, grados) | AFK | — | 7–13, 28 | Pendiente |
+| 1 | El grado de un acorde (dominio puro: nombres de acorde, siete modos, grados) | AFK | — | 7–13, 28 | Hecha y probada |
 | 2 | Fijar la tonalidad y ver el grado en el cuadro de acordes | HITL | 1 | 1–6, 14, 19, 22–24, 27, 29–31 | Pendiente |
 | 3 | La app propone la tonalidad | HITL | 1, 2 | 15–20, 25, 26 | Pendiente |
 | 4 | La lista de acordes con su grado, diagnóstico y documentación | AFK | 1–3 | 21, 32 | Pendiente |
@@ -22,13 +22,13 @@ HITL = necesita que una persona lo juzgue; se deja implementado pero **sin valid
 El núcleo, sin pantalla: la tonalidad (una tónica escrita como en los acordes y uno de los siete modos), las escalas de los modos, la lectura de un nombre de acorde (raíz con ♯/♭, calidad, resto del sufijo, bajo) y el cálculo del grado respecto a la escala del propio modo, con las reglas del PRD (mayúscula/minúscula, `°`, `+`, sufijo conservado, bajo en cifras, alteración de una sola unidad para las raíces fuera de la escala). Nada se ve todavía.
 
 ### Acceptance criteria
-- [ ] Un nombre de acorde se lee en raíz, calidad, sufijo y bajo: los de la lista de sugerencias de la app (`C`, `Am`, `G7`, `Cmaj7`, `Csus2`, `Cadd9`, `G/B`, `D/F#`, `F#m`, `Bb`…), con `#`/`b` y con `♯`/`♭`, y extensiones habituales (`m7b5`, `dim7`, `Caug`, `C+`, `C6`, `C9`, `Cm9`, `C7sus4`, `C7(b9)`).
-- [ ] Lo que no es un acorde (`N.C.`, «Acorde 3», «antes del inicio», una cadena vacía, `Sol`, `H`, `C/`, `C/9`) no se lee y no da error.
-- [ ] El grado de cada acorde diatónico sale sin alteración en los siete modos (La menor: i, ii°, III, iv, v, VI, VII; Re dórico: i, ii, III, IV, v, vi°, VII; Sol mixolidio: I, ii, iii°, IV, v, vi, VII; Do mayor: I, ii, iii, IV, V, vi, vii°; los otros tres modos igual), con la mayúscula o minúscula del acorde que se escribe (E mayor en La menor es `V`, Re mayor en Do mayor es `II`).
-- [ ] Las raíces fuera de la escala llevan una sola alteración y la regla del PRD da `♭VII`, `♭III`, `♭VI`, `♭II` y `♯IV` en mayor, `♯III`, `♯vi`, `♯vii°`, `♭II` en La menor, `♭IV` en Fa lidio, `♯II` en Mi frigio y `♯V` en Si locrio; ninguna combinación de tónica, modo y raíz da más de una.
-- [ ] El sufijo se conserva con `b`/`#` escritos `♭`/`♯` (`Am7 → vi7`, `G7 → V7`, `Cmaj7 → Imaj7`, `Bdim → vii°`, `Bdim7 → vii°7`, `Dsus4 → IIsus4`, `Caug → I+`, `Bm7b5 → vii7♭5`); con bajo, el grado del bajo en cifras (`G/B` en Do mayor → `V/7`, `D/F#` en Re dórico → `I/♯3`).
-- [ ] La tónica se escribe con las 17 grafías de la lista y también con `#`/`b`, `F♯` y `Gb` son la misma nota, y una tónica o un modo desconocidos no crean una tonalidad (leer del archivo la ignora).
-- [ ] Son pruebas puras, sin Qt, con tablas de casos; la arquitectura (`tests/test_architecture.py`) sigue en verde.
+- [x] Un nombre de acorde se lee en raíz, calidad, sufijo y bajo: los de la lista de sugerencias de la app (`C`, `Am`, `G7`, `Cmaj7`, `Csus2`, `Cadd9`, `G/B`, `D/F#`, `F#m`, `Bb`…), con `#`/`b` y con `♯`/`♭`, y extensiones habituales (`m7b5`, `dim7`, `Caug`, `C+`, `C6`, `C9`, `Cm9`, `C7sus4`, `C7(b9)`).
+- [x] Lo que no es un acorde (`N.C.`, «Acorde 3», «antes del inicio», una cadena vacía, `Sol`, `H`, `C/`, `C/9`) no se lee y no da error.
+- [x] El grado de cada acorde diatónico sale sin alteración en los siete modos (La menor: i, ii°, III, iv, v, VI, VII; Re dórico: i, ii, III, IV, v, vi°, VII; Sol mixolidio: I, ii, iii°, IV, v, vi, VII; Do mayor: I, ii, iii, IV, V, vi, vii°; los otros tres modos igual), con la mayúscula o minúscula del acorde que se escribe (E mayor en La menor es `V`, Re mayor en Do mayor es `II`).
+- [x] Las raíces fuera de la escala llevan una sola alteración y la regla del PRD da `♭VII`, `♭III`, `♭VI`, `♭II` y `♯IV` en mayor, `♯III`, `♯vi`, `♯vii°`, `♭II` en La menor, `♭IV` en Fa lidio, `♯II` en Mi frigio y `♯V` en Si locrio; ninguna combinación de tónica, modo y raíz da más de una.
+- [x] El sufijo se conserva con `b`/`#` escritos `♭`/`♯` (`Am7 → vi7`, `G7 → V7`, `Cmaj7 → Imaj7`, `Bdim → vii°`, `Bdim7 → vii°7`, `Dsus4 → IIsus4`, `Caug → I+`, `Bm7b5 → vii7♭5`); con bajo, el grado del bajo en cifras (`G/B` en Do mayor → `V/7`, `D/F#` en Re dórico → `I/♯3`).
+- [x] La tónica se escribe con las 17 grafías de la lista y también con `#`/`b`, `F♯` y `Gb` son la misma nota, y una tónica o un modo desconocidos no crean una tonalidad (leer del archivo la ignora).
+- [x] Son pruebas puras, sin Qt, con tablas de casos; la arquitectura (`tests/test_architecture.py`) sigue en verde.
 
 ### Blocked by
 None - can start immediately.
