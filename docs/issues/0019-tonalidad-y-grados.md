@@ -9,7 +9,7 @@ Las fases eran cuatro; al pedir la plantilla del texto del cuadro (que sirve tam
 |---|------|------|---------------|-----------|--------|
 | 1 | El grado de un acorde (dominio puro: nombres de acorde, siete modos, grados) | AFK | — | 16–21, 23 | Hecha y probada |
 | 2 | La plantilla del texto del cuadro de acordes | HITL | — | 1–14 | Hecha y probada. **Sin validar a ojo** |
-| 3 | Fijar la tonalidad y ver el grado en el cuadro de acordes | HITL | 1, 2 | 15, 22, 24–29 | Pendiente |
+| 3 | Fijar la tonalidad y ver el grado en el cuadro de acordes | HITL | 1, 2 | 15, 22, 24–29 | Hecha y probada. **Sin validar a ojo** |
 | 4 | La app propone la tonalidad | HITL | 1, 3 | 30–37 | Pendiente |
 | 5 | La lista de acordes con su grado, diagnóstico y documentación | AFK | 1–4 | 38, 39 | Pendiente |
 
@@ -70,17 +70,17 @@ None - can start immediately.
 `docs/prd/0019-tonalidad-y-grados.md`
 
 ### What to build
-El camino completo de punta a punta, con la tonalidad puesta a mano: el campo opcional de la canción (se guarda, se reabre, sobrevive a reanalizar, se deshace y vuelve con las versiones anteriores), la página «Tonalidad» de «Ajustes» con la tónica y el modo (y la entrada de menú «Ajustes de la tonalidad…»), y el cuadro de acordes con el grado del acorde actual, del siguiente y de la fila del compás (las etiquetas `{grade}` y `{next_grade}` de la plantilla), en pantalla y en el vídeo exportado.
+El camino completo de punta a punta, con la tonalidad puesta a mano: el campo opcional de la canción (se guarda, se reabre, sobrevive a reanalizar, se deshace y vuelve con las versiones anteriores), la página «Tonalidad» de «Ajustes» con la tónica y el modo y un enlace «Quitar la tonalidad» (que la fase 4 convierte en «Volver a la propuesta»), la entrada de menú «Ajustes de la tonalidad…», y el cuadro de acordes con el grado del acorde actual, del siguiente y de la fila del compás (las etiquetas `{grade}` y `{next_grade}` de la plantilla), en pantalla y en el vídeo exportado.
 
 ### Acceptance criteria
-- [ ] `Analysis.key` se guarda en el `.strum.json` y se vuelve a leer igual; un archivo sin el campo abre sin tonalidad; una tónica o un modo desconocidos se ignoran; el campo viaja con las versiones anteriores, y reanalizar el vídeo (con o sin conservar lo manual) lo conserva.
-- [ ] Deshacer y rehacer (⌘Z) restauran la tonalidad; cambiarla guarda la canción.
-- [ ] La información del cuadro de acordes lleva el grado del acorde actual, del siguiente y de los de la fila del compás con la tonalidad fijada, y va vacía sin tonalidad o sin grado; la plantilla los escribe con `{grade}` y `{next_grade}`.
-- [ ] Un acorde sin grado (sin nombre, `N.C.`, nombre que no se lee) no da error: su línea con solo `{grade}` no se escribe y se escribe el nombre.
-- [ ] La exportación con la superposición dibuja el mismo grado que la pantalla (el estado por fotograma lo calcula la misma función).
-- [ ] La página «Tonalidad» de «Ajustes» muestra la tónica y el modo vigentes, elegir otra los fija y repinta el cuadro al instante; la entrada «Ajustes de la tonalidad…» del menú Visualización abre la ventana en esa página; los menús siguen con atajos únicos y la ayuda no se rompe.
-- [ ] Al nombrar, renombrar o mover acordes, el grado del cuadro se actualiza al instante.
-- [ ] Con la ventana sin análisis la página no da errores (campos desactivados y una explicación).
+- [x] `Analysis.key` se guarda en el `.strum.json` y se vuelve a leer igual; un archivo sin el campo abre sin tonalidad; una tónica o un modo desconocidos se ignoran; el campo viaja con las versiones anteriores, y reanalizar el vídeo (con o sin conservar lo manual) lo conserva.
+- [x] Deshacer y rehacer (⌘Z) restauran la tonalidad; cambiarla guarda la canción.
+- [x] La información del cuadro de acordes lleva el grado del acorde actual, del siguiente y de los de la fila del compás con la tonalidad fijada, y va vacía sin tonalidad o sin grado; la plantilla los escribe con `{grade}` y `{next_grade}`.
+- [x] Un acorde sin grado (sin nombre, `N.C.`, nombre que no se lee) no da error: su línea con solo `{grade}` no se escribe y se escribe el nombre.
+- [x] La exportación con la superposición dibuja el mismo grado que la pantalla (el estado por fotograma lo calcula la misma función).
+- [x] La página «Tonalidad» de «Ajustes» muestra la tónica y el modo vigentes, elegir otra los fija y repinta el cuadro al instante, y «Quitar la tonalidad» (o la raya de la lista de tónicas) la quita; la entrada «Ajustes de la tonalidad…» del menú Visualización abre la ventana en esa página; los menús siguen con atajos únicos y la ayuda no se rompe.
+- [x] Al nombrar, renombrar o mover acordes, el grado del cuadro se actualiza al instante.
+- [x] Con la ventana sin análisis la página no da errores (campos desactivados y una explicación).
 
 ### Blocked by
 - Fases 1 y 2.

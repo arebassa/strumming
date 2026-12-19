@@ -33,8 +33,9 @@ GROUP_ROW, PAGE_ROW, SEPARATOR_ROW = 34, 34, 21
 class SettingsWindow(QDialog):
     pageChanged = Signal(str)
 
-    def __init__(self, overlay_pages, bar_combo: QComboBox, overlay_reset: QPushButton, click: QWidget, parent=None):
-        """`overlay_pages`: [(clave, título, widget)] de la superposición (uno por elemento); `click`: el diálogo del clic, que se muestra como página."""
+    def __init__(self, overlay_pages, bar_combo: QComboBox, overlay_reset: QPushButton, click: QWidget, key_page: QWidget, parent=None):
+        """`overlay_pages`: [(clave, título, widget)] de la superposición (uno por elemento); `click`: el diálogo del clic, que se muestra como página;
+        `key_page`: la página de la tonalidad de la canción."""
         super().__init__(parent)
         self.setWindowTitle("Ajustes")
         self.setStyleSheet(CSS)
@@ -56,6 +57,8 @@ class SettingsWindow(QDialog):
             lay.setContentsMargins(0, 0, 0, 0)               # que todo el contenido empiece en el mismo borde que el título de la página
         click.editor.layout().setSpacing(10); click.layout().setSpacing(20); click.lbl_sel.setIndent(0)
         self._page("clic", "Clic", click, indent=False, max_width=600)
+        self._page("tonalidad", "Tonalidad", key_page, indent=False, max_width=600,
+                   hint="Con la tonalidad, el cuadro de acordes puede escribir el grado de cada acorde: es la etiqueta {grade} de su plantilla.")
         bar = QWidget(); form = QGridLayout(bar); form.setContentsMargins(0, 0, 0, 0); form.setHorizontalSpacing(14); form.setVerticalSpacing(10)
         form.setColumnMinimumWidth(0, 170)
         title = QLabel("VISIBILIDAD"); title.setObjectName("sectionTitle"); title.setIndent(0); title.setContentsMargins(0, 12, 0, 0); form.addWidget(title, 0, 0, 1, 2)

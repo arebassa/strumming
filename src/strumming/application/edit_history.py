@@ -31,7 +31,8 @@ class EditHistory:
                 "start": a.start, "click": a.click.to_dict() if a.click else None,
                 "grid": (g.bpm, g.beats_per_bar, g.first_beat, g.subdivisions, g.anchored) if g else None,
                 "roi": tuple(a.roi) if a.roi else None, "av": a.av_offset, "warning": a.warning,
-                "sections": tuple((s.name, s.first, s.last, s.start, s.end) for s in ordered(a.sections))}
+                "sections": tuple((s.name, s.first, s.last, s.start, s.end) for s in ordered(a.sections)),
+                "key": a.key}
 
     @staticmethod
     def apply(a: Analysis, snap) -> None:
@@ -42,6 +43,7 @@ class EditHistory:
         a.grid = Grid(*snap["grid"]) if snap["grid"] else None
         a.roi, a.av_offset, a.warning = snap["roi"], snap["av"], snap["warning"]
         a.sections = [Section(*t) for t in snap.get("sections", ())]
+        a.key = snap.get("key")
 
     def reset(self, a: Optional[Analysis]) -> None:
         self.undo_stack.clear(); self.redo_stack.clear()

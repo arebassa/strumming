@@ -111,6 +111,7 @@ def build_menu(win) -> None:
     link(add(m, "Acordes sobre el vídeo", lambda *_: None, checkable=True), win.chk_chords_hud)
     link(add(m, "Avisar del acorde siguiente", lambda *_: None, checkable=True), win.chk_next)
     add(m, "Ajustes de la superposición…", win.open_overlay_settings)
+    add(m, "Ajustes de la tonalidad…", win.open_key_settings)
     m.addSeparator()
     link(add(m, "Vista cuantizada de los rasgueos", lambda *_: None, checkable=True), win.chk_quant)
     win.act_inspector = add(m, "Mostrar el panel de opciones", win._set_inspector, "Ctrl+Alt+P", checkable=True)
