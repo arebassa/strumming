@@ -13,5 +13,5 @@ Desglose propuesto a posteriori, a partir del PRD ya implementado.
 Las fases 2 y 3 son independientes entre sí. README actualizado (historia 32).
 
 Decisiones tomadas al implementar (no estaban en el PRD):
-- Los atajos de salto no actúan con el foco en un cuadro de texto, un campo numérico o un desplegable; los botones sí, porque no dependen del foco (se detectó con teclas reales).
+- Los atajos de salto no actúan con el foco en un cuadro de texto, un campo numérico o un desplegable; los botones sí, porque no dependen del foco (se detectó con teclas reales). Actualizado el 2026-12-19: el editor de la Letra (varias líneas) también cuenta, y ⇧←/⇧→ con el cursor en un texto lo seleccionan en vez de saltar (en el Mac las flechas llegan con la bandera de teclado numérico y Qt no las daba por del texto; ahora se comprueba con pulsaciones de teclas reales).
 - «Siguiente sin asignar» pierde el atajo en su texto y lo lleva en el tooltip.

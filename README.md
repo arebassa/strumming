@@ -22,7 +22,7 @@ venv/bin/pytest
 
 En el reproductor: espacio = reproducir, ←/→ = rasgueo anterior/siguiente, Mayús+arrastrar = bucle temporal (sin guardar; en la Práctica, `B` o «Marcar bucle» hacen uno que se guarda),
 `L` = quitar bucle, botón de repetición (junto al bucle, con tres puntos que marcan el modo) = sin repetir ↔ repetir todo el vídeo (pasa solo a «bucle» al elegir un tramo; un clic en «bucle» lo quita y vuelve al modo anterior), doble clic = añadir rasgueo, arrastrar una flecha = moverla, clic derecho = editar.
-⌥←/⌥→ saltan 1 s, ⇧←/⇧→ 5 s y ⌥⇧←/⌥⇧→ 0,5 s (los mismos saltos están como botones junto al play).
+⌥←/⌥→ saltan 1 s, ⇧←/⇧→ 5 s y ⌥⇧←/⌥⇧→ 0,5 s (los mismos saltos están como botones junto al play); con el cursor en un campo de texto (la letra, el nombre de un acorde…) esas flechas son del texto —⇧←/⇧→ seleccionan— y no mueven el vídeo.
 **⌘/** abre la lista completa de atajos.
 
 Línea de tiempo: la rueda del ratón (o dos dedos en el trackpad) o la barra de abajo la desplazan; Mayús+rueda hace zoom bajo el puntero.
