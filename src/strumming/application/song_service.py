@@ -27,7 +27,7 @@ class SongService:
     def integrate(self, new: Analysis, video: Path, current: Optional[Analysis], keep_manual: bool) -> Analysis:
         """Mezcla un análisis recién hecho con lo que el usuario ya tenía y lo guarda.
 
-        Reanalizar nunca toca los acordes, el inicio de la canción ni los ajustes del clic; con `keep_manual` conserva además
+        Reanalizar nunca toca los acordes, el inicio de la canción, la tonalidad fijada ni los ajustes del clic; con `keep_manual` conserva además
         los rasgueos corregidos a mano y la cuadrícula."""
         old = current or self.repository.load(video)
         if keep_manual:
@@ -38,6 +38,7 @@ class SongService:
             new.click = old.click
             new.sections = list(old.sections)
             new.lyrics = old.lyrics
+            new.key = old.key
         if new.start is not None and new.grid is not None:
             new.grid.first_beat, new.grid.anchored = new.start, True
         self.repository.save(new, video)

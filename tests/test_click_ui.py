@@ -167,7 +167,7 @@ def test_settings_window_has_two_tabs_and_follows_the_open_song(tmp_path):
     w = make_window(tmp_path); w.show()
     w.open_settings_window()
     win = w._settings_win
-    assert win.windowTitle() == "Ajustes" and [win.titles[k] for k in win.keys] == ["Metrónomo", "Acordes", "Velocidad", "Sección", "Clic", "Botonera sobre el vídeo"]
+    assert win.windowTitle() == "Ajustes" and [win.titles[k] for k in win.keys] == ["Metrónomo", "Acordes", "Velocidad", "Sección", "Clic", "Tonalidad", "Botonera sobre el vídeo"]
     assert not win.isModal() and not w._click_dlg.btn_close.isVisibleTo(win)   # un solo «Cerrar»
     win.show_tab("clic")
     assert w._click_dlg.has_grid

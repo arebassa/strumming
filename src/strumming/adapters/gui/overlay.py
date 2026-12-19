@@ -5,13 +5,14 @@ from dataclasses import dataclass, fields, replace
 from typing import Optional
 
 from ...domain.chord_reading import ChordInfo  # noqa: F401  (se reexporta: antes vivía aquí)
+from ...domain.chord_template import DEFAULT as DEFAULT_TEMPLATE, render, render_one, unknown_tags, unpaired_brackets
 from ...domain.video_zoom import WHOLE, Zoom, rubber_rect
 from PySide6.QtCore import QPointF, QRectF, QSettings, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen, QTransform
+from PySide6.QtGui import QColor, QCursor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen, QTransform
 from PySide6.QtMultimediaWidgets import QGraphicsVideoItem
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QColorDialog, QDialog, QFormLayout, QGraphicsItem, QGraphicsRectItem, QGraphicsScene,
-                               QComboBox, QGraphicsView, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSlider,
-                               QTabWidget, QVBoxLayout, QWidget, QFrame)
+                               QComboBox, QGraphicsView, QGridLayout, QHBoxLayout, QLabel, QPushButton, QPlainTextEdit, QSizePolicy, QSlider,
+                               QTabWidget, QToolTip, QVBoxLayout, QWidget, QFrame)
 
 ANCHORS = ["top-left", "top-center", "top-right",
            "middle-left", "middle-center", "middle-right",
@@ -49,6 +50,7 @@ class OverlayConfig:
     chord_flash: bool = True        # destello en cada cambio de acorde
     chord_next: bool = False        # mostrar el acorde siguiente y los pulsos que faltan
     chord_bar: bool = False         # mostrar todos los acordes del compás (el actual destacado) en vez de solo el actual
+    chord_template: str = DEFAULT_TEMPLATE      # el texto del cuadro, con {etiquetas}: la primera línea va grande y las demás pequeñas
     chord_color: str = "#b05cff"
     # aspecto propio de los acordes (el del metrónomo son size, opacity, margin, background y text_color)
     chord_size: int = 100
@@ -254,7 +256,7 @@ def paint_overlay(p: QPainter, video: QRectF, cfg: OverlayConfig, pos, beats: in
 
 
 def paint_chord_overlay(p: QPainter, video: QRectF, cfg: OverlayConfig, info: Optional[ChordInfo]) -> Optional[QRectF]:
-    """Destello de cambio y cuadro con el acorde actual (y el siguiente, si se pide)."""
+    """Destello de cambio y cuadro con el texto de la plantilla (por defecto, el acorde actual) y, si se pide, el siguiente."""
     if not cfg.chord_enabled or info is None:
         return None
     op = cfg.chord_opacity / 100
@@ -270,22 +272,27 @@ def paint_chord_overlay(p: QPainter, video: QRectF, cfg: OverlayConfig, info: Op
     big = QFont("Helvetica Neue"); big.setBold(True); big.setPixelSize(int(fs * 1.3))
     small = QFont("Helvetica Neue"); small.setBold(True); small.setPixelSize(max(8, int(fs * 0.62)))
     fb, fsm = QFontMetricsF(big), QFontMetricsF(small)
+    lines = render(cfg.chord_template, info.values())          # la primera línea va grande; las demás, pequeñas bajo ella
     nxt = f"→ {info.next_label}" + (f"  ·  en {info.next_in}" if info.next_in else "") if (cfg.chord_next and info.next_label) else ""
     row = info.bar if (cfg.chord_bar and info.bar and len(info.bar) > 1) else None     # con un solo acorde en el compás, se dibuja como siempre
     if row and any(st == "next" for _l, _a, _b, st in row):
         nxt = ""                                  # el siguiente ya está en la fila: no se repite debajo
+    small_lines = lines[1:] + ([nxt] if nxt else [])
+    small_w = max((fsm.horizontalAdvance(s) for s in small_lines), default=0)
     pad = fs * 0.45
     if row:
+        degrees = info.bar_degrees or [None] * len(row)
+        labels = [render_one(cfg.chord_template, {"current": lab, "grade": deg}) for (lab, _a, _b, _st), deg in zip(row, degrees)]
         mid = QFont("Helvetica Neue"); mid.setBold(True); mid.setPixelSize(max(8, int(fs * 0.95)))
         fm = QFontMetricsF(mid)
         inner, gap = fs * 0.28, fs * 0.5
-        widths = [(fb if st == "now" else fm).horizontalAdvance(lab) + (2 * inner if st == "now" else 0) for lab, _a, _b, st in row]
+        widths = [(fb if st == "now" else fm).horizontalAdvance(txt) + (2 * inner if st == "now" else 0) for txt, (_l, _a, _b, st) in zip(labels, row)]
         w_ = sum(widths) + gap * (len(row) - 1)
-        w_ = max(w_, fsm.horizontalAdvance(nxt) if nxt else 0) + 2 * pad
-        h_ = 2 * pad + fb.height() + 2 * inner + (fsm.height() + pad * 0.3 if nxt else 0)
+        w_ = max(w_, small_w) + 2 * pad
+        h_ = 2 * pad + fb.height() + 2 * inner + len(small_lines) * (fsm.height() + pad * 0.3)
     else:
-        w_ = max(fb.horizontalAdvance(info.label), fsm.horizontalAdvance(nxt) if nxt else 0) + 2 * pad
-        h_ = 2 * pad + fb.height() + (fsm.height() + pad * 0.3 if nxt else 0)
+        w_ = max(fb.horizontalAdvance(lines[0]), small_w) + 2 * pad
+        h_ = 2 * pad + fb.height() + len(small_lines) * (fsm.height() + pad * 0.3)
     box = place_box(video, cfg, "chord", w_, h_)
     if cfg.chord_background:
         p.setPen(Qt.NoPen); p.setBrush(_col("#000000", 0.55 * op))
@@ -296,22 +303,23 @@ def paint_chord_overlay(p: QPainter, video: QRectF, cfg: OverlayConfig, info: Op
     if row:                                       # todos los acordes del compás: el actual grande y en pastilla, los demás pequeños y atenuados
         total = sum(widths) + gap * (len(row) - 1)
         x, rh = box.x() + (box.width() - total) / 2, fb.height() + 2 * inner
-        for (lab, _a, _b, st), wd in zip(row, widths):
+        for ((_lab, _a, _b, st), txt), wd in zip(zip(row, labels), widths):
             r = QRectF(x, box.y() + pad, wd, rh)
             if st == "now":
                 p.setPen(Qt.NoPen); p.setBrush(_col(cfg.chord_color, 0.9 * op)); p.drawRoundedRect(r, fs * 0.3, fs * 0.3)
             p.setFont(big if st == "now" else mid)
             p.setPen(QPen(_col(cfg.chord_text_color, op * (1.0 if st == "now" else 0.5))))
-            p.drawText(r, Qt.AlignCenter, lab)
+            p.drawText(r, Qt.AlignCenter, txt)
             x += wd + gap
         y_next = box.y() + pad + rh + pad * 0.3
     else:
         p.setFont(big); p.setPen(QPen(_col(cfg.chord_text_color, op)))
-        p.drawText(QRectF(box.x(), box.y() + pad, box.width(), fb.height()), Qt.AlignCenter, info.label)
+        p.drawText(QRectF(box.x(), box.y() + pad, box.width(), fb.height()), Qt.AlignCenter, lines[0])
         y_next = box.y() + pad + fb.height() + pad * 0.3
-    if nxt:
+    for s in small_lines:                              # las demás líneas de la plantilla y, al final, el acorde siguiente
         p.setFont(small); p.setPen(QPen(_col(cfg.chord_text_color, op * 0.85)))
-        p.drawText(QRectF(box.x(), y_next, box.width(), fsm.height()), Qt.AlignCenter, nxt)
+        p.drawText(QRectF(box.x(), y_next, box.width(), fsm.height()), Qt.AlignCenter, s)
+        y_next += fsm.height() + pad * 0.3
     p.restore()
     return box
 
@@ -368,6 +376,7 @@ def paint_speed_overlay(p: QPainter, video: QRectF, cfg: OverlayConfig, info: Op
 from ...domain.grid import BeatPosition  # noqa: E402
 
 _SAMPLE_POS = BeatPosition(bar=1, beat=1, sub=0, k=0, since=99.0, phase=0.0)
+_SAMPLE_CHORD = ChordInfo(label="Am", since=99.0, degree="vi", next_label="F", next_degree="IV", next_in="2 pulsos")      # con todo lo que una plantilla puede pedir
 
 
 class OverlayBar(QWidget):
@@ -765,7 +774,7 @@ class VideoView(QGraphicsView):
             if boxes["metro"] is None and self.ghost_allowed("metro"):
                 boxes["metro"] = paint_overlay(painter, vr, ghost, _SAMPLE_POS, self.beats, self.subs)
             if boxes["chord"] is None and self.ghost_allowed("chord"):
-                boxes["chord"] = paint_chord_overlay(painter, vr, ghost, ChordInfo(label="Am", since=99.0))
+                boxes["chord"] = paint_chord_overlay(painter, vr, ghost, _SAMPLE_CHORD)
             if boxes["speed"] is None and self.ghost_allowed("speed"):
                 boxes["speed"] = paint_speed_overlay(painter, vr, ghost, SpeedInfo(0.6))
             if boxes["section"] is None and self.ghost_allowed("section"):
@@ -787,6 +796,12 @@ class VideoView(QGraphicsView):
         painter.restore()
 
 
+EXAMPLES = (("Nombre", DEFAULT_TEMPLATE), ("Nombre y grado", "{current}\n{grade}"), ("Solo el grado", "{grade}"),
+            ("Con el siguiente", "{current}[->{next}][ // {grade}]"))         # plantillas de un clic para la página de los acordes
+TEMPLATE_HELP = ("Etiquetas: {current} el acorde, {grade} su grado en la tonalidad, {next} el siguiente, {next_grade} su grado y {in} cuándo llega. "
+                 "Cada línea del texto es una línea del cuadro: la primera va grande y las demás pequeñas. "
+                 "Lo que va entre [corchetes] solo se escribe si todas sus etiquetas tienen valor. Un corchete de verdad: \\[ o \\].")
+
 ANCHOR_NAMES = ["Arriba a la izquierda", "Arriba al centro", "Arriba a la derecha", "Centro a la izquierda", "Centro",
                 "Centro a la derecha", "Abajo a la izquierda", "Abajo al centro", "Abajo a la derecha"]
 
@@ -806,6 +821,7 @@ class Element:
     details: tuple               # ((campo, texto), …) qué se ve
     prefix: str = ""             # prefijo de sus campos de aspecto: tamaño, opacidad, margen, fondo y color del texto
     extra_colors: tuple = ()     # ((campo, texto), …)
+    template: str = ""           # campo con el texto con {etiquetas} que se escribe en el cuadro ("" = este elemento no tiene plantilla)
 
 
 ELEMENTS = (
@@ -815,7 +831,7 @@ ELEMENTS = (
     Element("chords", "Acordes", "chord_enabled", "chord_anchor", "chord_x", "chord_y", "chord_flash",
             "Destello en cada cambio", "chord_color",
             (("chord_next", "Acorde siguiente y pulsos que faltan"),
-             ("chord_bar", "Todos los acordes del compás (el actual destacado)")), prefix="chord_"),
+             ("chord_bar", "Todos los acordes del compás (el actual destacado)")), prefix="chord_", template="chord_template"),
     Element("speed", "Velocidad", "speed_enabled", "speed_anchor", "speed_x", "speed_y", "", "", "",
             (("speed_always", "Mostrar también a velocidad normal (100 %)"),
              ("speed_pending", "Avisar de la velocidad pendiente de aplicar")),
@@ -840,6 +856,8 @@ class OverlayDialog(QDialog):
         self.colors: dict[str, QPushButton] = {}
         self.sliders: dict[str, QSlider] = {}           # tamaño, opacidad y margen de cada elemento, por campo
         self.lbl: dict[str, QLabel] = {}
+        self.templates: dict[str, QPlainTextEdit] = {}  # el texto con {etiquetas} de cada elemento que lo tiene, por campo
+        self.examples = self.template_help = self.template_warning = None
         self.chk_enabled = None                         # «mostrar el metrónomo» (campo enabled)
 
         def checkbox(field, text):
@@ -915,8 +933,22 @@ class OverlayDialog(QDialog):
                 block("Destello")
                 c = checkbox(el.flash, el.flash_text); self.chk[el.flash] = c
                 pair(c, color_button(el.flash_color))
-            if el.details or el.extra_colors:
+            if el.details or el.extra_colors or el.template:
                 block("Qué se ve")
+            if el.template:
+                wide(QLabel("Texto del cuadro"))
+                box = QPlainTextEdit(); box.setFixedHeight(66); box.setTabChangesFocus(True); box.setPlaceholderText(DEFAULT_TEMPLATE)
+                box.setStyleSheet("QPlainTextEdit{background:#17181b;color:#e3e5ea;border:1px solid #3a3c44;border-radius:5px;padding:4px 8px;}")
+                box.setToolTip("Por ejemplo: {current}[->{next}][ // {grade}]")
+                box.textChanged.connect(self._changed); self.templates[el.template] = box; wide(box)
+                self.template_help = QLabel(TEMPLATE_HELP); self.template_help.setObjectName("hint"); self.template_help.setWordWrap(True); wide(self.template_help)
+                self.template_warning = QLabel(); self.template_warning.setWordWrap(True); self.template_warning.setStyleSheet("color:#e5894a;")
+                self.template_warning.setVisible(False); wide(self.template_warning)
+                links = " · ".join(f'<a href="{i}" style="color:#7fb0ff">{name}</a>' for i, (name, _text) in enumerate(EXAMPLES))     # enlaces, no botones: sin cajas con borde
+                self.examples = QLabel("Ejemplos: " + links); self.examples.setWordWrap(True); self.examples.setTextFormat(Qt.RichText)
+                self.examples.linkActivated.connect(lambda href, f=el.template: self.templates[f].setPlainText(EXAMPLES[int(href)][1]))
+                self.examples.linkHovered.connect(lambda href: QToolTip.showText(QCursor.pos(), EXAMPLES[int(href)][1].replace("\n", "  ⏎  ")) if href else QToolTip.hideText())
+                wide(self.examples)
             for field, text in el.details:
                 c = checkbox(field, text); self.chk[field] = c; wide(c)
             for field, text in el.extra_colors:
@@ -972,12 +1004,15 @@ class OverlayDialog(QDialog):
 
     def _load_into_widgets(self):
         c = self.cfg
-        widgets = [*self.sliders.values(), *self._bool_widgets().values(), self.cmb_bar,
+        widgets = [*self.sliders.values(), *self._bool_widgets().values(), *self.templates.values(), self.cmb_bar,
                    *[b for g in self.groups.values() for b in g.buttons()]]
         for w in widgets:
             w.blockSignals(True)
         for n, w in self._bool_widgets().items():
             w.setChecked(getattr(c, n))
+        for n, w in self.templates.items():
+            if w.toPlainText() != getattr(c, n):                      # no se toca lo que se está escribiendo si ya es lo mismo (se perdería el cursor)
+                w.setPlainText(getattr(c, n))
         self.cmb_bar.setCurrentIndex(self.cmb_bar.findData(c.toolbar))
         for el in ELEMENTS:
             free = getattr(c, el.x) >= 0
@@ -986,7 +1021,21 @@ class OverlayDialog(QDialog):
             sl.setValue(getattr(c, field))
         for w in widgets:
             w.blockSignals(False)
-        self._labels(); self._paint_color_buttons()
+        self._labels(); self._paint_color_buttons(); self._warn_about_template()
+
+    def _warn_about_template(self):
+        """Avisa de lo que no se entiende en el texto del cuadro, etiquetas que no existen y corchetes sin pareja (una errata se vería tal cual sobre el vídeo)."""
+        if self.template_warning is None:
+            return
+        texts = [w.toPlainText() for w in self.templates.values()]
+        bad = [x for text in texts for x in unknown_tags(text)]
+        warnings = []
+        if bad:
+            warnings.append("No existe: " + ", ".join("{" + x + "}" for x in bad) + ". Se escribirá tal cual.")
+        if any(unpaired_brackets(text) for text in texts):
+            warnings.append("A un corchete le falta su pareja: se escribirá tal cual (un corchete de verdad se escribe \\[ o \\]).")
+        self.template_warning.setText("\n".join(warnings))
+        self.template_warning.setVisible(bool(warnings))
 
     def _show_anchor(self, el: Element, free: bool):
         """Marca la esquina del elemento (o ninguna si está en posición libre) y dice cuál es el caso."""
@@ -1021,7 +1070,9 @@ class OverlayDialog(QDialog):
         c.toolbar = self.cmb_bar.currentData() or c.toolbar
         for field, sl in self.sliders.items():
             setattr(c, field, sl.value())
-        self._labels()
+        for field, w in self.templates.items():
+            setattr(c, field, w.toPlainText())
+        self._labels(); self._warn_about_template()
         c.save()
         self.view.viewport().update(); self.view.refresh_bar()
 

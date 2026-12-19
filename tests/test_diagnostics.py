@@ -11,6 +11,7 @@ from strumming.adapters.gui import diagnostics
 from strumming.adapters.gui.main import MainWindow
 from strumming.domain.models import DOWN, SONORO, Analysis, Chord, Grid, Strum
 from strumming.domain.sections import Section
+from strumming.domain.tonality import Key
 
 
 def window(tmp_path, analysed=True):
@@ -43,6 +44,37 @@ def test_report_has_every_section_and_the_chord_offsets_against_the_beats(tmp_pa
     assert abs(ch[1]["desvío_al_pulso_ms"] - 100) < 1 and ch[1]["compás"] == 2           # 3,1 s: 0,1 s después del pulso de 3,0 s
     assert ch[0]["desvío_al_pulso_ms"] == 0 and isinstance(ch[0]["mover_izq"], bool)
     assert rep["análisis"]["datos"]["lyrics"] == "[G]hola"
+    w.close()
+
+
+def test_report_says_which_key_is_in_force_and_where_it_comes_from(tmp_path):
+    w = window(tmp_path)
+    a = w.analysis
+    a.chords = [Chord(1.0, "Am"), Chord(3.0, "G"), Chord(5.0, "F"), Chord(7.0, "E7"), Chord(9.0, "Am"), Chord(11.0, None)]
+    key = diagnostics.collect(w)["análisis"]["tonalidad"]
+    assert key["origen"] == "propuesta" and key["vigente"] == "A menor" and key["propuesta"] == "A menor" and key["fijada"] is None
+    assert key["grados"] == [["Am", "i"], ["G", "VII"], ["F", "VI"], ["E7", "V7"]]                # sin repetir, en orden y sin el tramo sin nombre
+    assert isinstance(key["también_encajan"], list)
+    a.key = Key("C", "ionian")                                                                    # la persona la fija: manda aunque la propuesta sea otra
+    key = diagnostics.collect(w)["análisis"]["tonalidad"]
+    assert (key["origen"], key["vigente"], key["fijada"], key["propuesta"]) == ("fijada", "C mayor", "C mayor", "A menor")
+    assert key["grados"] == [["Am", "vi"], ["G", "V"], ["F", "IV"], ["E7", "III7"]]
+    w.close()
+
+
+def test_report_without_any_key_says_none_and_lists_the_chords_without_grades(tmp_path):
+    w = window(tmp_path)
+    w.analysis.chords = [Chord(1.0, "G"), Chord(3.0, None)]                                       # un solo acorde con nombre: no hay propuesta
+    key = diagnostics.collect(w)["análisis"]["tonalidad"]
+    assert key == {"vigente": None, "origen": "ninguna", "fijada": None, "propuesta": None, "también_encajan": [], "grados": [["G", None]]}
+    w.close()
+
+
+def test_report_lists_the_near_ties_of_the_proposal(tmp_path):
+    w = window(tmp_path)
+    w.analysis.chords = [Chord(1.0, "C"), Chord(3.0, "G"), Chord(5.0, "C"), Chord(7.0, "G"), Chord(9.0, None)]          # C–G–C–G, dos segundos cada uno
+    key = diagnostics.collect(w)["análisis"]["tonalidad"]
+    assert key["vigente"] == "C mayor" and key["también_encajan"] == ["G mayor", "C lidio", "G mixolidio"]
     w.close()
 
 

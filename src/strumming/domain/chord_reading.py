@@ -8,6 +8,8 @@ from typing import Optional
 from . import chords as chordlib
 from .gridtime import GridTime
 from .models import Analysis
+from .song_key import effective_key
+from .tonality import degree
 
 
 @dataclass
@@ -20,6 +22,13 @@ class ChordInfo:
     bar: Optional[list] = None      # acordes del compás: [(etiqueta, inicio 0..1, fin 0..1, "past"|"now"|"next")]
     bar_progress: float = 0.0       # 0..1: por dónde va el compás
     bar_beats: int = 4
+    degree: Optional[str] = None    # grado del acorde actual en la tonalidad ("vi"); None si no hay tonalidad o el acorde no tiene grado
+    next_degree: Optional[str] = None
+    bar_degrees: Optional[list] = None    # los grados de los acordes de `bar`, en el mismo orden (None donde no hay)
+
+    def values(self) -> dict:
+        """Lo que vale cada etiqueta de la plantilla del cuadro de acordes (`domain/chord_template`); None = sin valor."""
+        return {"current": self.label, "grade": self.degree, "next": self.next_label, "next_grade": self.next_degree, "in": self.next_in}
 
 
 def song_start(a: Optional[Analysis]) -> float:
@@ -54,6 +63,11 @@ def chord_info(a: Optional[Analysis], gt: GridTime, t: float) -> Optional[ChordI
     sg = chordlib.segment_at(a.chords, a.duration, t, a.start)
     if sg is None:
         return ChordInfo(label=chordlib.NC, since=1e9)
+    key = effective_key(a)
+
+    def grade(label: str) -> Optional[str]:
+        return degree(label, key) if key is not None else None
+
     nx = chordlib.next_segment(a.chords, a.duration, t, a.start)
     n_in = None
     if nx is not None:
@@ -64,9 +78,11 @@ def chord_info(a: Optional[Analysis], gt: GridTime, t: float) -> Optional[ChordI
             n_in = f"{beats} {'pulso' if beats == 1 else 'pulsos'}"
         else:
             n_in = f"{nx.start - t:.1f} s".replace(".", ",")
-    info = ChordInfo(label=sg.label, since=t - sg.start, next_label=nx.label if nx else None, next_in=n_in, changed=True)
+    info = ChordInfo(label=sg.label, since=t - sg.start, next_label=nx.label if nx else None, next_in=n_in, changed=True,
+                     degree=grade(sg.label), next_degree=grade(nx.label) if nx else None)
     r = bar_chords(a, gt, t, sg)
     if r is not None:
         info.bar, info.bar_progress = r
         info.bar_beats = a.grid.beats_per_bar
+        info.bar_degrees = [grade(row[0]) for row in info.bar]
     return info

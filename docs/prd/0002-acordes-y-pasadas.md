@@ -90,7 +90,7 @@ Dos cosas que se apoyan entre sí:
 
 - Detectar los acordes automáticamente desde el audio.
 - Diagramas de acorde, tablaturas o digitaciones.
-- Transposición, cejilla o cambio de tonalidad de los nombres.
+- Transposición, cejilla o cambio de tonalidad de los nombres. (Definir la tonalidad y ver los grados llegó con el PRD 0019; transponer sigue fuera.)
 - Exportar a otros formatos (PDF, ChordPro, MIDI).
 - Pasadas guiadas que recorran los tramos sin nombre automáticamente (existe solo el salto manual al siguiente sin nombre).
 - Distinguir tipos de marca (inicio, fin, cambio): solo hay cambios; el fin se expresa con un tramo `N.C.`.

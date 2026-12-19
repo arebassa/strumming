@@ -6,6 +6,7 @@ from typing import Optional
 
 from .click import ClickSettings
 from .sections import Section, ordered
+from .tonality import Key
 
 SONORO = "sonoro"
 FANTASMA = "fantasma"
@@ -67,6 +68,7 @@ class Analysis:
     click: Optional[ClickSettings] = None  # ajustes del clic de esta canción (None = usa la preferencia global)
     sections: list[Section] = field(default_factory=list)  # secciones con nombre (intervalos de compases)
     lyrics: str = ""  # letra de la canción: texto libre en ChordPro (panel «Letra»)
+    key: Optional[Key] = None  # tonalidad que la persona fijó (None = la que proponga la app; la propuesta no se guarda)
 
     @property
     def analyzed(self) -> bool:
@@ -87,6 +89,7 @@ class Analysis:
             "click": self.click.to_dict() if self.click else None,
             "sections": [s.to_dict() for s in ordered(self.sections)],
             "lyrics": self.lyrics,
+            "key": self.key.to_dict() if self.key else None,
         }
 
     @staticmethod
@@ -103,4 +106,5 @@ class Analysis:
             av_offset=d.get("av_offset", 0.0), warning=d.get("warning"),
             chords=[Chord(**c) for c in d.get("chords", [])], start=start,
             click=ClickSettings.from_dict(d["click"]) if d.get("click") else None,
-            sections=[Section.from_dict(s) for s in d.get("sections", [])], lyrics=d.get("lyrics") or "")
+            sections=[Section.from_dict(s) for s in d.get("sections", [])], lyrics=d.get("lyrics") or "",
+            key=Key.from_dict(d.get("key")))

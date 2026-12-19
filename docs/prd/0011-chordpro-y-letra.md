@@ -88,7 +88,7 @@ exactamente ese texto, con vista previa, «Copiar» y «Guardar como .cho».
 - Colocar los acordes sobre las sílabas automáticamente (reparto por tiempo): se descartó por poco fiable; el usuario escribe la letra entre los acordes.
 - Letra sincronizada con el vídeo, karaoke, o letra por sección guardada aparte.
 - Validar o interpretar el ChordPro, importarlo, o rellenar las secciones sin letra con su rejilla automáticamente.
-- Grados (Nashville), tonalidad (`{key}`) y detección de acordes: funcionalidades posteriores.
+- Grados (Nashville), tonalidad (`{key}`) y detección de acordes: funcionalidades posteriores. (El PRD 0019 añade los grados con números romanos y la tonalidad de la canción; el `{key}` de ChordPro y la detección de acordes siguen fuera.)
 - Una letra en la capa del vídeo exportado.
 
 ## Further Notes

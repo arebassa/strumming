@@ -39,6 +39,7 @@ from ...domain.grid import (bar_at, bar_pattern, bar_spans, dominant_pattern,
                     format_pattern, pattern_symbol, quantize, slot_label)
 from ...domain import click as clickmod
 from ...domain.click import ClickSettings
+from ...domain.song_key import chord_grades, proposal as key_proposal
 from ...domain.models import DOWN, UP, Analysis, Chord, Grid, Strum
 from ...application.edit_history import EditHistory
 from ...application.slow_video import SlowVideo
@@ -56,6 +57,7 @@ from .loop_mode_panel import LoopModePanel
 from .tasks import TaskProgress
 from .export_controller import ExportController
 from .settings_window import SettingsWindow
+from .key_page import KeyPage
 from .overlay import OverlayConfig, OverlayDialog, SpeedInfo, VideoView, speed_pct
 from .shortcuts import ShortcutsDialog, tip_with_key
 from .tables import RowItem, RowTable, SegTable
@@ -136,6 +138,7 @@ class MainWindow(QMainWindow):
         self.player.setVideoOutput(self.vv.video_item)
         self._overlay_dlg = None
         self._click_dlg = None
+        self._key_page: Optional[KeyPage] = None
         self._settings_win = None
         self.vv.doubleClicked.connect(self._video_double_click)
         self.vv.clicked.connect(self._video_click)
@@ -610,6 +613,7 @@ class MainWindow(QMainWindow):
         self._refresh_segments()
         self._update_start_flag()
         self._update_overlay()
+        self._sync_key_page()                                       # la tonalidad que propone la app sale de los acordes con nombre
         if save:
             self._save(label)
     def _song_start(self) -> float:
@@ -905,10 +909,19 @@ class MainWindow(QMainWindow):
             d.previewRequested.connect(self._play_sound)
             d.resetRequested.connect(lambda: (self._click_reset(), self._sync_click_tab()))
             d.defaultRequested.connect(self._click_make_default)
-            self._settings_win = SettingsWindow(overlay_pages, bar_combo, overlay_reset, d, self)
+            self._key_page = KeyPage()
+            self._key_page.keyChosen.connect(self._key_chosen)
+            self._settings_win = SettingsWindow(overlay_pages, bar_combo, overlay_reset, d, self._key_page, self)
             self._settings_win.finished.connect(lambda _: self.chk_overlay.setChecked(self.overlay_cfg.enabled))
-            self._settings_win.pageChanged.connect(lambda k: self._sync_click_tab() if k == "clic" else None)
+            self._settings_win.pageChanged.connect(self._settings_page_changed)
         return self._settings_win
+
+    def _settings_page_changed(self, key: str) -> None:
+        """Las páginas que enseñan lo de la canción abierta se ponen al día al abrirlas."""
+        if key == "clic":
+            self._sync_click_tab()
+        elif key == "tonalidad":
+            self._sync_key_page()
 
     def _sync_click_tab(self) -> None:
         """Los ajustes del clic son de la canción abierta: la pestaña se pone al día al abrirla y al cambiar de canción."""
@@ -916,9 +929,16 @@ class MainWindow(QMainWindow):
             a = self.analysis
             self._click_dlg.set_settings(self._click_settings() or ClickSettings.default(), has_grid=bool(a and a.grid))
 
+    def _sync_key_page(self) -> None:
+        """La página «Tonalidad» enseña la de la canción abierta, la que fijó la persona, la que propone la app y los acordes con su grado: se pone al día
+        al abrirla, al cambiar de canción, al elegir otra tonalidad, al deshacer o rehacer y al cambiar los acordes (de los que sale todo)."""
+        if self._key_page is not None:
+            a = self.analysis
+            self._key_page.set_state(a is not None, a.key if a is not None else None, key_proposal(a), chord_grades(a))
+
     def open_settings_window(self, tab: str = "superposicion") -> None:
         win = self._ensure_settings_window()
-        self._sync_click_tab()
+        self._sync_click_tab(); self._sync_key_page()
         win.show_tab(tab)
         win.show(); win.raise_()
 
@@ -928,7 +948,7 @@ class MainWindow(QMainWindow):
     def open_overlay_settings_modal(self):
         """Los mismos ajustes, pero esperando a que se cierren: para abrirlos desde el diálogo de exportar, que es modal y bloquearía una ventana normal."""
         win = self._ensure_settings_window()
-        self._sync_click_tab(); win.show_tab("superposicion")
+        self._sync_click_tab(); self._sync_key_page(); win.show_tab("superposicion")
         win.hide()
         win.exec()
 
@@ -965,6 +985,21 @@ class MainWindow(QMainWindow):
 
     def open_click_settings(self):
         self.open_settings_window("clic")
+
+    def open_key_settings(self):
+        self.open_settings_window("tonalidad")
+
+    def _key_chosen(self, key) -> None:
+        """La persona eligió la tonalidad de la canción (o la quitó): se guarda en ella y el cuadro de acordes se repinta con los grados."""
+        a = self.analysis
+        if a is None:
+            return
+        if key != a.key:
+            a.key = key
+            diagnostics.LOG.add("acción", f"tonalidad: {key.label() if key else 'la de la propuesta'}")
+            self._update_overlay()
+            self._save("cambiar la tonalidad")
+        self._sync_key_page()                                       # también si no cambió nada: la página vuelve a enseñar lo que hay
 
     def _click_edited(self, s: ClickSettings):
         if self.analysis is None:
@@ -1262,6 +1297,7 @@ class MainWindow(QMainWindow):
         bootstrap.services().songs.complete_grid(a, self.video)
         if self._settings_win is not None and self._settings_win.isVisible():
             self._sync_click_tab()                                  # otra canción: la pestaña del clic enseña la suya
+        self._sync_key_page()                                       # y la de la tonalidad, también tras deshacer o rehacer
         self._load_grid_widgets()
         self.timeline.set_data(a.duration, a.strums, a.grid)
         self.timeline.set_chords(a.chords)

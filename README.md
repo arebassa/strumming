@@ -157,6 +157,43 @@ cualquier otro punto del vídeo los clics y dobles clics funcionan como siempre.
 - En **Ajustes…**, elegir una de las 9 posiciones (o la esquina con ⌖) descarta la posición libre; el selector de los acordes
   muestra «Libre (arrastrada)» mientras la tienen.
 
+## El texto del cuadro de acordes (la plantilla)
+
+Lo que se escribe en el cuadro de acordes sobre el vídeo lo dice una **plantilla**: en **Ajustes → Acordes → «Texto del cuadro»** se escribe el texto que se quiere ver, con
+**etiquetas entre llaves** que la app cambia por lo que vale en cada momento. Por ejemplo, `{current}->{next} // {grade}` se escribe «Am->F // vi».
+
+| Etiqueta | Qué se escribe |
+|---|---|
+| `{current}` | el acorde de ahora |
+| `{grade}` | su grado en la tonalidad (ver «Tonalidad y grados») |
+| `{next}` | el acorde siguiente |
+| `{next_grade}` | el grado del siguiente |
+| `{in}` | cuándo llega el siguiente («2 pulsos», «1,3 s») |
+
+- Cada **línea** de la plantilla es una línea del cuadro: la primera va grande y las demás, pequeñas y debajo.
+- Una línea cuyas etiquetas no tienen ningún valor no se escribe (así `→ {next}` no sale en el último acorde); una etiqueta sin valor en una línea que sí lo tiene se escribe vacía. Las mayúsculas dan igual (`{Current}`); una etiqueta que no existe se deja tal cual y la página avisa de ella.
+- Lo que va entre **[corchetes]** es una **parte opcional**: solo se escribe si todas las etiquetas que lleva dentro tienen valor. `{current}[->{next}][ // {grade}]` se escribe «Am->F // vi» y, en el último acorde (sin siguiente), «Am // vi» en vez de «Am-> // vi»; sin tonalidad, «Am->F». Pon los espacios dentro de los corchetes. Puede haber partes seguidas y unas dentro de otras (`[ → {next}[ ({next_grade})]]`: cada corchete mira solo sus etiquetas). Para un corchete de verdad, `\[` y `\]` (y `\\` para una barra); uno al que le falta su pareja se escribe tal cual y la página avisa. Los corchetes no cruzan líneas.
+- La plantilla de entrada es `{current}`: el cuadro de siempre. Bajo la caja hay ejemplos de un clic: **Nombre**, **Nombre y grado**, **Solo el grado** y **Con el siguiente**.
+- La fila con los acordes del compás usa la primera línea de la plantilla con los valores de cada acorde.
+- Es un ajuste de la superposición (el mismo para todas las canciones) y el vídeo exportado dibuja exactamente lo mismo que la pantalla.
+
+## Tonalidad y grados
+
+Cada canción tiene una **tonalidad**: una tónica y uno de los siete modos (mayor, dórico, frigio, lidio, mixolidio, menor y locrio). Con ella, la app dice el **grado** de cada acorde en
+números romanos: mayúscula si es mayor y minúscula si es menor (`I`, `vi`, `V7`, `vii°`), con ♭ o ♯ delante cuando su raíz no es de la escala (`♭VII`). Los grados se cuentan con la escala
+del propio modo: en La menor, Am es `i`, Dm es `iv` y G7 es `VII7`. El grado sale en el cuadro de acordes con la etiqueta `{grade}` de la plantilla.
+
+- **La app la propone** a partir de los acordes que has nombrado (no del audio) en cuanto hay al menos dos acordes distintos con nombre, y la recalcula sola al nombrar, renombrar, mover o deshacer.
+  Es una heurística: puntúa las 84 combinaciones de tónica y modo según cuánto de cada acorde cae en la escala (contando lo que dura), cuánto se está en el acorde de tónica y si la canción empieza
+  y acaba en él. Cuando varias casi empatan (las mismas notas con otra tónica, como Do mayor y La menor) lo dice: «También encajan: …».
+- **La corriges** en **Ajustes → Tonalidad** (o Visualización → «Ajustes de la tonalidad…»): eligiendo la tónica y el modo, pulsando una de las que «también encajan» o dando por buena la propuesta con
+  «Fijar …». Lo que fijas **no lo cambia la app** aunque después cambies los acordes: se guarda con la canción (en su `.strum.json`), se deshace con ⌘Z y se conserva al reanalizar el vídeo.
+  «Volver a la propuesta» (o «Quitar la tonalidad», si no hay nada que proponer) la deja otra vez en manos de la app. La propuesta en sí no se guarda: se calcula al abrir la canción.
+- **Para comprobar si cuadra**, la página lista los **acordes de la canción** con su grado (cada uno una vez, en el orden en que aparecen, con un guion si no tiene grado): un ♭ o una mayúscula inesperados
+  delatan una tonalidad mal puesta.
+- Sin tonalidad (ninguna fijada y menos de dos acordes distintos con nombre) no hay grados: `{grade}` y `{next_grade}` se quedan vacías.
+- «Ayuda → Exportar información de depuración…» incluye la tonalidad vigente, de dónde sale (propuesta o fijada), lo que propone la app y los grados de cada acorde.
+
 ## Zoom del vídeo
 
 Para ver de cerca la mano derecha o el mástil: eliges una zona y esa zona pasa a llenar el área del vídeo.

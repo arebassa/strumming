@@ -142,6 +142,7 @@ def _analysis(win) -> dict:
     if a is None:
         return {"hay_análisis": False}
     from ...domain import chords as cl
+    from ...domain import song_key
     gt = win.timeline.gt
     bt = gt.beat_times()
     chords = []
@@ -156,7 +157,15 @@ def _analysis(win) -> dict:
                 row[f"mover_{name}"] = cl.shift_by_beats(cs, i, d, False, bt, a.duration) is not None
         chords.append(row)
     return {"hay_análisis": True, "datos": a.to_dict(), "pulsos": None if bt is None else {"cantidad": len(bt), "primeros": [round(float(x), 4) for x in bt[:12]]},
-            "acordes_respecto_a_los_pulsos": chords}
+            "tonalidad": _key(a, song_key), "acordes_respecto_a_los_pulsos": chords}
+
+
+def _key(a, song_key) -> dict:
+    """La tonalidad con la que se calculan los grados: la vigente, de dónde sale, la fijada, lo que propone la app y los grados de cada acorde."""
+    key, proposal = song_key.effective_key(a), song_key.proposal(a)
+    return {"vigente": key.label() if key else None, "origen": song_key.origin(a), "fijada": a.key.label() if a.key else None,
+            "propuesta": proposal.key.label() if proposal else None, "también_encajan": [k.label() for k in proposal.also_fit] if proposal else [],
+            "grados": [list(pair) for pair in song_key.chord_grades(a)]}
 
 
 def _cuts(win) -> dict:
