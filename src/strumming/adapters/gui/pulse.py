@@ -6,21 +6,53 @@ from __future__ import annotations
 
 import json
 import math
+from datetime import datetime
+from pathlib import Path
 from typing import Optional
 
 from PySide6.QtCore import QObject, QTimer
+from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from ... import bootstrap
-from ...application.errors import AudioError
+from ...application.errors import AudioError, TakeSaveError
 from ...application.pulse_session import SILENCE_HINT_S, PulseSession
+from ...application.takes import build_take, save_take
 from ...domain.click import ClickSettings
 from ...domain.metronome import FAST_SLOT_S, Meter, MetronomeLine, Plan, Segment, clamp_bpm
-from ...domain.pulse import KINDS, Objective, gap_table, live_stats
+from ...domain.pulse import KINDS, Objective, gap_table, live_stats, summarize
+from ...domain.take import Span as _Span, Take, discard_reason, fmt_clock, summary_text
 from .click_dialog import ClickDialog, sub_name
 
 TICK_MS = 33                       # la ventana lee el estado ~30 veces por segundo
 SKIP_MARGIN_S = 0.3                # «Saltar escalón» y «Reiniciar» actúan en el primer compás que empieza al menos tanto después de lo ya entregado a la tarjeta
-LOCK_TIP = "Está sonando el metrónomo del modo Pulso: páralo antes (barra espaciadora)."
+LOCK_TIP = "Hay una toma en marcha en el modo Pulso: párala antes con la barra espaciadora."
+PENDING_TIP = "La toma anterior no se ha guardado: guárdala en otra carpeta o descártala (sección «Tomas»)."
+TAKE_RUNNING = "Toma en curso · se guardará sola al parar, en la carpeta de tomas."
+TAKE_RUNNING_ASK = "Toma en curso · al parar se te preguntará dónde guardar las tomas."
+TAKE_HINT = "La línea de la toma irá creciendo aquí mientras tocas: cada rasgueo, su tendencia y el escalón del plan."
+
+
+def default_folder() -> str:
+    """La carpeta de tomas que se propone la primera vez."""
+    return str(Path.home() / "Documents" / "Strumming" / "Tomas")
+
+
+def ask_folder(parent, default: str, choose) -> Optional[str]:
+    """El diálogo de la primera vez: usar la carpeta propuesta, elegir otra (con `choose(carpeta_de_partida)`) o dejarlo para luego (None)."""
+    box = QMessageBox(parent)
+    box.setWindowTitle("Strumming"); box.setIcon(QMessageBox.Question)
+    box.setText("¿Dónde guardo tus tomas?")
+    box.setInformativeText(f"Cada toma se guarda con su audio y su análisis. Te propongo esta carpeta (se crea si no existe):\n{default}")
+    use = box.addButton("Usar esa carpeta", QMessageBox.AcceptRole)
+    other = box.addButton("Elegir otra…", QMessageBox.ActionRole)
+    box.addButton("Ahora no", QMessageBox.RejectRole)
+    box.exec()
+    if box.clickedButton() is use:
+        return default
+    if box.clickedButton() is other:
+        return choose(str(Path.home() / "Documents"))
+    return None
+
 NO_CARDS = "No hay ninguna tarjeta de audio con entrada y salida conectada. Conecta la tuya y pulsa «Buscar tarjetas»."
 PICK_CARD = "Elige la tarjeta de audio a la que has conectado la guitarra (sección «Tarjeta de audio»)."
 TOO_FAST = "A este tempo los huecos duran menos de 60 ms: no se pueden distinguir los ataques, y la medida no es fiable."
@@ -39,7 +71,13 @@ class PulseController(QObject):
         self.win = win
         self.metro, self.screen, self.transport = win.pulse_metronome, win.pulse_screen, win.pulse_transport
         self.plan_panel, self.card_panel, self.objective_panel = win.pulse_plan, win.pulse_card, win.pulse_objective
+        self.takes_panel = win.pulse_takes
         self._shown = -1                                # cuántos rasgueos reflejan la franja y los huecos ahora
+        self._line_shown = (-1, -1)                     # (rasgueos, medio segundo) que refleja la línea de la toma ahora
+        self.last_take: Optional[Take] = None           # la última toma que acabó (esté guardada o no)
+        self._unsaved: Optional[tuple] = None           # (toma, audio) de una toma que no se pudo guardar y espera otra carpeta
+        self._take_note = ""                            # algo que contar de cómo acabó la toma en marcha (la tarjeta se fue…)
+        self._closing = False                           # se está cerrando la ventana: la toma en marcha se guarda sin preguntar nada
         self.entered = False                            # el modo Pulso está elegido
         self.cards: dict = {}                           # las tarjetas con entrada y salida que hay ahora, por nombre
         self.problem = ""                               # por qué no se puede empezar ("" = se puede)
@@ -64,6 +102,9 @@ class PulseController(QObject):
         pp.planChanged.connect(self._plan_edited); pp.startRamp.connect(self._ramp_clicked); pp.skipStep.connect(self.skip)
         pp.restartRamp.connect(self.restart)
         self.objective_panel.objectiveChanged.connect(self._objective_edited)
+        tp = self.takes_panel
+        tp.changeFolderRequested.connect(self._change_folder); tp.saveElsewhereRequested.connect(self._save_elsewhere)
+        tp.discardRequested.connect(self._discard_unsaved)
         self.screen.set_view(str(win.settings.value("pulso/view", "franja")))
         self.screen.viewChanged.connect(self._view_changed)
         cp = self.card_panel
@@ -71,6 +112,7 @@ class PulseController(QObject):
         cp.correctionChanged.connect(self._correction_edited); cp.refreshRequested.connect(self.refresh_cards)
         self.transport.toggleRequested.connect(self.toggle)
         self._show_idle()
+        self._show_last_take()
 
     # ------------------------------------------------------------------ lo que la ventana y las pruebas consultan
     @property
@@ -103,6 +145,12 @@ class PulseController(QObject):
 
     def _audio(self):
         return bootstrap.services().duplex
+
+    def _takes(self):
+        return bootstrap.services().takes
+
+    def _now(self) -> datetime:
+        return datetime.now()
 
     def _say(self, text: str) -> None:
         self.win.status.setText(text)
@@ -164,7 +212,8 @@ class PulseController(QObject):
         return [acts[n] for n in names]
 
     def shutdown(self) -> None:
-        """Al cerrar la ventana: se para lo que suene y se suelta la tarjeta."""
+        """Al cerrar la ventana: se para lo que suene (la toma se guarda, sin preguntar nada) y se suelta la tarjeta."""
+        self._closing = True
         self.stop()
         self.timer.stop()
         self.close_session()
@@ -183,19 +232,23 @@ class PulseController(QObject):
         """Empieza a sonar el metrónomo (cuenta atrás incluida), a tempo fijo o con el plan de subida. False si no se pudo."""
         if self.running:
             return True
-        if self.problem or self.session is None:
-            self._say(self.problem or PICK_CARD)                         # el botón explica por qué no, y la barra de estado también
+        if self.problem or self.session is None or self._unsaved is not None:
+            self._say(self.problem or (PENDING_TIP if self._unsaved is not None else PICK_CARD))     # el botón explica por qué no, y la barra de estado también
             return False
         session = self.session
         self._run_plan, self._fixed_bpm, self.ramp = self.plan, self.bpm, ramp
         self._pending_c, self._pending = None, 0
-        self._shown = -1
+        self._shown, self._take_note, self.last_take = -1, "", None
+        self._line_shown = (-1, -1)
         segments = self._run_plan.segments() if ramp else [Segment(self.bpm)]
         session.start(MetronomeLine(self.meter, segments, self.count_in), self.click_settings())
         self.metro.set_locked(True, "Mientras suena no se puede cambiar: para antes con la barra espaciadora")
         self.card_panel.set_locked(True)
         self.objective_panel.set_locked(True)
         self._refresh_live()                                            # lo de la toma anterior se limpia
+        self._refresh_take(0.0, [], line=session.line)
+        self.takes_panel.set_status("")
+        self.screen.set_take_text(TAKE_RUNNING if self._folder() else TAKE_RUNNING_ASK)
         self.plan_panel.set_running(True, ramp)
         self.transport.set_running(True)
         self.apply_lock()
@@ -206,7 +259,8 @@ class PulseController(QObject):
     def stop(self) -> None:
         if not self.running:
             return
-        self.session.stop()
+        ramp = self.ramp
+        run = self.session.stop()
         self.ramp = False
         self.metro.set_locked(False)
         self.metro.set_bpm_silently(self._fixed_bpm)                    # el campo vuelve a su tempo fijo (mientras corría el plan enseñaba el escalón)
@@ -216,6 +270,7 @@ class PulseController(QObject):
         self.transport.set_running(False)
         self.apply_lock()
         self._show_idle()
+        self._finish_take(run, ramp)
 
     def _ramp_clicked(self) -> None:
         self.stop() if self.running else self.start(ramp=True)
@@ -337,6 +392,9 @@ class PulseController(QObject):
         hits = s.hits
         if len(hits) != self._shown or self.screen.view() == "huecos":
             self._refresh_live(hits, -1 if counting else k)
+        now = max(0.0, heard - line.lead)
+        if (len(hits), int(now * 2)) != self._line_shown:                          # la línea de la toma: cuando hay un rasgueo nuevo o cada medio segundo
+            self._refresh_take(now, hits, line=line)
         self.transport.set_time(heard - line.lead)
         self.transport.set_bpm(bpm)
         bar = line.bar_in_segment(k)
@@ -352,6 +410,122 @@ class PulseController(QObject):
             text = "Cuenta atrás" if counting else f"Compás {bar}"
         self.screen.set_state(TOO_FAST if s.too_fast else text)
         self.transport.set_status(text)
+
+    # ------------------------------------------------------------------ la toma
+    def _apply_start_state(self) -> None:
+        """El botón de empezar y el del plan: activos si hay tarjeta y no queda una toma sin guardar (si no, con el motivo en su ayuda)."""
+        reason = self.problem or (PENDING_TIP if self._unsaved is not None else "")
+        self.transport.set_start_enabled(not reason, reason)
+        self.plan_panel.set_start_enabled(not reason, reason)
+
+    def _refresh_take(self, now: float, hits, line=None) -> None:
+        """La línea de la toma con lo tocado hasta `now` s (mientras suena)."""
+        obj = self.objective
+        spans = [_Span(s["step"], s["bpm"], s["start"], s["end"], s["bars"]) for s in line.spans(now)] if line is not None else []
+        self.screen.set_take(hits, obj, spans, now, True, summary_text(now, summarize(hits, obj)))
+        self._line_shown = (len(hits), int(now * 2))
+
+    def _show_last_take(self) -> None:
+        """La línea de la última toma que acabó (medida con el objetivo de ahora) o, si no hay, su ayuda."""
+        take, obj = self.last_take, self.objective
+        if take is None:
+            self.screen.set_take((), obj, (), 0.0, False, TAKE_HINT)
+            return
+        self.screen.set_take(take.hits, obj, take.spans, take.duration, False, summary_text(take.duration, summarize(take.hits, obj)))
+
+    def _finish_take(self, run, ramp: bool) -> None:
+        """Al parar: se arma la toma y se guarda sola; si dura menos de 10 s o no tiene ningún rasgueo se descarta y se dice."""
+        if run is None or run.track is None:
+            return
+        take = build_take(self.session, run, self.objective, self._run_plan if ramp else None, self._now(), self._take_note)
+        self._take_note = ""
+        self.last_take = take
+        self._show_last_take()
+        writer = run.track.audio
+        reason = discard_reason(take.duration, len(take.hits))
+        if reason:
+            self._takes().discard(writer)
+            self._take_result(reason + (" " + take.note if take.note else ""))
+            return
+        self._save(take, writer)
+
+    def _save(self, take: Take, writer, folder: str = "") -> bool:
+        """Guarda la toma en la carpeta de tomas (la primera vez se pregunta cuál). Si no se puede, la toma espera y se ofrece otra carpeta."""
+        folder = folder or self._folder()
+        if not folder:
+            if self._closing:
+                folder = default_folder()                                          # cerrando la ventana no se pregunta: esta vez va a la carpeta propuesta
+            else:
+                folder = self._ask_folder() or ""
+                if folder:
+                    self._set_folder(folder)
+        if not folder:
+            return self._hold(take, writer, "La toma no se ha guardado todavía: elige en qué carpeta guardar las tomas.")
+        try:
+            saved = save_take(self._takes(), folder, take, writer)
+        except TakeSaveError as e:
+            return self._hold(take, writer, f"{e} La toma sigue sin guardar: elige otra carpeta.")
+        self._unsaved = None
+        self.takes_panel.set_pending(False)
+        self._apply_start_state()
+        self._take_result(f"Toma guardada: {saved.name} ({fmt_clock(take.duration)})." + (f" {take.note}" if take.note else ""))
+        return True
+
+    def _hold(self, take: Take, writer, text: str) -> bool:
+        """La toma no se ha podido guardar: se conserva (con su audio) y se ofrece guardarla en otra carpeta o descartarla."""
+        self._unsaved = (take, writer)
+        self.takes_panel.set_pending(True)
+        self._apply_start_state()
+        self._take_result(text)
+        return False
+
+    def _take_result(self, text: str) -> None:
+        """Cómo acabó la toma: en el panel «Tomas», en el pie de la pantalla y en la barra de estado."""
+        self.takes_panel.set_status(text)
+        self.screen.set_take_text(text)
+        self._say(text)
+
+    def _folder(self) -> str:
+        return str(self.win.settings.value("pulso/takes_folder", "") or "")
+
+    def _set_folder(self, folder: str) -> None:
+        self.win.settings.setValue("pulso/takes_folder", folder)
+        self.takes_panel.set_folder(folder)
+
+    def _ask_folder(self) -> Optional[str]:
+        """La primera vez: dónde guardar las tomas (se propone Documentos/Strumming/Tomas). None si se deja para luego."""
+        return ask_folder(self.win, default_folder(), self._choose_folder)
+
+    def _choose_folder(self, start: str) -> Optional[str]:
+        d = QFileDialog.getExistingDirectory(self.win, "Carpeta de tomas", start)
+        return d or None
+
+    def _change_folder(self) -> None:
+        """«Cambiar la carpeta…»: las tomas nuevas van a la nueva (las viejas no se mueven); si había una sin guardar, se guarda ahí."""
+        folder = self._choose_folder(self._folder() or str(Path.home() / "Documents"))
+        if not folder:
+            return
+        self._set_folder(folder)
+        if self._unsaved is not None:
+            self._save(*self._unsaved, folder=folder)
+
+    def _save_elsewhere(self) -> None:
+        if self._unsaved is None:
+            return
+        folder = self._choose_folder(self._folder() or str(Path.home() / "Documents"))
+        if folder:
+            self._set_folder(folder)
+            self._save(*self._unsaved, folder=folder)
+
+    def _discard_unsaved(self) -> None:
+        if self._unsaved is None:
+            return
+        _take, writer = self._unsaved
+        self._takes().discard(writer)
+        self._unsaved = None
+        self.takes_panel.set_pending(False)
+        self._apply_start_state()
+        self._take_result("La toma sin guardar se ha descartado.")
 
     # ------------------------------------------------------------------ la tarjeta de audio
     def refresh_cards(self, lost: str = "") -> None:
@@ -394,7 +568,7 @@ class PulseController(QObject):
         problem = "" if (card is not None) else (PICK_CARD if self.cards else NO_CARDS)
         if card is not None:
             try:
-                s = PulseSession(self._audio())
+                s = PulseSession(self._audio(), store=self._takes())
                 s.correction = cp.spin_correction.value() / 1000.0
                 s.open(name, int(cp.cmb_channel.currentData() or 0))
                 self.session = s
@@ -403,8 +577,7 @@ class PulseController(QObject):
         self.problem = problem
         cp.set_note(note or problem)
         self._show_latency()
-        self.transport.set_start_enabled(not problem, problem)
-        self.plan_panel.set_start_enabled(not problem, problem)
+        self._apply_start_state()
         self._show_idle()
 
     def _show_latency(self) -> None:
@@ -429,6 +602,8 @@ class PulseController(QObject):
     def _card_lost(self) -> None:
         """La tarjeta se ha ido a mitad: se para lo que sonaba, se avisa y se enseña la lista de ahora."""
         name = (self.session.card if self.session else "") or ""
+        if self.running:
+            self._take_note = f"La tarjeta de audio «{name}» se desconectó: se guardó lo tocado hasta ese momento."
         self.stop()
         self.refresh_cards(lost=name)
         self._say(f"La tarjeta de audio «{name}» se ha desconectado.")
@@ -444,6 +619,8 @@ class PulseController(QObject):
         w.setValue("pulso/obj_values", json.dumps(self.objective_panel.values()))
         self._refresh_live()
         self.screen.set_objective(self.objective)
+        if not self.running:
+            self._show_last_take()
 
     def _view_changed(self, name: str) -> None:
         self.win.settings.setValue("pulso/view", name)

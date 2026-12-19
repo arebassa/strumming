@@ -322,3 +322,28 @@ class DuplexAudio(Protocol):
     def open(self, card: Optional[str], in_channel: Optional[int], callback: AudioCallback) -> DuplexStream:
         """Abre una corriente en la tarjeta `card` (None = la salida por defecto del sistema, sin entrada) con la guitarra en el
         canal `in_channel` (desde 0; None = sin entrada). Lanza `AudioError` con un texto que se puede enseñar tal cual."""
+
+
+class TakeWriter(Protocol):
+    """El audio de una toma, que se va escribiendo mientras se toca (mono, sin pérdida). Vive en un sitio provisional hasta que la toma se guarda."""
+
+    def write(self, block: np.ndarray) -> None:
+        """Añade un bloque de la guitarra (mono, float32 entre −1 y 1)."""
+
+    def close(self) -> None:
+        """Termina el archivo (se puede llamar más de una vez)."""
+
+
+class TakeStore(Protocol):
+    """Dónde se guardan las tomas del modo «Pulso»: una carpeta con, por cada toma, su audio y su archivo de análisis."""
+
+    def begin(self, sample_rate: int) -> TakeWriter:
+        """Empieza el audio de una toma nueva en un sitio provisional. Lanza `OSError` si no se puede."""
+
+    def save(self, name: str, writer: Optional[TakeWriter], analysis: dict, folder: str) -> str:
+        """Guarda en `folder` (que se crea si falta) el audio (si lo hay) y el análisis con ese nombre; si ya existe uno igual añade « (2)»… y
+        pone en el análisis el nombre final del audio. Devuelve la ruta del archivo de análisis. Si falla lanza `TakeSaveError` sin dejar nada a
+        medias en la carpeta y sin tocar el audio provisional (se puede reintentar en otra)."""
+
+    def discard(self, writer: Optional[TakeWriter]) -> None:
+        """Tira el audio provisional de una toma que no se guarda."""

@@ -16,7 +16,7 @@ from ..domain.metronome import FAST_SLOT_S, ClickVoices, MetronomeLine, render_c
 from ..domain.onsets import DetectorParams, OnsetDetector
 from ..domain.pulse import Hit, assign
 from .errors import AudioError
-from .ports import DuplexAudio, DuplexStream
+from .ports import DuplexAudio, DuplexStream, TakeStore, TakeWriter
 
 LEAD_S = 0.1            # el metrónomo empieza un instante después de pedirlo: el primer clic sale entero, no a medias
 SILENCE_HINT_S = 3.0    # tanto silencio digital seguido en la entrada hace sospechar del permiso del micrófono o de la conexión
@@ -25,9 +25,14 @@ MAX_QUEUE_S = 10.0      # lo más que puede ir atrasado el análisis antes de ti
 
 @dataclass
 class Track:
-    """Lo que se oye durante una toma: el detector y los rasgueos que ha ido encontrando (los escribe el hilo de análisis)."""
+    """Lo que se oye durante una toma: el detector, los rasgueos que ha ido encontrando y el audio que se va escribiendo (todo lo escribe el
+    hilo de análisis, nunca la llamada de audio)."""
     detector: OnsetDetector
     hits: List[Hit] = field(default_factory=list)
+    writer: Optional[TakeWriter] = None     # el audio de la toma, abierto mientras suena (desde que empieza la línea, cuenta atrás incluida)
+    audio: Optional[TakeWriter] = None      # el mismo audio ya cerrado, listo para guardar (None si no se grabó)
+    audio_error: str = ""                   # por qué no se grabó o se dejó de grabar
+    end_s: float = 0.0                      # segundo de la línea (con la cuenta atrás) en que se paró
 
 
 @dataclass
@@ -40,9 +45,11 @@ class _Run:
 
 
 class PulseSession:
-    def __init__(self, audio: DuplexAudio, params: Optional[DetectorParams] = None, threaded: bool = True):
-        """`threaded=False` deja el análisis para `drain()` (las pruebas, que controlan cuándo pasa el audio)."""
+    def __init__(self, audio: DuplexAudio, params: Optional[DetectorParams] = None, threaded: bool = True, store: Optional[TakeStore] = None):
+        """`threaded=False` deja el análisis para `drain()` (las pruebas, que controlan cuándo pasa el audio). Con `store` la guitarra de cada toma
+        se va escribiendo a disco mientras suena."""
         self.audio = audio
+        self.store = store
         self.params = params or DetectorParams()
         self.threaded = threaded
         self.track: Optional[Track] = None            # la de la toma en marcha o la última
@@ -117,7 +124,9 @@ class PulseSession:
             self._worker.start()
 
     def close(self) -> None:
-        self._run = None
+        run, self._run = self._run, None
+        if run is not None and run.track is not None:
+            self._finish_audio(run.track)              # lo que ya se había tocado no se pierde: el archivo se cierra entero
         s, self.stream = self.stream, None
         if s is not None:
             s.stop()
@@ -154,15 +163,38 @@ class PulseSession:
         m = line.meter
         track = None
         if self.has_input:
-            track = Track(OnsetDetector(self.sr, self.params, refractory_s=line.fastest_slot() / 2))
+            writer, problem = None, ""
+            if self.store is not None:
+                try:
+                    writer = self.store.begin(self.sr)
+                except Exception as e:                  # sin sitio para el audio: la toma se analiza igual, solo que sin audio
+                    problem = str(e) or "no se pudo preparar el archivo"
+            track = Track(OnsetDetector(self.sr, self.params, refractory_s=line.fastest_slot() / 2), writer=writer, audio_error=problem)
         self.track = track
         self._run = _Run(line, settings.fitted(m.beats, m.subs), self.frames + int(LEAD_S * self.sr), track)
 
     def stop(self) -> Optional[_Run]:
         """Para el metrónomo (la corriente sigue abierta). Devuelve lo que sonaba. Lo que ya había entrado se analiza antes de volver."""
         run, self._run = self._run, None
+        if run is not None and run.track is not None and self.sr > 0:
+            run.track.end_s = max(0.0, (self.frames - run.origin) / self.sr)
         self.drain()
+        if run is not None and run.track is not None:
+            self._finish_audio(run.track)
         return run
+
+    def _finish_audio(self, track: Track) -> None:
+        """Cierra el archivo de audio de la toma (con el hilo de análisis parado un instante, para que no escriba a medias)."""
+        with self._pump:
+            w, track.writer = track.writer, None
+            if w is None:
+                return
+            try:
+                w.close()
+                track.audio = w
+            except Exception as e:
+                track.audio_error = track.audio_error or (str(e) or "no se pudo cerrar el archivo")
+                self._forget(w)
 
     def set_line(self, line: MetronomeLine) -> None:
         """Cambia la línea que suena (el futuro: la anterior y la nueva coinciden hasta donde ya sonó)."""
@@ -207,7 +239,7 @@ class PulseSession:
                 self._peak = p
             self._silent = self._silent + frames if p == 0.0 else 0
             if run is not None and run.track is not None:                    # el análisis va en otro hilo: aquí solo se copia el bloque
-                if self._q.qsize() * frames < MAX_QUEUE_S * self.sr:
+                if not self.threaded or self._q.qsize() * frames < MAX_QUEUE_S * self.sr:        # (a mano, quien llama a `drain()` decide cuándo)
                     self._q.put((run, start, np.array(guitar, dtype=np.float32)))
                     self._wake.set()
                 else:
@@ -231,6 +263,35 @@ class PulseSession:
                     hit = assign(run.line, (pos - run.origin) / self.sr, self.round_trip, frame=pos)
                     if hit is not None:
                         track.hits.append(hit)
+                self._record(track, run.origin, start, block)
+
+    def _record(self, track: Track, origin: int, start: int, block: np.ndarray) -> None:
+        """Escribe en el audio de la toma lo que entró desde que empieza la línea (lo de antes es el instante de cortesía de `LEAD_S`)."""
+        w = track.writer
+        if w is None:
+            return
+        a = start - origin
+        chunk = block if a >= 0 else block[-a:]
+        if not len(chunk):
+            return
+        try:
+            w.write(chunk)
+        except Exception as e:                           # disco lleno…: la toma sigue analizándose, pero sin audio
+            track.writer, track.audio = None, None
+            track.audio_error = str(e) or "no se pudo escribir"
+            self._forget(w)
+
+    def _forget(self, writer: TakeWriter) -> None:
+        """Tira el audio de una toma que ya no se puede guardar entero."""
+        try:
+            writer.close()
+        except Exception:
+            pass
+        if self.store is not None:
+            try:
+                self.store.discard(writer)
+            except Exception:
+                pass
 
     def _drop_pending(self) -> None:
         while True:

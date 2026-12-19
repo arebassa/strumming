@@ -28,7 +28,7 @@ from .modes import DEFAULT_MODE, MODE_ICONS, WORK_MODES
 from .practice import PracticeController
 from .practice_panel import PracticePanel
 from .pulse import PulseController
-from .pulse_panel import CardPanel, MetronomePanel, ObjectivePanel, PlanPanel
+from .pulse_panel import CardPanel, MetronomePanel, ObjectivePanel, PlanPanel, TakesPanel
 from .pulse_view import PulseScreen, PulseTransport
 from .panels import (MODE_FAST, MODE_QUALITY, AnalysisPanel, BarsPanel, BlockEditPanel, GridPanel, MarkPanel, NamePanel, NowPanel, PatternLabel,
                      SegmentsPanel, SpeedPanel, TopBar, TransportStrip)
@@ -189,6 +189,7 @@ class MainWindow(QMainWindow):
             _obj_values = json.loads(_ps.value("pulso/obj_values", "{}"))
         except (TypeError, ValueError):
             _obj_values = {}
+        self.pulse_takes = TakesPanel(str(_ps.value("pulso/takes_folder", "")))
         self.pulse_card = CardPanel(_ps.value("pulso/correction", 0.0, type=float))
         self.pulse_objective = ObjectivePanel(str(_ps.value("pulso/obj_kind", "sobre")), _obj_values if isinstance(_obj_values, dict) else {})
         self.pulse_plan = PlanPanel(Plan(_ps.value("pulso/plan_start", 60, type=int), _ps.value("pulso/plan_end", 100, type=int),
@@ -246,6 +247,7 @@ class MainWindow(QMainWindow):
                            sec("Metrónomo", self.pulse_metronome, "pulso"),
                            sec("Objetivo", self.pulse_objective, "pulso"),
                            sec("Plan de práctica", self.pulse_plan, "pulso"),
+                           sec("Tomas", self.pulse_takes, "pulso"),
                            sec("Secciones", self.sections_panel, "ver", "ralentizar", "rasgueos", "practica"),
                            sec("Letra", self.letra_panel, "letra", stretch=1),
                            sec("Compases (clic para ir)", self.bars_panel, "ver", "ralentizar", "rasgueos", "practica", stretch=1),

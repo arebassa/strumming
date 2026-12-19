@@ -1,17 +1,21 @@
 """El modo «Pulso» en la ventana principal, sin pantalla y con una tarjeta de audio falsa (fase 1: el modo y su metrónomo)."""
 import os
+import tempfile
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import numpy as np
 import re
+from pathlib import Path
 
 import pytest
 from PySide6.QtWidgets import QApplication
 
 from fakes_pulse import SR, FakeDuplex
+from strumming.adapters.gui import pulse as pulse_mod
 from strumming.adapters.gui.main import MainWindow
 from strumming.adapters.gui.pulse import PulseController
 from strumming.adapters.gui.modes import WORK_MODES
+from strumming.application.pulse_session import PulseSession as _PulseSession
 from strumming.domain.click import SILENCE, ClickSettings
 from strumming.domain.models import DOWN, SONORO, UP, Analysis, Grid, Strum
 
@@ -20,10 +24,14 @@ CARD = {"fake": None}                                       # la tarjeta falsa d
 
 
 @pytest.fixture(autouse=True)
-def _fake_card(monkeypatch):
-    """Todas las ventanas de estas pruebas (también la que arranca ya en el modo) encuentran la tarjeta falsa, no la de verdad."""
+def _fake_card(monkeypatch, tmp_path):
+    """Todas las ventanas de estas pruebas (también la que arranca ya en el modo) encuentran la tarjeta falsa, no la de verdad, y el audio
+    provisional de las tomas va a una carpeta de la prueba."""
     CARD["fake"] = FakeDuplex()
     monkeypatch.setattr(PulseController, "_audio", lambda self: CARD["fake"])
+    monkeypatch.setattr(pulse_mod, "PulseSession", lambda audio, **kw: _PulseSession(audio, threaded=False, **kw))      # el análisis lo mueve la prueba (`drain`)
+    (tmp_path / "tmp").mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "tmp"))
 
 
 def make(tmp_path=None, video=False, fake=None):
@@ -72,7 +80,7 @@ def test_entering_puts_the_screen_of_the_mode_where_the_video_the_transport_and_
     assert not (vis(w.vv) or vis(w.transport) or vis(w.timeline) or vis(w.grip) or vis(w.zoom_row))
     assert not w.btn_timeline.isEnabled() and not w._acts["Mostrar la línea de tiempo"].isEnabled()
     shown = [f for f, modes in w._panels.items() if f.isVisibleTo(w)]
-    assert [f.property("titulo") for f in shown] == ["Tarjeta de audio", "Metrónomo", "Objetivo", "Plan de práctica"]
+    assert [f.property("titulo") for f in shown] == ["Tarjeta de audio", "Metrónomo", "Objetivo", "Plan de práctica", "Tomas"]
     w.set_workmode("ver")
     assert vis(w.vv) and vis(w.transport) and vis(w.timeline) and vis(w.zoom_row) and not vis(w.pulse_screen) and not vis(w.pulse_transport)
     assert w.btn_timeline.isEnabled() and w._acts["Mostrar la línea de tiempo"].isEnabled()
@@ -328,6 +336,16 @@ def at(fake, line_seconds):
     """Hace sonar la tarjeta falsa hasta que la línea (cuenta atrás incluida) va por el segundo `line_seconds`."""
     target = LEAD_S + line_seconds
     fake.stream.seconds(max(0.0, target - fake.stream.pos / SR))
+
+
+def run_to(fake, s, line_seconds):
+    """Como `at`, pero contando desde donde empezó la línea de la sesión `s` (sirve para la segunda toma de una prueba)."""
+    fake.stream.seconds(max(0.0, s.origin / SR + line_seconds - fake.stream.pos / SR))
+
+
+def leftovers():
+    """El audio provisional de tomas que quedó sin guardar ni tirar."""
+    return list(Path(tempfile.gettempdir()).glob("strumming-toma-*"))
 
 
 def ramp(w, start=100, end=120, step=10, bars=2, count_in=True):
@@ -980,3 +998,363 @@ def test_when_it_stops_what_happened_stays_on_screen_and_a_new_start_clears_it()
     space(w)
     assert w.pulse_screen.lbl_last.text() == "—" and w.pulse_screen.strip.devs == ()
     w.close()
+
+
+# ───────────────────────────── la toma: la línea, parar y guardar (fase 5) ─────────────────────────────
+import json  # noqa: E402
+from datetime import datetime  # noqa: E402
+
+import soundfile as sf  # noqa: E402
+
+from strumming.adapters.gui.pulse import PENDING_TIP, TAKE_RUNNING, TAKE_RUNNING_ASK  # noqa: E402
+from strumming.adapters.gui.pulse_view import TakeLine, tick_step  # noqa: E402
+from strumming.application.pulse_session import LEAD_S  # noqa: E402
+from strumming.domain.take import Span, Take  # noqa: E402
+
+NOW = datetime(2026, 12, 20, 10, 31, 7)
+
+
+def with_folder(w, tmp_path, name="Tomas"):
+    """Deja la carpeta de tomas elegida (como si ya se hubiera preguntado) y la hora de la prueba fija."""
+    folder = tmp_path / name
+    w.pulse._set_folder(str(folder))
+    w.pulse._now = lambda: NOW
+    return folder
+
+
+def plan_take_run(w, fake, devs=None, seconds=20.0, stop=True, count_in=True):
+    """Una toma con el plan 60 → 70 BPM de dos compases por escalón (tres escalones), tocando un rasgueo cada dos huecos, parada `seconds` s
+    después del primer pulso. Devuelve la sesión."""
+    p = w.pulse_plan
+    p.plan_start.setValue(60); p.plan_end.setValue(70); p.plan_step.setValue(5); p.plan_bars.setValue(2)
+    w.pulse_metronome.chk_count_in.setChecked(count_in)
+    w.pulse_objective.buttons[1].click()                                                                           # antes −30 ± 15
+    assert w.pulse.start(ramp=True)
+    s = w.pulse.session
+    play(fake, s, devs if devs is not None else [-30.0] * 40, every=2)
+    run_to(fake, s, s.line.lead + seconds)
+    s.drain(); w.pulse._tick()
+    if stop:
+        w.pulse.stop()
+    return s
+
+
+def fixed_take_run(w, fake, devs, seconds, bpm=120.0, count_in=False):
+    w.pulse_metronome.spin_bpm.setValue(bpm); w.pulse_metronome.chk_count_in.setChecked(count_in)
+    assert w.pulse.start()
+    s = w.pulse.session
+    if devs:
+        play(fake, s, devs, every=2)
+    run_to(fake, s, s.line.lead + seconds)
+    s.drain(); w.pulse._tick()
+    return s
+
+
+def test_the_take_line_grows_while_playing_with_now_at_its_right_edge_and_a_summary_above_it(tmp_path):
+    w, fake = make()
+    w.set_workmode("pulso")
+    with_folder(w, tmp_path)
+    tl = w.pulse_screen.take_line
+    assert not tl.playing and w.pulse_screen.lbl_summary.text().startswith("La línea de la toma irá creciendo")
+    fixed_take_run(w, fake, [0.0] * 10, 3.0)
+    assert tl.playing and tl.now == pytest.approx(3.0, abs=0.1) and tl.visible_seconds() == 10.0                    # al principio enseña 10 s
+    assert tl.x_of(tl.now) < tl.plot_rect().right() - 0.5 * tl.plot_rect().width()
+    at(fake, 12.0 + 0.1); w.pulse.session.drain(); w.pulse._tick()
+    assert tl.visible_seconds() == pytest.approx(12.0, abs=0.1) and tl.x_of(tl.now) == pytest.approx(tl.plot_rect().right(), abs=2)   # «ahora», en el borde derecho
+    assert tl.x_of(0.0) == tl.plot_rect().left()                                                                    # y el principio no se mueve
+    m = re.fullmatch(r"0:12 · (\d+) rasgueos · (\d+) % en zona · media ([−+]?\d+) ms · dispersión (\d+) ms", w.pulse_screen.lbl_summary.text())
+    assert m and int(m.group(1)) == len(tl.hits) == 10 and int(m.group(2)) == 100
+    assert w.pulse_screen.lbl_take.text() == TAKE_RUNNING                                                           # con la carpeta elegida: dice que se guardará sola
+    w.pulse.stop(); w.close()
+
+
+def test_the_footer_says_the_folder_will_be_asked_when_there_is_none_yet():
+    w, fake = make()
+    w.set_workmode("pulso")
+    fixed_take_run(w, fake, [], 1.0)
+    assert w.pulse_screen.lbl_take.text() == TAKE_RUNNING_ASK
+    w.pulse.stop()                                                                                                  # (una toma sin rasgueos se descarta antes de preguntar nada)
+    w.close()
+
+
+def test_the_footer_says_where_the_take_will_go_once_the_folder_is_known(tmp_path):
+    w, fake = make()
+    w.set_workmode("pulso")
+    with_folder(w, tmp_path)
+    fixed_take_run(w, fake, [], 1.0)
+    assert w.pulse_screen.lbl_take.text() == TAKE_RUNNING
+    w.pulse.stop(); w.close()
+
+
+def test_stopping_saves_a_three_step_take_with_its_name_its_lossless_audio_and_its_analysis(tmp_path):
+    w, fake = make()
+    w.set_workmode("pulso")
+    folder = with_folder(w, tmp_path)
+    s = plan_take_run(w, fake)
+    names = sorted(p.name for p in folder.iterdir())
+    assert names == ["Toma 2026-12-20 10.31.flac", "Toma 2026-12-20 10.31.pulso.json"]
+    info = sf.info(str(folder / names[0]))
+    assert (info.format, info.channels, info.samplerate) == ("FLAC", 1, SR) and info.frames == fake.stream.pos - int(LEAD_S * SR)      # incluida la cuenta atrás
+    d = json.loads((folder / names[1]).read_text(encoding="utf-8"))
+    take = Take.from_dict(d)
+    assert take is not None and d["version"] == 1 and d["audio"] == names[0] and take.duration == pytest.approx(20.0, abs=0.05)
+    assert [(sp.step, sp.bpm) for sp in take.spans] == [(0, 60.0), (1, 65.0), (2, 70.0)]
+    assert [round(sp.bars, 1) for sp in take.spans[:2]] == [2.0, 2.0] and 1.2 < take.spans[2].bars < 1.5
+    assert take.plan.start == 60 and take.plan.end == 70 and take.objective.label() == "Antes −30 ± 15 ms" and take.count_in and take.card == "Tarjeta falsa"
+    assert len(take.hits) == 22 and [sum(1 for h in take.hits if h.step == i) for i in range(3)] == [8, 8, 6]
+    assert d["summary"]["strums"] == 22 and d["summary"]["in_zone"] == 22 and d["summary"]["mean_ms"] == pytest.approx(-30.0, abs=1.5)
+    assert (take.latency_ms, take.correction_ms) == (12.0, 0.0)
+    assert w.pulse_takes.lbl_status.text() == "Toma guardada: Toma 2026-12-20 10.31 (0:20)." and w.status.text() == w.pulse_takes.lbl_status.text()
+    assert w.pulse_screen.lbl_take.text() == w.pulse_takes.lbl_status.text() and not w.pulse_takes.lbl_pending.isVisibleTo(w)
+    assert leftovers() == []                                                         # el audio provisional se ha ido
+    w.close()
+
+
+def test_after_stopping_the_take_line_keeps_the_whole_take_with_its_steps_and_no_now(tmp_path):
+    w, fake = make()
+    w.set_workmode("pulso")
+    with_folder(w, tmp_path)
+    plan_take_run(w, fake)
+    sc, tl = w.pulse_screen, w.pulse_screen.take_line
+    assert not tl.playing and tl.now == pytest.approx(20.0, abs=0.05) and len(tl.hits) == 22 and [(s.step, s.bpm) for s in tl.spans] == [(0, 60.0), (1, 65.0), (2, 70.0)]
+    assert sc.lbl_summary.text().startswith("0:20 · 22 rasgueos · 100 % en zona · media −30 ms")
+    pick_kind(w, 0)                                                                                                  # con «sobre el pulso» la misma toma queda fuera de la zona
+    assert sc.lbl_summary.text().startswith("0:20 · 22 rasgueos · 0 % en zona")
+    w.close()
+
+
+def test_a_take_shorter_than_ten_seconds_is_not_saved_and_the_screen_says_so(tmp_path):
+    w, fake = make()
+    w.set_workmode("pulso")
+    folder = with_folder(w, tmp_path)
+    fixed_take_run(w, fake, [0.0] * 6, 9.0)
+    w.pulse.stop()
+    assert w.pulse_takes.lbl_status.text() == "La toma dura menos de 10 s: no se ha guardado." and w.pulse_screen.lbl_take.text() == w.pulse_takes.lbl_status.text()
+    assert not folder.exists() and leftovers() == [] and w.pulse._unsaved is None
+    assert w.pulse_transport.btn_record.isEnabled()
+    w.close()
+
+
+def test_a_take_without_a_single_strum_is_not_saved_either(tmp_path):
+    w, fake = make()
+    w.set_workmode("pulso")
+    folder = with_folder(w, tmp_path)
+    fixed_take_run(w, fake, [], 12.0)
+    w.pulse.stop()
+    assert w.pulse_takes.lbl_status.text() == "La toma no tiene ningún rasgueo: no se ha guardado." and not folder.exists()
+    assert leftovers() == []
+    w.close()
+
+
+def test_the_first_time_it_asks_for_the_folder_and_remembers_the_answer(tmp_path, monkeypatch):
+    w, fake = make()
+    w.set_workmode("pulso")
+    asked = []
+    chosen = tmp_path / "Mis tomas"
+    monkeypatch.setattr(PulseController, "_ask_folder", lambda self: asked.append(1) or str(chosen))
+    w.pulse._now = lambda: NOW
+    assert "aún sin elegir" in w.pulse_takes.lbl_folder.text() and w.settings.value("pulso/takes_folder", "") == ""
+    fixed_take_run(w, fake, [0.0] * 8, 12.0); w.pulse.stop()
+    assert asked == [1] and len(list(chosen.iterdir())) == 2
+    assert w.settings.value("pulso/takes_folder") == str(chosen) and str(chosen) in w.pulse_takes.lbl_folder.text()
+    w.pulse._now = lambda: datetime(2026, 12, 20, 11, 2, 0)
+    fixed_take_run(w, fake, [0.0] * 8, 12.0); w.pulse.stop()
+    assert asked == [1] and len(list(chosen.iterdir())) == 4                                                         # la segunda vez ya no pregunta
+    w.close()
+
+
+def test_the_dialog_proposes_documents_strumming_tomas_and_lets_use_it_choose_another_or_leave_it_for_later(tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+    QApplication.instance() or QApplication([])
+    shown = []
+
+    def press(label):
+        def fake_exec(self):
+            shown.append((self.text(), self.informativeText()))
+            next(b for b in self.buttons() if b.text() == label).click()
+            return 0
+        return fake_exec
+
+    seen = []
+    choose = lambda start: seen.append(start) or "/otra/carpeta"
+    monkeypatch.setattr(QMessageBox, "exec", press("Usar esa carpeta"))
+    assert pulse_mod.ask_folder(None, "/x/Documents/Strumming/Tomas", choose) == "/x/Documents/Strumming/Tomas"
+    assert shown[0][0] == "¿Dónde guardo tus tomas?" and "/x/Documents/Strumming/Tomas" in shown[0][1]
+    monkeypatch.setattr(QMessageBox, "exec", press("Elegir otra…"))
+    assert pulse_mod.ask_folder(None, "/x/y", choose) == "/otra/carpeta" and seen and seen[0].endswith("Documents")
+    monkeypatch.setattr(QMessageBox, "exec", press("Ahora no"))
+    assert pulse_mod.ask_folder(None, "/x/y", choose) is None
+    real = pulse_mod.Path.home() / "Documents" / "Strumming" / "Tomas"
+    assert str(real).endswith("Documents/Strumming/Tomas")                                                           # la propuesta de verdad, la de la persona
+
+
+def test_if_the_question_is_left_for_later_the_take_waits_and_nothing_new_can_start_until_it_is_saved_or_dropped(tmp_path, monkeypatch):
+    w, fake = make()
+    w.set_workmode("pulso")
+    w.pulse._now = lambda: NOW
+    monkeypatch.setattr(PulseController, "_ask_folder", lambda self: None)
+    fixed_take_run(w, fake, [0.0] * 8, 12.0); w.pulse.stop()
+    tp = w.pulse_takes
+    assert w.pulse._unsaved is not None and tp.lbl_pending.isVisibleTo(w) and "elige en qué carpeta" in tp.lbl_status.text()
+    assert len(leftovers()) == 1                                                     # el audio sigue provisional, no se ha perdido
+    assert not w.pulse_transport.btn_record.isEnabled() and w.pulse_transport.btn_record.toolTip() == PENDING_TIP
+    assert not w.pulse_plan.btn_ramp.isEnabled() and w.pulse_plan.btn_ramp.toolTip() == PENDING_TIP
+    space(w)
+    assert not w.pulse.running and w.status.text() == PENDING_TIP                                                    # ni con la barra espaciadora
+    monkeypatch.setattr(PulseController, "_choose_folder", lambda self, start: str(tmp_path / "Elegida"))
+    tp.saveElsewhereRequested.emit()
+    assert w.pulse._unsaved is None and not tp.lbl_pending.isVisibleTo(w) and tp.lbl_status.text().startswith("Toma guardada: Toma 2026-12-20 10.31")
+    assert len(list((tmp_path / "Elegida").iterdir())) == 2 and leftovers() == []
+    assert w.settings.value("pulso/takes_folder") == str(tmp_path / "Elegida") and w.pulse_transport.btn_record.isEnabled() and w.pulse_plan.btn_ramp.isEnabled()
+    w.close()
+
+
+def test_a_folder_that_cannot_be_written_keeps_the_take_and_a_working_folder_saves_it(tmp_path, monkeypatch):
+    w, fake = make()
+    w.set_workmode("pulso")
+    blocked = tmp_path / "no-es-carpeta"
+    blocked.write_text("x")
+    w.pulse._set_folder(str(blocked)); w.pulse._now = lambda: NOW
+    fixed_take_run(w, fake, [0.0] * 8, 12.0); w.pulse.stop()
+    tp = w.pulse_takes
+    assert w.pulse._unsaved is not None and "no-es-carpeta" in tp.lbl_status.text() and "La toma sigue sin guardar" in tp.lbl_status.text()
+    assert tp.lbl_pending.isVisibleTo(w) and not w.pulse_transport.btn_record.isEnabled()
+    monkeypatch.setattr(PulseController, "_choose_folder", lambda self, start: str(tmp_path / "Buena"))
+    tp.saveElsewhereRequested.emit()
+    assert w.pulse._unsaved is None and sorted(p.name for p in (tmp_path / "Buena").iterdir()) == ["Toma 2026-12-20 10.31.flac", "Toma 2026-12-20 10.31.pulso.json"]
+    w.close()
+
+
+def test_the_take_that_could_not_be_saved_can_be_dropped_and_then_a_new_one_starts(tmp_path):
+    w, fake = make()
+    w.set_workmode("pulso")
+    blocked = tmp_path / "no-es-carpeta"; blocked.write_text("x")
+    w.pulse._set_folder(str(blocked)); w.pulse._now = lambda: NOW
+    fixed_take_run(w, fake, [0.0] * 8, 12.0); w.pulse.stop()
+    assert w.pulse._unsaved is not None
+    w.pulse_takes.discardRequested.emit()
+    assert w.pulse._unsaved is None and w.pulse_takes.lbl_status.text() == "La toma sin guardar se ha descartado." and not w.pulse_takes.lbl_pending.isVisibleTo(w)
+    assert leftovers() == [] and w.pulse_transport.btn_record.isEnabled()
+    assert w.pulse.start() and w.pulse.running
+    w.pulse.stop(); w.close()
+
+
+def test_changing_the_folder_only_affects_the_new_takes_and_the_old_ones_stay_where_they_were(tmp_path, monkeypatch):
+    w, fake = make()
+    w.set_workmode("pulso")
+    a = with_folder(w, tmp_path, "A")
+    fixed_take_run(w, fake, [0.0] * 8, 12.0); w.pulse.stop()
+    assert len(list(a.iterdir())) == 2
+    b = tmp_path / "B"
+    monkeypatch.setattr(PulseController, "_choose_folder", lambda self, start: str(b))
+    w.pulse_takes.changeFolderRequested.emit()
+    assert w.settings.value("pulso/takes_folder") == str(b) and str(b) in w.pulse_takes.lbl_folder.text()
+    w.pulse._now = lambda: datetime(2026, 12, 20, 12, 0, 0)
+    fixed_take_run(w, fake, [0.0] * 8, 12.0); w.pulse.stop()
+    assert len(list(a.iterdir())) == 2 and [p.name for p in b.iterdir() if p.suffix == ".flac"] == ["Toma 2026-12-20 12.00.flac"]
+    monkeypatch.setattr(PulseController, "_choose_folder", lambda self, start: None)                                  # cancelar no cambia nada
+    w.pulse_takes.changeFolderRequested.emit()
+    assert w.settings.value("pulso/takes_folder") == str(b)
+    w.close()
+
+
+def test_when_the_card_fails_in_the_middle_what_was_played_is_saved_and_the_take_says_so(tmp_path):
+    w, fake = make()
+    w.set_workmode("pulso")
+    folder = with_folder(w, tmp_path)
+    s = fixed_take_run(w, fake, [0.0] * 12, 14.0)
+    fake.stream.unplug()
+    w.pulse._tick()
+    assert not w.pulse.running
+    d = json.loads(next(folder.glob("*.pulso.json")).read_text(encoding="utf-8"))
+    assert d["note"].startswith("La tarjeta de audio «Tarjeta falsa» se desconectó") and d["duration"] == pytest.approx(14.0, abs=0.1) and d["summary"]["strums"] >= 10
+    assert next(folder.glob("*.flac")).exists() and "Toma guardada" in w.pulse_takes.lbl_status.text() and "se desconectó" in w.pulse_takes.lbl_status.text()
+    w.close()
+
+
+def test_closing_the_window_in_the_middle_of_a_take_stops_it_and_saves_it_without_asking(tmp_path):
+    w, fake = make()
+    w.set_workmode("pulso")
+    folder = with_folder(w, tmp_path)
+    fixed_take_run(w, fake, [0.0] * 8, 12.0)
+    assert w.pulse.running
+    w.close()
+    assert not w.pulse.running and len(list(folder.iterdir())) == 2
+
+
+def test_closing_in_the_middle_of_the_very_first_take_uses_the_proposed_folder_without_remembering_it(tmp_path):
+    w, fake = make()
+    w.set_workmode("pulso")
+    w.pulse._now = lambda: NOW
+    fixed_take_run(w, fake, [0.0] * 8, 12.0)
+    w.close()                                                                                                       # sin carpeta elegida: ni pregunta ni se pierde la toma
+    proposed = tmp_path / "Documentos" / "Strumming" / "Tomas"
+    assert len(list(proposed.iterdir())) == 2 and w.settings.value("pulso/takes_folder", "") == ""
+
+
+def test_while_a_take_runs_the_other_modes_open_and_new_are_locked_and_the_reason_talks_about_the_take(tmp_path):
+    w, fake = make(tmp_path, video=True)
+    w.set_workmode("pulso")
+    fixed_take_run(w, fake, [], 1.0)
+    for key, btn in w.mode_buttons.items():
+        if key != "pulso":
+            assert not btn.isEnabled() and "toma" in btn.toolTip() and "Pulso" in btn.toolTip()
+    assert not w.btn_open.isEnabled() and "toma" in w.btn_open.toolTip()
+    w.pulse.stop()
+    assert w.btn_open.isEnabled() and all(b.isEnabled() for b in w.mode_buttons.values())
+    w.close()
+
+
+def test_the_tomas_section_shows_the_folder_a_link_to_change_it_and_how_the_last_take_ended():
+    w, _ = make()
+    w.set_workmode("pulso")
+    tp = w.pulse_takes
+    assert tp.isVisibleTo(w) and "Carpeta de tomas:" in tp.lbl_folder.text() and "Cambiar la carpeta" in tp.lbl_change.text()
+    assert not tp.lbl_status.isVisibleTo(w) and not tp.lbl_pending.isVisibleTo(w)
+    tp.set_folder("/Users/x/Tomas"); tp.set_status("Toma guardada: Toma 2026-12-20 10.31 (0:20)."); tp.set_pending(True)
+    assert tp.lbl_folder.text() == "Carpeta de tomas: /Users/x/Tomas" and tp.lbl_status.isVisibleTo(w) and tp.lbl_pending.isVisibleTo(w)
+    tp.set_status("")
+    assert not tp.lbl_status.isVisibleTo(w)
+    w.close()
+
+
+# ---- el dibujo de la línea de la toma
+def test_the_take_line_draws_each_strum_the_median_of_each_stretch_the_steps_and_now():
+    QApplication.instance() or QApplication([])
+    from strumming.domain.pulse import Hit
+    tl = TakeLine(); tl.resize(900, 220)
+    obj = Objective("antes", -30, 15)                                                                               # zona de −45 a −15
+    hits = [Hit(2.0, 4, -30.0, 4, 0, 0, 60.0), Hit(2.5, 5, 40.0, 5, 0, 0, 60.0), Hit(14.0, 28, -20.0, 4, 3, 1, 65.0)]
+    spans = [Span(0, 60.0, 0.0, 8.0, 2.0), Span(1, 65.0, 8.0, 20.0, 3.0)]
+    tl.set_data(hits, obj, spans, 20.0, False)
+    img = tl.grab().toImage()
+    px = lambda t, ms, dx=0, dy=0: img.pixelColor(int(tl.x_of(t)) + dx, int(tl.y_of(ms)) + dy)
+    assert tl.x_of(0) == tl.plot_rect().left() and tl.x_of(20.0) == tl.plot_rect().right() and tl.y_of(0) == tl.plot_rect().center().y()
+    assert tl.y_of(40) < tl.y_of(0) < tl.y_of(-30)                                                                  # arriba = después del pulso
+    c = px(2.0, -30.0)                                                                                              # un rasgueo en zona: punto verde
+    assert c.green() > c.red() + 40 and c.green() > c.blue()
+    c = px(2.5, 40.0)                                                                                               # uno fuera: punto naranja
+    assert c.red() > c.green() > c.blue() + 40
+    orange = px(1.0, 5.0)                                                                                           # mediana del tramo 0–4 s: (−30 + 40) / 2 = 5, fuera de la zona
+    assert (orange.red(), orange.green(), orange.blue()) == (0xf0, 0xa0, 0x20)
+    green = px(13.0, -20.0)                                                                                         # mediana del tramo 12–16 s: −20, en zona
+    assert (green.red(), green.green(), green.blue()) == (0x4f, 0xbf, 0x7a)
+    blue = [img.pixelColor(int(tl.x_of(8.0)), y) for y in range(int(tl.plot_rect().top()) + 2, int(tl.plot_rect().bottom()) - 2)]
+    assert any(c.blue() > c.red() + 40 for c in blue)                                                               # la raya del segundo escalón (a los 8 s)
+    right = [img.pixelColor(int(tl.x_of(20.0)) - 1, y) for y in range(int(tl.plot_rect().top()) + 2, int(tl.plot_rect().bottom()) - 2)]
+    assert not any(c.blue() > 0xc0 and c.red() < 0x80 for c in right)                                               # terminada, no hay «ahora»
+    tl.set_data(hits, obj, spans, 20.0, True)
+    img = tl.grab().toImage()
+    assert any(img.pixelColor(int(tl.x_of(20.0)), y).blue() > 0xe0 for y in range(int(tl.plot_rect().top()) + 20, int(tl.plot_rect().bottom()) - 2))   # «ahora»
+
+
+def test_the_take_line_pins_what_is_beyond_a_hundred_ms_to_the_edge_and_shows_ten_seconds_at_least():
+    QApplication.instance() or QApplication([])
+    from strumming.domain.pulse import Hit
+    tl = TakeLine(); tl.resize(800, 200)
+    tl.set_data([Hit(1.0, 2, 250.0, 2, 0, 0, 60.0)], Objective(), [], 3.0, True)
+    assert tl.y_of(250.0) == tl.y_of(100.0) == tl.plot_rect().top() and tl.y_of(-250.0) == tl.plot_rect().bottom()
+    assert tl.visible_seconds() == 10.0 and tl.x_of(3.0) == pytest.approx(tl.plot_rect().left() + 0.3 * tl.plot_rect().width())
+    tl.set_data([], Objective(), [], 125.0, True)
+    assert tl.visible_seconds() == 125.0 and tl.x_of(999.0) == tl.plot_rect().right()
+    assert [tick_step(s) for s in (10, 60, 120, 600, 3600)] == [2.0, 10.0, 15.0, 120.0, 600.0]

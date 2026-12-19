@@ -11,6 +11,7 @@ from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget
 
 from ...domain.pulse import GapTable, LiveStats, Objective, fmt_ms
+from ...domain.take import fmt_clock, medians
 from .click_dialog import sub_name
 from .widgets import segmented
 
@@ -266,6 +267,108 @@ class GapsView(QWidget):
             p.setPen(Qt.NoPen); p.setBrush(col); p.drawEllipse(rect.center(), 4, 4)
 
 
+NICE_STEPS = (1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200)
+
+
+def tick_step(span: float, target: int = 8) -> float:
+    """El paso «redondo» (segundos) de las marcas de tiempo para que una línea de `span` s tenga unas `target`."""
+    for s in NICE_STEPS:
+        if span / s <= target:
+            return float(s)
+    return float(NICE_STEPS[-1])
+
+
+class TakeLine(QWidget):
+    """La línea de toda la toma: el tiempo de izquierda a derecha y, en vertical, el desvío de cada rasgueo (arriba = después del pulso). Crece
+    mientras se toca con «ahora» en el borde derecho; encima de los puntos, la mediana de cada pocos segundos (verde en zona, naranja fuera) y,
+    con un plan, una raya con el BPM en cada escalón."""
+    RANGE = 100.0                                        # ms a cada lado del pulso
+    MIN_SPAN = 10.0                                      # mientras la toma dura menos, la línea enseña tantos segundos
+    LEFT, RIGHT, TOP, BOTTOM = 52, 14, 14, 24
+
+    def __init__(self):
+        super().__init__()
+        self.hits: tuple = ()
+        self.objective = Objective()
+        self.spans: tuple = ()
+        self.now = 0.0
+        self.playing = False
+        self.setMinimumHeight(150)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+
+    def set_data(self, hits, objective: Objective, spans, now: float, playing: bool) -> None:
+        self.hits, self.objective, self.spans, self.now, self.playing = tuple(hits), objective, tuple(spans), float(now), bool(playing)
+        self.update()
+
+    # la geometría, a la vista de las pruebas
+    def visible_seconds(self) -> float:
+        return max(self.MIN_SPAN, self.now)
+
+    def plot_rect(self) -> QRectF:
+        return QRectF(self.LEFT, self.TOP, max(10.0, self.width() - self.LEFT - self.RIGHT), max(10.0, self.height() - self.TOP - self.BOTTOM))
+
+    def x_of(self, t: float) -> float:
+        r = self.plot_rect()
+        return r.left() + max(0.0, min(self.visible_seconds(), t)) / self.visible_seconds() * r.width()
+
+    def y_of(self, ms: float) -> float:
+        r = self.plot_rect()
+        return r.center().y() - max(-self.RANGE, min(self.RANGE, ms)) / self.RANGE * (r.height() / 2)
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        r = self.plot_rect()
+        p.setPen(Qt.NoPen); p.setBrush(QColor("#17181b")); p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
+        o = self.objective
+        top, bot = self.y_of(o.high), self.y_of(o.low)
+        p.setBrush(ZONE_FILL); p.drawRect(QRectF(r.left(), top, r.width(), max(1.0, bot - top)))
+        small = QFont(self.font()); small.setPointSize(9); p.setFont(small)
+        for ms in (-100, -50, 0, 50, 100):
+            y = self.y_of(ms)
+            p.setPen(QPen(QColor("#d7d9de" if ms == 0 else "#2e3036"), 2 if ms == 0 else 1))
+            p.drawLine(QPointF(r.left(), y), QPointF(r.right(), y))
+            p.setPen(QColor(MUTED))
+            p.drawText(QRectF(0, y - 8, self.LEFT - 5, 16), Qt.AlignRight | Qt.AlignVCenter, fmt_ms(ms, sign=ms > 0))
+        p.setPen(QColor(MUTED))                                                       # arriba = después del pulso, abajo = antes
+        p.drawText(QRectF(0, self.y_of(100) + 7, self.LEFT - 5, 14), Qt.AlignRight | Qt.AlignVCenter, "después")
+        p.drawText(QRectF(0, self.y_of(-100) - 21, self.LEFT - 5, 14), Qt.AlignRight | Qt.AlignVCenter, "antes")
+        step = tick_step(self.visible_seconds())
+        k = 0.0
+        while k <= self.visible_seconds() + 1e-6:
+            x = self.x_of(k)
+            p.setPen(QPen(QColor("#26282d"), 1)); p.drawLine(QPointF(x, r.top()), QPointF(x, r.bottom()))
+            p.setPen(QColor(MUTED)); p.drawText(QRectF(x - 24, r.bottom() + 4, 48, 16), Qt.AlignCenter, fmt_clock(k))
+            k += step
+        last_label = -1e9
+        for sp in self.spans:                                                            # con un plan: una raya con el BPM en cada escalón
+            if sp.step is None or sp.start <= 0:
+                continue
+            x = self.x_of(sp.start)
+            p.setPen(QPen(QColor(90, 160, 255, 140), 1, Qt.DashLine)); p.drawLine(QPointF(x, r.top()), QPointF(x, r.bottom()))
+        for sp in self.spans:
+            if sp.step is None:
+                continue
+            x = self.x_of(sp.start)
+            if x - last_label >= 30:
+                p.setPen(QColor("#5aa0ff")); p.drawText(QRectF(x + 2, r.top() + 1, 40, 14), Qt.AlignLeft | Qt.AlignVCenter, f"{sp.bpm:g}")
+                last_label = x
+        for h in self.hits:
+            col = QColor(_text_color(o.in_zone(h.dev_ms))); col.setAlphaF(0.6)
+            p.setPen(Qt.NoPen); p.setBrush(col); p.drawEllipse(QPointF(self.x_of(h.t), self.y_of(h.dev_ms)), 2.2, 2.2)
+        for centre, med, _n in medians(self.hits):
+            col = QColor(_text_color(o.in_zone(med)))
+            half = 2.0
+            a, b = self.x_of(centre - half), self.x_of(min(centre + half, self.now if self.playing else centre + half))
+            y = self.y_of(med)
+            p.setPen(QPen(col, 4, Qt.SolidLine, Qt.RoundCap)); p.drawLine(QPointF(a, y), QPointF(max(a, b), y))
+        if self.playing:
+            x = self.x_of(self.now)
+            p.setPen(QPen(QColor("#5aa0ff"), 2)); p.drawLine(QPointF(x, r.top()), QPointF(x, r.bottom()))
+            p.setPen(QColor("#5aa0ff")); p.drawText(QRectF(x - 58, r.top() + 1, 54, 14), Qt.AlignRight | Qt.AlignVCenter, "ahora")
+        p.end()
+
+
 class PulseScreen(QWidget):
     """La zona principal del modo: el objetivo, el último desvío en grande con sus cuentas y, debajo, la franja de desvío o los huecos del compás."""
     viewChanged = Signal(str)                             # «franja» o «huecos»
@@ -287,13 +390,17 @@ class PulseScreen(QWidget):
         self.strip, self.gaps = DeviationStrip(), GapsView()
         self.stack = QStackedWidget(); self.stack.addWidget(self.strip); self.stack.addWidget(self.gaps)
         self.dots = BeatDots()
+        self.lbl_summary = QLabel(""); self.lbl_summary.setStyleSheet(f"color:{FG};font-weight:600;")
+        self.take_line = TakeLine()
         self.lbl_state = QLabel(""); self.lbl_state.setObjectName("hint"); self.lbl_state.setAlignment(Qt.AlignCenter); self.lbl_state.setWordWrap(True)
+        self.lbl_take = QLabel(""); self.lbl_take.setObjectName("hint"); self.lbl_take.setAlignment(Qt.AlignCenter); self.lbl_take.setWordWrap(True)
         top = QHBoxLayout(); top.setSpacing(12); top.addLayout(view_row); top.addWidget(self.lbl_objective); top.addStretch(1)
         left = QVBoxLayout(); left.setSpacing(2); left.addWidget(self.lbl_count); left.addWidget(self.lbl_trend); left.addStretch(1)
         right = QVBoxLayout(); right.setSpacing(0); right.addWidget(self.lbl_last); right.addWidget(self.lbl_verdict)
         info = QHBoxLayout(); info.addLayout(left, 1); info.addLayout(right)
         lay = QVBoxLayout(self); lay.setContentsMargins(24, 18, 24, 12); lay.setSpacing(10)
-        lay.addLayout(top); lay.addLayout(info); lay.addWidget(self.stack, 1); lay.addWidget(self.dots); lay.addWidget(self.lbl_state)
+        lay.addLayout(top); lay.addLayout(info); lay.addWidget(self.stack, 3); lay.addWidget(self.lbl_summary); lay.addWidget(self.take_line, 2)
+        lay.addWidget(self.dots); lay.addWidget(self.lbl_state); lay.addWidget(self.lbl_take)
         self.view_group.idClicked.connect(lambda i: self._show_view(("franja", "huecos")[i]))
         self.set_live(None, Objective())
 
@@ -336,6 +443,15 @@ class PulseScreen(QWidget):
 
     def set_state(self, text: str) -> None:
         self.lbl_state.setText(text)
+
+    def set_take(self, hits, objective: Objective, spans, now: float, playing: bool, summary: str) -> None:
+        """La línea de la toma con su resumen (`now`: segundos de toma; `playing`: sigue creciendo)."""
+        self.take_line.set_data(hits, objective, spans, now, playing)
+        self.lbl_summary.setText(summary)
+
+    def set_take_text(self, text: str) -> None:
+        """El pie de la pantalla: cómo va o cómo acabó la toma."""
+        self.lbl_take.setText(text)
 
 
 class PulseTransport(QFrame):

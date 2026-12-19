@@ -79,3 +79,46 @@ class FakeDuplex:
         self.opened.append((card, in_channel))
         self.stream = FakeStream(self, card, in_channel, callback, self.sample_rate, self.latency)
         return self.stream
+
+
+class FakeWriter:
+    """El audio de una toma en memoria: cumple `TakeWriter`."""
+
+    def __init__(self, sample_rate: int, fail_after: Optional[int] = None):
+        self.sample_rate, self.blocks, self.closed, self.fail_after = sample_rate, [], False, fail_after
+
+    def write(self, block: np.ndarray) -> None:
+        if self.closed:
+            raise ValueError("cerrado")
+        if self.fail_after is not None and len(self.blocks) >= self.fail_after:
+            raise OSError("No queda espacio en el disco")
+        self.blocks.append(np.array(block, dtype=np.float32))
+
+    def close(self) -> None:
+        self.closed = True
+
+    @property
+    def audio(self) -> np.ndarray:
+        return np.concatenate(self.blocks) if self.blocks else np.zeros(0, np.float32)
+
+
+class FakeStore:
+    """Cumple `TakeStore` sin tocar el disco: apunta lo que se le pide."""
+
+    def __init__(self, fail_begin: Optional[str] = None, fail_after: Optional[int] = None):
+        self.fail_begin, self.fail_after = fail_begin, fail_after
+        self.begun, self.discarded, self.saved = [], [], []
+
+    def begin(self, sample_rate: int) -> FakeWriter:
+        if self.fail_begin:
+            raise OSError(self.fail_begin)
+        w = FakeWriter(sample_rate, self.fail_after)
+        self.begun.append(w)
+        return w
+
+    def discard(self, writer) -> None:
+        self.discarded.append(writer)
+
+    def save(self, name, writer, analysis, folder) -> str:
+        self.saved.append((name, writer, analysis, folder))
+        return f"{folder}/{name}.pulso.json"

@@ -98,3 +98,22 @@ def no_real_audio_card(monkeypatch, request):
     monkeypatch.setattr(pa.PortAudioDuplex, "cards", lambda self: [])
     monkeypatch.setattr(pa.PortAudioDuplex, "open", refuse)
     yield
+
+
+@pytest.fixture(autouse=True)
+def no_real_take_folders(monkeypatch, tmp_path):
+    """Las pruebas del modo «Pulso» no escriben tomas en la carpeta del usuario ni abren un diálogo para elegirla: la propuesta apunta a una
+    carpeta de la prueba y preguntar es un error (la prueba que lo necesite lo sustituye)."""
+    try:
+        from strumming.adapters.gui import pulse
+    except ImportError:
+        yield
+        return
+
+    def refuse(*_a, **_k):
+        raise AssertionError("La prueba abrió un diálogo para elegir la carpeta de tomas: tiene que decidirla antes (ajuste «pulso/takes_folder»).")
+
+    monkeypatch.setattr(pulse, "default_folder", lambda: str(tmp_path / "Documentos" / "Strumming" / "Tomas"))
+    monkeypatch.setattr(pulse.PulseController, "_ask_folder", refuse)
+    monkeypatch.setattr(pulse.PulseController, "_choose_folder", refuse)
+    yield

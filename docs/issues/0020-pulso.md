@@ -10,7 +10,7 @@ HITL = necesita que una persona lo juzgue; se deja implementado pero **sin valid
 | 2 | El plan de subida | AFK | 1 | 35–41 | Hecha (sin validar a ojo) |
 | 3 | Oír la guitarra: tarjeta, entrada, nivel y corrección | HITL | 1 | 3–9 | Hecha, falta la tarjeta real |
 | 4 | Cada rasgueo respecto al pulso, en vivo | HITL | 3 | 17–31 | Hecha, falta la guitarra real |
-| 5 | La toma: la línea temporal, parar y guardar | HITL | 2, 4 | 32–34, 42–47, 58 | Pendiente |
+| 5 | La toma: la línea temporal, parar y guardar | HITL | 2, 4 | 32–34, 42–47, 58 | Hecha, falta la tarjeta real |
 | 6 | Las tomas: la lista y revisar una toma | HITL | 5 | 48–57 | Pendiente |
 | 7 | Documentación y paquete | AFK | 3, 6 | 63 | Pendiente |
 
@@ -135,14 +135,17 @@ La pieza central: el detector de ataques propio, la asignación de cada ataque a
 La línea de la toma debajo de la franja, que crece mientras se toca, con su resumen y la raya con el BPM en cada escalón; y parar: la toma se guarda sola (audio sin pérdida y análisis) en la carpeta de tomas, que se pregunta la primera vez. Mientras dura la toma se bloquean los otros modos y «Abrir…»/«Nuevo…». Todavía no hay lista de tomas ni revisión.
 
 ### Acceptance criteria
-- [ ] Mientras se toca, la línea muestra toda la toma con «ahora» en el borde derecho, un punto por rasgueo, la mediana de cada 4 s en verde o naranja y una raya con el BPM en cada cambio de escalón; encima, el resumen (duración, rasgueos, % en zona, media y dispersión). La vista no se mueve mientras se toca.
-- [ ] Al parar, la toma queda guardada con el nombre «Toma AAAA-MM-DD HH.MM»: el audio mono sin pérdida y el análisis; una toma de menos de 10 s o sin ningún rasgueo no se guarda y la pantalla lo dice.
-- [ ] La primera vez se pregunta la carpeta de tomas (propuesta: Documentos/Strumming/Tomas); se cambia desde el panel y las tomas viejas no se mueven.
-- [ ] El audio se escribe mientras se toca; si la tarjeta falla a mitad, se guarda lo tocado y se avisa; si no se puede guardar, se avisa y se deja elegir otra carpeta sin perder la toma.
-- [ ] El archivo de análisis se guarda y se abre (versión, valores que sobran ignorados, versión futura ignorada sin error); guarda los tramos de cada escalón con su tempo y sus compases.
-- [ ] Mientras dura la toma, los demás modos, «Abrir…» y «Nuevo…» están desactivados (con su motivo en la ayuda); cerrar la ventana la para y la guarda; antes y después, todo vale.
-- [ ] Con la tarjeta falsa, una toma con un plan de tres escalones queda con tres tramos y los números de resumen esperados.
-- [ ] Pruebas de dominio (formato de la toma, resúmenes), de dibujo con `QImage` y de la ventana sin pantalla.
+- [x] Mientras se toca, la línea muestra toda la toma con «ahora» en el borde derecho, un punto por rasgueo, la mediana de cada 4 s en verde o naranja y una raya con el BPM en cada cambio de escalón; encima, el resumen (duración, rasgueos, % en zona, media y dispersión). La vista no se mueve mientras se toca.
+- [x] Al parar, la toma queda guardada con el nombre «Toma AAAA-MM-DD HH.MM»: el audio mono sin pérdida y el análisis; una toma de menos de 10 s o sin ningún rasgueo no se guarda y la pantalla lo dice.
+- [x] La primera vez se pregunta la carpeta de tomas (propuesta: Documentos/Strumming/Tomas); se cambia desde el panel y las tomas viejas no se mueven.
+- [x] El audio se escribe mientras se toca; si la tarjeta falla a mitad, se guarda lo tocado y se avisa; si no se puede guardar, se avisa y se deja elegir otra carpeta sin perder la toma.
+- [x] El archivo de análisis se guarda y se abre (versión, valores que sobran ignorados, versión futura ignorada sin error); guarda los tramos de cada escalón con su tempo y sus compases.
+- [x] Mientras dura la toma, los demás modos, «Abrir…» y «Nuevo…» están desactivados (con su motivo en la ayuda); cerrar la ventana la para y la guarda; antes y después, todo vale.
+- [x] Con la tarjeta falsa, una toma con un plan de tres escalones queda con tres tramos y los números de resumen esperados.
+- [x] Pruebas de dominio (formato de la toma, resúmenes), de dibujo con `QImage` y de la ventana sin pantalla.
+
+
+**Estado (2026-12-20):** hecha, con la tarjeta falsa. Cada toma se escribe como FLAC mono de 16 bits en una carpeta provisional del sistema mientras suena (en el hilo de análisis, nunca en la llamada de audio) y, al parar, se copia a la carpeta de tomas junto con su análisis `.pulso.json` (versión 1: tramos con su tempo y compases, cada rasgueo con su hueco y su desvío, y un resumen para la lista). Así, una carpeta que falla no pierde la toma. **Sin validar a ojo ni con la tarjeta real:** el aspecto de la línea de la toma, la pregunta de la carpeta la primera vez y qué hace PortAudio al desenchufar la tarjeta a mitad de una toma (la prueba usa una tarjeta falsa que deja de estar activa).
 
 ### Blocked by
 - 2

@@ -20,6 +20,7 @@ from .adapters.portaudio_duplex import PortAudioDuplex
 from .adapters.rubberband import RubberBand
 from .adapters import rubberband_live
 from .adapters.stem_files import SoundFileAudio
+from .adapters.take_files import TakeFiles
 from .adapters.project_files import DiskProjectFiles, ZipArchive
 from .adapters.render_origins import JsonRenderOrigins
 from .adapters.text_files import PlainTextFiles
@@ -115,6 +116,7 @@ class Services:
     package: SongPackage
     trim: TrimVideo
     duplex: PortAudioDuplex             # la tarjeta de audio del modo «Pulso» (ADR 0005)
+    takes: TakeFiles                    # las tomas del modo «Pulso» en disco
 
 
 def build(stretch: Optional[str] = None, tempo: Optional[str] = None) -> Services:
@@ -140,7 +142,7 @@ def build(stretch: Optional[str] = None, tempo: Optional[str] = None) -> Service
         diagnostic_report=DiagnosticReport(PlainTextFiles()),
         projects=Projects(project_files, repository), versions=Versions(repository),
         package=SongPackage(project_files, ZipArchive(), repository), trim=TrimVideo(ff, ff, project_files, repository),
-        duplex=PortAudioDuplex(),
+        duplex=PortAudioDuplex(), takes=TakeFiles(),
     )
 
 

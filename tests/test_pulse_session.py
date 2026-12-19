@@ -360,3 +360,89 @@ def test_a_new_take_starts_with_no_hits_and_the_old_ones_are_not_mixed_in():
     s.start(line(120.0, False), ClickSettings.default(4, 2))
     assert s.hits == []
     s.close()
+
+
+# ───────────────────────────── el audio de la toma, escrito mientras se toca (fase 5) ─────────────────────────────
+from fakes_pulse import FakeStore  # noqa: E402
+
+
+def recorded(store=None, count_in=True, threaded=False, bpm=120.0, seconds=6.0, devs=(0.0,) * 4, ramp=False):
+    fake = FakeDuplex()
+    store = store if store is not None else FakeStore()
+    s = PulseSession(fake, threaded=threaded, store=store)
+    s.open("Tarjeta falsa", 0)
+    s.start(line(bpm, count_in), ClickSettings.default(4, 2))
+    play(fake, s, list(devs))
+    fake.stream.seconds(seconds)
+    return fake, s, store
+
+
+def test_the_audio_of_the_take_is_written_from_the_start_of_the_line_count_in_included_and_nothing_before_it():
+    fake, s, store = recorded()
+    origin = s.origin
+    assert origin == int(LEAD_S * SR) and store.begun[0].blocks == []                  # la llamada de audio no escribe: solo el análisis (drain)
+    s.drain()
+    w = store.begun[0]
+    audio = w.audio
+    assert len(audio) == fake.stream.pos - origin                                        # desde el principio de la línea hasta el último bloque
+    sig = np.concatenate([np.asarray(fake.source(p, 480)) for p in range(0, fake.stream.pos, 480)])[: fake.stream.pos]
+    assert np.array_equal(audio, sig[origin: origin + len(audio)])                       # y es exactamente lo que entró por la guitarra
+    s.close()
+
+
+def test_stopping_closes_the_audio_and_remembers_when_it_stopped_so_the_take_can_be_built():
+    fake, s, store = recorded(seconds=5.0)
+    tr = s.track
+    assert tr.writer is store.begun[0] and tr.audio is None
+    run = s.stop()
+    assert run is not None and tr.writer is None and tr.audio is store.begun[0] and store.begun[0].closed
+    assert tr.end_s == pytest.approx((fake.stream.pos - run.origin) / SR, abs=1e-6)
+    assert len(store.begun[0].audio) == fake.stream.pos - run.origin                    # lo que quedaba por analizar entró antes de cerrar
+    s.close()
+
+
+def test_closing_the_card_in_the_middle_of_a_take_still_closes_the_audio_file():
+    fake, s, store = recorded(seconds=4.0)
+    s.close()
+    assert store.begun[0].closed and s.track.audio is store.begun[0]
+
+
+def test_a_disk_that_fills_up_loses_the_audio_but_not_the_analysis_and_the_take_says_why():
+    store = FakeStore(fail_after=3)
+    fake, s, store = recorded(store=store, seconds=6.0)
+    s.drain()
+    assert len(s.hits) == 4 and all(abs(h.dev_ms) <= 2.0 for h in s.hits)                 # el análisis sigue
+    assert "No queda espacio" in s.track.audio_error and s.track.writer is None and s.track.audio is None
+    assert store.discarded == [store.begun[0]]
+    s.stop()
+    assert s.track.audio is None
+    s.close()
+
+
+def test_when_the_audio_file_cannot_even_be_started_the_take_is_analysed_anyway():
+    fake, s, store = recorded(store=FakeStore(fail_begin="Carpeta provisional sin permiso"), seconds=6.0)
+    s.drain()
+    assert s.track.writer is None and "sin permiso" in s.track.audio_error and len(s.hits) == 4
+    s.close()
+
+
+def test_without_a_store_or_without_a_guitar_nothing_is_recorded():
+    fake = FakeDuplex()
+    s = PulseSession(fake, threaded=False); s.open("Tarjeta falsa", 0)
+    s.start(line(), ClickSettings.default(4, 2))
+    assert s.track.writer is None and s.track.audio_error == ""
+    s.close()
+    store = FakeStore()
+    s = PulseSession(FakeDuplex(), threaded=False, store=store); s.open("Tarjeta falsa", None)
+    s.start(line(), ClickSettings.default(4, 2))
+    assert s.track is None and store.begun == []
+    s.close()
+
+
+def test_the_threaded_session_writes_the_same_audio_as_the_drained_one():
+    fake, s, store = recorded(threaded=True, seconds=5.0)
+    time.sleep(0.2)
+    s.stop()
+    w = store.begun[0]
+    assert w.closed and len(w.audio) == fake.stream.pos - int(LEAD_S * SR)
+    s.close()

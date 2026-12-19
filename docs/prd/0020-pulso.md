@@ -192,3 +192,14 @@ La persona aprobó el PRD y las siete fases y se fue a dormir («lo reviso maña
 - Cada objetivo (Sobre, Antes, Después) recuerda su propio desvío y su margen.
 - Con huecos de menos de 60 ms el modo avisa (bajo el metrónomo, en la descripción del plan y en el pie de la pantalla) de que no se pueden distinguir los ataques.
 - Al cambiar el objetivo con la toma parada, la franja vuelve a medir lo mismo con la zona nueva.
+
+**Fase 5 — la toma**
+- El audio de la toma (FLAC mono de 16 bits, cuenta atrás incluida) se escribe en una carpeta **provisional** del sistema mientras suena y se copia a la carpeta de tomas, junto con el análisis, al parar. Si la carpeta falla (disco lleno, ya no existe, es un archivo) la toma no se pierde: espera, el botón de empezar se desactiva con el motivo en su ayuda y se ofrece «Guardar en otra carpeta…» o «Descartar la toma». Si el audio no se puede escribir, la toma se guarda solo con el análisis y lo dice.
+- **La carpeta se pregunta al guardar la primera toma que merezca guardarse** (no al empezar, para no estorbar): se propone Documentos/Strumming/Tomas y se puede elegir otra o dejarlo para luego (la toma espera). Una toma descartada nunca pregunta nada.
+- Cerrando la ventana en mitad de una toma se guarda sin preguntar; si aún no había carpeta elegida va a la propuesta, esta vez, y no se recuerda. Si falla justo entonces, el audio provisional se queda en la carpeta temporal del sistema (no hay recuperación al volver a abrir).
+- La duración de la toma cuenta desde el primer pulso hasta que se para (la cuenta atrás no suma); por eso «menos de 10 s» se mide sin ella, aunque el audio la incluya.
+- Dos tomas en el mismo minuto no se pisan: la segunda lleva « (2)».
+- Si la tarjeta se va a mitad, se para, se guarda lo tocado con una nota (también dentro del análisis) y se avisa.
+- Archivo de análisis, versión 1: cada rasgueo como `[instante, hueco, desvío]` (el compás, el escalón y el tempo se recalculan con los tramos), los tramos con su escalón, tempo, inicio, fin y compases (los del último, con decimales) y un resumen para la lista de la fase 6. Lo que sobra se ignora y una versión de más adelante se ignora entera.
+- La línea de la toma enseña al menos 10 s (mientras dura menos) y después toda la toma con «ahora» en el borde derecho; arriba es «después del pulso». La mediana de cada 4 s va como una raya gruesa (verde en zona, naranja fuera). El zoom con Mayús + rueda y la selección se dejan para la fase 6 (revisar).
+- Un retoque general: un chip bloqueado que estaba elegido se sigue viendo elegido (antes parecía apagado, y con el objetivo bloqueado no se sabía cuál era).

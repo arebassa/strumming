@@ -123,6 +123,41 @@ class CardPanel(Panel):
         self._apply_enabled()
 
 
+class TakesPanel(Panel):
+    """Sección «Tomas»: dónde se guardan, cómo acabó la última y, si no se pudo guardar, cómo salvarla."""
+    changeFolderRequested = Signal()
+    saveElsewhereRequested = Signal()
+    discardRequested = Signal()
+    EXPOSED = ()
+
+    def __init__(self, folder: str = ""):
+        super().__init__()
+        self.lbl_folder = QLabel(""); self.lbl_folder.setWordWrap(True); self.lbl_folder.setTextFormat(Qt.PlainText)
+        self.lbl_change = QLabel(link("change", "Cambiar la carpeta…")); self.lbl_change.setTextFormat(Qt.RichText)
+        self.lbl_change.setCursor(Qt.PointingHandCursor); self.lbl_change.setToolTip("Dónde se guardan las tomas nuevas (las que ya hay no se mueven)")
+        self.lbl_status = QLabel(""); self.lbl_status.setWordWrap(True); self.lbl_status.setTextFormat(Qt.PlainText); self.lbl_status.hide()
+        self.lbl_pending = QLabel(link("save", "Guardar en otra carpeta…") + "   ·   " + link("discard", "Descartar la toma"))
+        self.lbl_pending.setTextFormat(Qt.RichText); self.lbl_pending.setCursor(Qt.PointingHandCursor); self.lbl_pending.hide()
+        lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(6)
+        lay.addWidget(self.lbl_folder); lay.addWidget(self.lbl_change); lay.addWidget(self.lbl_status); lay.addWidget(self.lbl_pending)
+        self.lbl_change.linkActivated.connect(lambda _h: self.changeFolderRequested.emit())
+        self.lbl_pending.linkActivated.connect(lambda h: (self.saveElsewhereRequested if h == "save" else self.discardRequested).emit())
+        self.set_folder(folder)
+
+    def set_folder(self, folder: str) -> None:
+        self.lbl_folder.setText(f"Carpeta de tomas: {folder}" if folder else "Carpeta de tomas: aún sin elegir (se te preguntará al guardar la primera)")
+        self.lbl_folder.setToolTip(folder)
+
+    def set_status(self, text: str) -> None:
+        """Cómo acabó la última toma (guardada, descartada o con un problema); "" lo quita."""
+        self.lbl_status.setText(text)
+        self.lbl_status.setVisible(bool(text))
+
+    def set_pending(self, pending: bool) -> None:
+        """Hay una toma sin guardar: se ofrece guardarla en otra carpeta o descartarla."""
+        self.lbl_pending.setVisible(pending)
+
+
 class ObjectivePanel(Panel):
     """Sección «Objetivo»: sobre el pulso, antes o después, con su desvío y su margen (cada uno recuerda los suyos)."""
     objectiveChanged = Signal()
