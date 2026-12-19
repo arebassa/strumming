@@ -28,7 +28,7 @@ from .modes import DEFAULT_MODE, MODE_ICONS, WORK_MODES
 from .practice import PracticeController
 from .practice_panel import PracticePanel
 from .pulse import PulseController
-from .pulse_panel import CardPanel, MetronomePanel, PlanPanel
+from .pulse_panel import CardPanel, MetronomePanel, ObjectivePanel, PlanPanel
 from .pulse_view import PulseScreen, PulseTransport
 from .panels import (MODE_FAST, MODE_QUALITY, AnalysisPanel, BarsPanel, BlockEditPanel, GridPanel, MarkPanel, NamePanel, NowPanel, PatternLabel,
                      SegmentsPanel, SpeedPanel, TopBar, TransportStrip)
@@ -185,7 +185,12 @@ class MainWindow(QMainWindow):
         self.pulse_metronome = MetronomePanel(float(self.settings.value("pulso/bpm", 80.0)), self.settings.value("pulso/beats", 4, type=int),
                                               self.settings.value("pulso/subs", 2, type=int), self.settings.value("pulso/count_in", True, type=bool))
         _ps = self.settings
+        try:
+            _obj_values = json.loads(_ps.value("pulso/obj_values", "{}"))
+        except (TypeError, ValueError):
+            _obj_values = {}
         self.pulse_card = CardPanel(_ps.value("pulso/correction", 0.0, type=float))
+        self.pulse_objective = ObjectivePanel(str(_ps.value("pulso/obj_kind", "sobre")), _obj_values if isinstance(_obj_values, dict) else {})
         self.pulse_plan = PlanPanel(Plan(_ps.value("pulso/plan_start", 60, type=int), _ps.value("pulso/plan_end", 100, type=int),
                                          _ps.value("pulso/plan_step", 5, type=int), _ps.value("pulso/plan_bars", 8, type=int)))
         self.pulse_screen = PulseScreen()               # la pantalla del modo Pulso: ocupa el sitio del vídeo (PRD 0020)
@@ -239,6 +244,7 @@ class MainWindow(QMainWindow):
                            sec("", self.practice_panel, "practica"),
                            sec("Tarjeta de audio", self.pulse_card, "pulso"),
                            sec("Metrónomo", self.pulse_metronome, "pulso"),
+                           sec("Objetivo", self.pulse_objective, "pulso"),
                            sec("Plan de práctica", self.pulse_plan, "pulso"),
                            sec("Secciones", self.sections_panel, "ver", "ralentizar", "rasgueos", "practica"),
                            sec("Letra", self.letra_panel, "letra", stretch=1),

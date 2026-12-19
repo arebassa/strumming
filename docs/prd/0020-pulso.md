@@ -160,3 +160,35 @@ Un modo nuevo de la barra, «Pulso» (⌘9), que funciona sin vídeo. La app hac
 - Supuestos dichos en voz alta y aceptados: se evalúan todos los huecos de la cuadrícula, suenen o no; la toma se guarda sola al parar; cuenta como rasgueo cualquier ataque que se oiga; la guitarra se oye por el monitor directo de la tarjeta y la app solo hace sonar el clic por la misma tarjeta; macOS pide el permiso de micrófono la primera vez; las tomas no se editan a mano.
 - Precisión (guiones desechables, no van al repositorio): con rasgueos sintéticos (seis cuerdas repartidas, ataque con ruido, bajadas y subidas alternas) un detector causal en el dominio del tiempo dio ±0,5–3 ms con un sesgo de unos 1 ms (calibrable); el detector de ataques del análisis de vídeo, probado con 60 s de «Quan somrius», marca los ataques una mediana de 28 ms tarde por su ventana de 93 ms. Este modo necesita el suyo; el del vídeo queda como está, anotado por si algún día se quiere corregir. Lo que no se pudo comprobar sin tarjeta: la latencia real frente a la declarada y su variación entre arranques; cómo separa el detector la guitarra eléctrica directa real.
 - Un margen de ±15 ms es realista con esta precisión; por debajo de unos 10 ms ya manda la variación natural de quien toca.
+
+### Decisiones tomadas al implementar (2026-12-20, sin la persona delante)
+
+La persona aprobó el PRD y las siete fases y se fue a dormir («lo reviso mañana»); estas son las decisiones pequeñas que se tomaron por ella, siempre por la opción más simple. Todo lo que dependa de la tarjeta, la guitarra o la pantalla real está marcado «sin validar a ojo» en `docs/issues/0020-pulso.md`.
+
+**Fase 1 — el modo y su metrónomo**
+- Al entrar en Pulso el vídeo se pausa (no se toca su posición, su bucle ni su velocidad) y se queda así al salir.
+- Los ajustes del clic del modo se guardan aparte de los de la Práctica (`pulso/click`): el clic de Pulso es «el Clic», pero con su propia configuración.
+- Mientras suena se bloquean los demás modos, «Abrir…» y «Nuevo…», con el motivo en la ayuda emergente.
+
+**Fase 2 — el plan de subida**
+- «Saltar escalón» y «Reiniciar» actúan en la primera barra de compás que llega al menos 0,3 s después de pulsar (nunca dentro de la cuenta atrás). Saltar varias veces seguidas suma; en el último escalón no hace nada.
+- Mientras corre el plan, el campo de BPM enseña el escalón de ahora y, al parar, vuelve al tempo fijo que había. El plan se recuerda aparte del tempo fijo.
+
+**Fase 3 — la tarjeta**
+- La corriente se abre al entrar en el modo (no al empezar) para que el medidor de nivel siga la guitarra; se queda abierta hasta salir.
+- Si no se recordaba ninguna y solo hay una tarjeta, se elige sola; si la recordada ya no está, se avisa y no se elige otra.
+- **Sin tarjeta (o si no se puede abrir) no suena nada**: el botón de empezar y la barra espaciadora explican por qué. Ya no se reproduce el clic por la salida del Mac como en la fase 1.
+- La lista de tarjetas solo se vuelve a pedir a PortAudio con la corriente cerrada (si no, se rompería la que está abierta).
+- La tarjeta, la entrada y la corrección se bloquean mientras suena.
+- PortAudio no avisa de que macOS ha negado el micrófono: se deduce de tres segundos de silencio digital exacto y se enseña un aviso con el motivo probable.
+- Desenchufar la tarjeta se detecta porque la corriente deja de estar activa; **no se ha comprobado con una tarjeta real**.
+- La comprobación de latencia con un cable (`tools/pulso_latencia.py`) queda para la persona; su resultado va en el ADR 0005.
+
+**Fase 4 — cada rasgueo respecto al pulso**
+- Valores de partida del detector, medidos con rasgueos sintéticos: salto de **7 dB** (con 9 se perdían subidas tras un acorde sonando; con 5–6 aparecían ataques de más), suelo 0,0015, reposo 60 ms recortado a la mitad del hueco más rápido, sesgo 0. Quedan **por ajustar con la guitarra real**.
+- El análisis va en un hilo propio alimentado por una cola; la llamada de audio solo copia el bloque. Los tests usan `drain()` para no depender del hilo.
+- «Huecos del compás» enseña la media por celda y, debajo, la media de cada hueco. La franja tiene una escala fija de ±100 ms; lo que cae fuera se dibuja como un aro pegado al borde.
+- Se descarta el BPM grande de la fase 1 (el tempo ya está en la barra inferior); se conserva una fila pequeña de puntos con el hueco que suena.
+- Cada objetivo (Sobre, Antes, Después) recuerda su propio desvío y su margen.
+- Con huecos de menos de 60 ms el modo avisa (bajo el metrónomo, en la descripción del plan y en el pie de la pantalla) de que no se pueden distinguir los ataques.
+- Al cambiar el objetivo con la toma parada, la franja vuelve a medir lo mismo con la zona nueva.

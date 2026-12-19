@@ -8,10 +8,11 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout
 
 from ...domain.metronome import BEATS_RANGE, MAX_BPM, MIN_BPM, PLAN_BARS_RANGE, PLAN_STEP_RANGE, SUBS_RANGE, Plan
+from ...domain.pulse import KINDS, MARGIN_RANGE, OFFSET_RANGE, PRESETS, Objective
 from .panels import Panel
 from .practice_panel import StairsView
 from .pulse_view import LevelMeter
-from .widgets import hbox, shrinkable
+from .widgets import hbox, segmented, shrinkable
 
 LINK = "#7fb0ff"            # el color va en línea: la paleta no llega a un enlace bajo la hoja de estilos
 
@@ -122,6 +123,67 @@ class CardPanel(Panel):
         self._apply_enabled()
 
 
+class ObjectivePanel(Panel):
+    """Sección «Objetivo»: sobre el pulso, antes o después, con su desvío y su margen (cada uno recuerda los suyos)."""
+    objectiveChanged = Signal()
+    EXPOSED = ()
+
+    def __init__(self, kind: str = "sobre", values: dict = None):
+        super().__init__()
+        self._values = {k: tuple(PRESETS[k]) for k in KINDS}                # (desvío, margen) de cada objetivo
+        for k, v in (values or {}).items():
+            if k in self._values:
+                self._values[k] = (int(v[0]), int(v[1]))
+        self.kind = kind if kind in KINDS else "sobre"
+        self.group, self.buttons, row = segmented(["Sobre", "Antes", "Después"])
+        self.buttons[KINDS.index(self.kind)].setChecked(True)
+        tips = ("Que cada rasgueo caiga justo en el pulso", "Que cada rasgueo caiga un poco antes del pulso (tocar adelantado)",
+                "Que cada rasgueo caiga un poco después del pulso (tocar atrasado)")
+        for b, tip in zip(self.buttons, tips):
+            b.setToolTip(tip)
+        self.lbl_zone = QLabel(""); self.lbl_zone.setStyleSheet("color:#4fbf7a;font-weight:700;")
+        self.spin_offset = QSpinBox(); self.spin_offset.setRange(*OFFSET_RANGE); self.spin_offset.setSuffix(" ms")
+        self.spin_margin = QSpinBox(); self.spin_margin.setRange(*MARGIN_RANGE); self.spin_margin.setPrefix("± "); self.spin_margin.setSuffix(" ms")
+        self.spin_offset.setToolTip("Dónde quieres que caiga el rasgueo respecto al pulso: negativo = antes, positivo = después")
+        self.spin_margin.setToolTip("Cuánto te puedes desviar de ese punto y seguir dentro de la zona")
+        shrinkable(self.spin_offset, self.spin_margin, minw=70)
+        self._load(self.kind)
+        gr = QGridLayout(); gr.setSpacing(6)
+        for col, (text, w) in enumerate((("Desvío", self.spin_offset), ("Margen", self.spin_margin))):
+            gr.addWidget(QLabel(text), 0, col); gr.addWidget(w, 1, col)
+        top = QHBoxLayout(); top.setSpacing(10); top.addLayout(row); top.addWidget(self.lbl_zone); top.addStretch(1)
+        lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(8)
+        lay.addLayout(top); lay.addLayout(gr)
+        self.group.idClicked.connect(self._kind_clicked)
+        self.spin_offset.valueChanged.connect(self._edited); self.spin_margin.valueChanged.connect(self._edited)
+
+    def _load(self, kind: str) -> None:
+        off, mar = self._values[kind]
+        for sp, v in ((self.spin_offset, off), (self.spin_margin, mar)):
+            sp.blockSignals(True); sp.setValue(v); sp.blockSignals(False)
+        self.lbl_zone.setText(self.objective().label().split(" ", 1)[1])
+
+    def _kind_clicked(self, i: int) -> None:
+        self.kind = KINDS[i]
+        self._load(self.kind)
+        self.objectiveChanged.emit()
+
+    def _edited(self, *_):
+        self._values[self.kind] = (self.spin_offset.value(), self.spin_margin.value())
+        self.lbl_zone.setText(self.objective().label().split(" ", 1)[1])
+        self.objectiveChanged.emit()
+
+    def objective(self) -> Objective:
+        return Objective(self.kind, self.spin_offset.value(), self.spin_margin.value())
+
+    def values(self) -> dict:
+        return {k: list(v) for k, v in self._values.items()}
+
+    def set_locked(self, locked: bool, reason: str = "") -> None:
+        for w in (*self.buttons, self.spin_offset, self.spin_margin):
+            w.setEnabled(not locked)
+
+
 class MetronomePanel(Panel):
     """Sección «Metrónomo»: tempo, compás, los sonidos del clic y la cuenta atrás."""
     bpmChanged = Signal(float)
@@ -147,8 +209,9 @@ class MetronomePanel(Panel):
             lb = QLabel(text); lb.setToolTip(tip); w.setToolTip(tip)
             gr.addWidget(lb, 0, col); gr.addWidget(w, 1, col)
         row = QHBoxLayout(); row.setSpacing(14); row.addWidget(self.lbl_sounds); row.addWidget(self.chk_count_in); row.addStretch(1)
+        self.lbl_warning = QLabel(""); self.lbl_warning.setWordWrap(True); self.lbl_warning.setStyleSheet("color:#f0a020;"); self.lbl_warning.hide()
         lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(8)
-        lay.addLayout(gr); lay.addLayout(row)
+        lay.addLayout(gr); lay.addLayout(row); lay.addWidget(self.lbl_warning)
         self.spin_bpm.valueChanged.connect(self.bpmChanged)
         self.spin_beats.valueChanged.connect(lambda *_: self.meterChanged.emit())
         self.spin_subs.valueChanged.connect(lambda *_: self.meterChanged.emit())
@@ -170,6 +233,11 @@ class MetronomePanel(Panel):
 
     def set_bpm_silently(self, bpm: float) -> None:
         self.spin_bpm.blockSignals(True); self.spin_bpm.setValue(bpm); self.spin_bpm.blockSignals(False)
+
+    def set_warning(self, text: str) -> None:
+        """Un aviso bajo los ajustes (por ejemplo, que a este tempo los huecos son tan cortos que no se distinguen los ataques); "" lo quita."""
+        self.lbl_warning.setText(text)
+        self.lbl_warning.setVisible(bool(text))
 
 
 class PlanPanel(Panel):

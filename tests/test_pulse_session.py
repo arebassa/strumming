@@ -180,3 +180,183 @@ def test_the_round_trip_is_what_the_card_declares_plus_the_correction_and_the_se
     assert not s.alive
     s.close()
     assert not s.alive                                                                  # (cerrada también deja de estar viva)
+
+
+# ───────────────────────────── cada rasgueo respecto al pulso (fase 4) ─────────────────────────────
+import threading
+import time
+
+from synth_strums import strum
+
+
+def play(fake, s, devs_ms, first_slot=0, every=2, seed=3, sr=SR, rtl=None):
+    """Pone en la entrada de la tarjeta falsa un rasgueo (sintético, bajadas y subidas) cada `every` huecos a partir del `first_slot`, cada uno a
+    `devs_ms[i]` ms del hueco (en el reloj de la corriente: el clic sale en `origin + hueco` y la guitarra le llega `rtl` después)."""
+    rng = np.random.default_rng(seed)
+    rtl = s.latency if rtl is None else rtl
+    n = int(sr * (s.line.slot_time(first_slot + every * len(devs_ms)) + 3.0)) + s.origin
+    sig = np.zeros(n, np.float32)
+    frames = []
+    for i, d in enumerate(devs_ms):
+        k = first_slot + every * i
+        at = s.origin + int(round(s.line.slot_time(k) * sr)) + int(round((rtl + d / 1000.0) * sr))
+        w = strum(0.006, i % 2 == 1, sr, rng) * 0.5
+        sig[at: at + len(w)] += w[: max(0, n - at)]
+        frames.append(at)
+    fake.source = lambda pos, m: sig[pos: pos + m] if pos < n else np.zeros(m, np.float32)
+    return frames
+
+
+def take(devs_ms, bpm=120.0, count_in=False, beats=4, subs=2, every=2, first_slot=0, threaded=False, **kw):
+    fake = FakeDuplex(**kw)
+    s = PulseSession(fake, threaded=threaded)
+    s.open("Tarjeta falsa", 0)
+    s.start(line(bpm, count_in, beats, subs), ClickSettings.default(beats, subs))
+    frames = play(fake, s, devs_ms, first_slot=first_slot, every=every)
+    fake.stream.seconds(s.line.slot_time(first_slot + every * len(devs_ms)) + 1.5)
+    s.drain()
+    return fake, s, frames
+
+
+def test_synthetic_strums_a_known_distance_from_the_pulse_come_out_with_that_deviation():
+    for dev in (-30.0, 0.0, 40.0):
+        fake, s, frames = take([dev] * 12)
+        hits = s.hits
+        assert len(hits) == 12 and [h.slot for h in hits] == list(range(0, 24, 2))
+        assert all(abs(h.dev_ms - dev) <= 2.0 for h in hits), (dev, [round(h.dev_ms, 1) for h in hits])
+        assert all(abs(h.frame - f) <= 0.003 * SR + 0.012 * SR * 0 for h, f in zip(hits, frames))
+        s.close()
+
+
+def test_the_deviation_takes_the_declared_latency_and_the_correction_into_account():
+    fake, s, _ = take([0.0] * 6, latency=0.0123)
+    assert all(abs(h.dev_ms) <= 2.0 for h in s.hits)
+    s.close()
+    fake = FakeDuplex(latency=0.012)
+    s = PulseSession(fake, threaded=False); s.open("Tarjeta falsa", 0); s.correction = 0.005               # la guitarra llega 5 ms más tarde de lo que declara la tarjeta
+    s.start(line(120.0, False), ClickSettings.default(4, 2))
+    play(fake, s, [0.0] * 6, rtl=0.012 + 0.005)
+    fake.stream.seconds(6.0); s.drain()
+    assert len(s.hits) == 6 and all(abs(h.dev_ms) <= 2.0 for h in s.hits)
+    s.close()
+
+
+def test_what_is_played_in_the_count_in_does_not_count_and_the_first_pulse_is_slot_zero():
+    fake = FakeDuplex()
+    s = PulseSession(fake, threaded=False); s.open("Tarjeta falsa", 0)
+    s.start(line(120.0, count_in=True), ClickSettings.default(4, 2))
+    play(fake, s, [0.0] * 4, first_slot=-8, every=2)                                     # cuatro rasgueos en la cuenta atrás (huecos −8, −6, −4, −2)
+    play_more = play(fake, s, [0.0] * 3, first_slot=0, every=2, seed=9)                  # …y esta llamada los sustituye: solo cuentan los de después
+    fake.stream.seconds(s.line.slot_time(8) + 1.0); s.drain()
+    assert [h.slot for h in s.hits] == [0, 2, 4] and s.hits[0].t == pytest.approx(0.0, abs=0.003)
+    s.close()
+
+
+def test_a_strum_before_the_first_pulse_counts_for_it_when_the_objective_is_to_play_before():
+    fake, s, _ = take([-30.0] * 4, count_in=True)
+    assert s.hits[0].slot == 0 and s.hits[0].dev_ms == pytest.approx(-30.0, abs=2.0) and s.hits[0].t < 0
+    s.close()
+
+
+def test_noise_and_a_buzz_on_the_input_are_not_strums():
+    fake = FakeDuplex(source=lambda pos, n: np.random.default_rng(pos).normal(0, 0.01, n).astype(np.float32) + 0.05 * np.sin(2 * np.pi * 60 * (pos + np.arange(n)) / SR).astype(np.float32))
+    s = PulseSession(fake, threaded=False); s.open("Tarjeta falsa", 0)
+    s.start(line(120.0, True), ClickSettings.default(4, 2))
+    fake.stream.seconds(8.0); s.drain()
+    assert s.hits == []
+    s.close()
+
+
+def test_close_strums_count_as_one_on_a_normal_grid_and_as_two_on_a_fast_one():
+    fake = FakeDuplex()
+    s = PulseSession(fake, threaded=False); s.open("Tarjeta falsa", 0)
+    s.start(line(120.0, False), ClickSettings.default(4, 2))
+    assert s.too_fast is False
+    s.stop(); s.close()
+    for bpm, subs, want in ((120.0, 2, 1), (150.0, 4, 2)):                               # huecos de 250 ms y de 100 ms (reposo de 50 ms)
+        fake = FakeDuplex()
+        s = PulseSession(fake, threaded=False); s.open("Tarjeta falsa", 0)
+        s.start(MetronomeLine(Meter(4, subs), [Segment(bpm)], False), ClickSettings.default(4, subs))
+        rng = np.random.default_rng(1)
+        n = int(SR * 4.0) + s.origin
+        sig = np.zeros(n, np.float32)
+        for gap in (0.0, 0.055):                                                         # dos rasgueos de chasquido a 55 ms uno del otro
+            at = s.origin + int(SR * (1.0 + gap)) + int(0.012 * SR)
+            b = (rng.normal(0, 1, 1200) * np.exp(-np.arange(1200) / (0.003 * SR))).astype(np.float32) * 0.3
+            sig[at: at + 1200] += b
+        fake.source = lambda pos, m, sig=sig: sig[pos: pos + m] if pos < len(sig) else np.zeros(m, np.float32)
+        fake.stream.seconds(3.5); s.drain()
+        assert len(s.hits) == want, (bpm, subs, [round(h.t, 3) for h in s.hits])
+        s.close()
+
+
+def test_the_session_says_when_the_grid_is_too_fast_to_tell_attacks_apart():
+    fake = FakeDuplex()
+    s = PulseSession(fake, threaded=False); s.open("Tarjeta falsa", 0)
+    s.start(MetronomeLine(Meter(4, 4), [Segment(300.0)], False), ClickSettings.default(4, 4))      # 50 ms por hueco
+    assert s.too_fast
+    s.stop()
+    s.start(MetronomeLine(Meter(4, 4), [Segment(240.0)], False), ClickSettings.default(4, 4))      # 62,5 ms
+    assert not s.too_fast
+    s.close()
+
+
+def test_the_hit_is_available_a_few_ms_after_the_attack_and_the_screen_poll_keeps_it_under_a_tenth_of_a_second():
+    from strumming.adapters.gui.pulse import TICK_MS
+    fake = FakeDuplex()
+    s = PulseSession(fake, threaded=False); s.open("Tarjeta falsa", 0)
+    s.start(line(120.0, False), ClickSettings.default(4, 2))
+    frames = play(fake, s, [0.0] * 3)
+    seen = {}
+    for _ in range(int(5.0 * SR / 480)):
+        fake.stream.run(480, block=480); s.drain()
+        for i, h in enumerate(s.hits):
+            seen.setdefault(i, fake.stream.pos)
+    assert len(seen) == 3
+    for i, f in enumerate(frames):
+        wait = (seen[i] - f) / SR
+        assert 0 < wait < 0.020, wait                                                    # lo que tarda en saberse: la ventana de futuro y el bloque
+        assert wait + TICK_MS / 1000 < 0.100                                             # y la ventana lo lee cada TICK_MS
+    s.close()
+
+
+def test_a_busy_window_does_not_lose_audio_the_analysis_runs_on_its_own_thread():
+    fake = FakeDuplex()
+    s = PulseSession(fake)                                                              # con su hilo de análisis
+    s.open("Tarjeta falsa", 0)
+    s.start(line(120.0, False), ClickSettings.default(4, 2))
+    play(fake, s, [0.0] * 10)
+    def card():                                                                          # la tarjeta (su hilo de audio) sigue pidiendo bloques, a 20 veces el tiempo real…
+        for _ in range(int(12.0 * SR / 480)):
+            fake.stream.run(480, block=480)
+            time.sleep(0.0005)
+    t = threading.Thread(target=card)
+    t.start()
+    time.sleep(0.5)                                                                      # …mientras la ventana está ocupada medio segundo sin mirar nada
+    t.join()
+    s.drain()
+    assert s.dropped == 0 and s.analysis_errors == 0 and s.frames == fake.stream.pos
+    assert len(s.hits) == 10 and all(abs(h.dev_ms) <= 2.0 for h in s.hits)
+    s.close()
+    assert s._worker is None
+
+
+def test_the_audio_callback_only_copies_the_block_and_never_analyses_it():
+    fake = FakeDuplex()
+    s = PulseSession(fake, threaded=False); s.open("Tarjeta falsa", 0)
+    s.start(line(120.0, False), ClickSettings.default(4, 2))
+    play(fake, s, [0.0] * 3)
+    fake.stream.seconds(2.0)
+    assert s.hits == [] and s._q.qsize() > 0                                            # la llamada solo encola
+    s.drain()
+    assert len(s.hits) >= 1 and s._q.qsize() == 0
+    s.close()
+
+
+def test_a_new_take_starts_with_no_hits_and_the_old_ones_are_not_mixed_in():
+    fake, s, _ = take([0.0] * 4)
+    assert len(s.hits) == 4
+    s.stop()
+    s.start(line(120.0, False), ClickSettings.default(4, 2))
+    assert s.hits == []
+    s.close()

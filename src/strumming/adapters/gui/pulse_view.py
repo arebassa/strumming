@@ -8,9 +8,11 @@ import math
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget
 
+from ...domain.pulse import GapTable, LiveStats, Objective, fmt_ms
 from .click_dialog import sub_name
+from .widgets import segmented
 
 BG, FG, MUTED = "#101114", "#d7d9de", "#8d919b"
 BLUE, ORANGE, RED, GREEN = "#3b78f0", "#f0a020", "#e5534b", "#4fbf7a"
@@ -81,7 +83,7 @@ class BeatDots(QWidget):
     def __init__(self):
         super().__init__()
         self.beats, self.subs, self.current, self.counting = 4, 2, -1, False
-        self.setMinimumHeight(96)
+        self.setFixedHeight(54)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
     def set_state(self, beats: int, subs: int, current: int = -1, counting: bool = False) -> None:
@@ -95,39 +97,242 @@ class BeatDots(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         n = self.beats * self.subs
         cw = self.width() / n
-        cy = self.height() * 0.42
-        f = QFont(self.font()); f.setPointSize(11); p.setFont(f)
+        cy = self.height() * 0.38
+        f = QFont(self.font()); f.setPointSize(10); p.setFont(f)
         for i in range(n):
             b, s = divmod(i, self.subs)
             on = i == self.current
-            r = 15 if s == 0 else 8
+            r = min(9.0, cw * 0.4) if s == 0 else min(5.0, cw * 0.25)
             cx = (i + 0.5) * cw
             p.setPen(QPen(QColor("#3a3c44"), 1))
             p.setBrush(QColor(ORANGE if self.counting else BLUE) if on else QColor("#2a2c31" if s == 0 else "#222328"))
             p.drawEllipse(QPointF(cx, cy), r, r)
-            p.setPen(QColor(FG if s == 0 else MUTED))
-            p.drawText(QRectF(cx - cw / 2, cy + 22, cw, 20), Qt.AlignCenter, sub_name(self.subs, s, b + 1))
+            if cw >= 22:
+                p.setPen(QColor(FG if s == 0 else MUTED))
+                p.drawText(QRectF(cx - cw / 2, cy + 12, cw, 18), Qt.AlignCenter, sub_name(self.subs, s, b + 1))
+
+
+ZONE_FILL = QColor(79, 191, 122, 52)
+
+
+def _text_color(in_zone: bool) -> str:
+    return GREEN if in_zone else ORANGE
+
+
+class DeviationStrip(QWidget):
+    """Franja de desvío: un punto por rasgueo (los 16 últimos, el más nuevo abajo y grande, los viejos apagándose), el pulso en el 0, la zona del
+    objetivo en verde y la media en una raya de puntos. Verde dentro de la zona, naranja fuera."""
+    RANGE = 100.0                                         # ms a cada lado del pulso
+    ROWS = 16
+
+    def __init__(self):
+        super().__init__()
+        self.devs: tuple = ()
+        self.objective = Objective()
+        self.mean = None
+        self.setMinimumHeight(220)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+
+    def set_data(self, devs, objective: Objective, mean) -> None:
+        self.devs, self.objective, self.mean = tuple(devs), objective, mean
+        self.update()
+
+    # la geometría, a la vista de las pruebas
+    def plot_rect(self) -> QRectF:
+        return QRectF(16, 24, max(10.0, self.width() - 32), max(10.0, self.height() - 24 - 34))
+
+    def x_of(self, ms: float) -> float:
+        r = self.plot_rect()
+        return r.left() + (max(-self.RANGE, min(self.RANGE, ms)) + self.RANGE) / (2 * self.RANGE) * r.width()
+
+    def y_of(self, age: int) -> float:
+        """El centro de la fila del rasgueo que tiene `age` rasgueos más nuevos que él (0 = el último, abajo)."""
+        r = self.plot_rect()
+        rh = r.height() / self.ROWS
+        return r.bottom() - rh * (age + 0.5)
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        r = self.plot_rect()
+        p.setPen(Qt.NoPen); p.setBrush(QColor("#17181b")); p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
+        o = self.objective
+        zl, zr = self.x_of(o.low), self.x_of(o.high)
+        p.setBrush(ZONE_FILL); p.drawRect(QRectF(zl, r.top(), max(1.0, zr - zl), r.height()))
+        small = QFont(self.font()); small.setPointSize(9); p.setFont(small)
+        for ms in range(-100, 101, 25):
+            x = self.x_of(ms)
+            p.setPen(QPen(QColor("#2e3036" if ms else "#d7d9de"), 2 if ms == 0 else 1))
+            p.drawLine(QPointF(x, r.top()), QPointF(x, r.bottom()))
+            p.setPen(QColor(MUTED))
+            p.drawText(QRectF(x - 24, r.bottom() + 4, 48, 16), Qt.AlignCenter, fmt_ms(ms, sign=ms > 0))
+        bold = QFont(small); bold.setBold(True)
+        p.setFont(small); p.setPen(QColor(MUTED))
+        p.drawText(QRectF(r.left(), 2, 120, 18), Qt.AlignLeft | Qt.AlignVCenter, "← antes")
+        p.drawText(QRectF(r.right() - 120, 2, 120, 18), Qt.AlignRight | Qt.AlignVCenter, "después →")
+        p.setFont(bold); p.setPen(QColor("#ffffff"))
+        p.drawText(QRectF(self.x_of(0) - 30, 2, 60, 18), Qt.AlignCenter, "pulso")
+        if self.mean is not None:
+            x = self.x_of(self.mean)
+            p.setPen(QPen(QColor("#5aa0ff"), 2, Qt.DashLine)); p.drawLine(QPointF(x, r.top()), QPointF(x, r.bottom()))
+            p.setFont(small); p.setPen(QColor("#5aa0ff"))
+            p.drawText(QRectF(x - 30, r.bottom() + 18, 60, 14), Qt.AlignCenter, "media")
+        n = len(self.devs)
+        for i, d in enumerate(self.devs):
+            age = n - 1 - i
+            col = QColor(_text_color(o.in_zone(d)))
+            col.setAlphaF(0.25 + 0.75 * (i + 1) / max(1, n))
+            rad = 7 if age == 0 else 5
+            x, y = self.x_of(d), self.y_of(age)
+            if abs(d) > self.RANGE:                                           # fuera de la escala: se pega al borde y va hueco
+                p.setPen(QPen(col, 2)); p.setBrush(Qt.NoBrush)
+            else:
+                p.setPen(Qt.NoPen); p.setBrush(col)
+            p.drawEllipse(QPointF(x, y), rad, rad)
+        p.end()
+
+
+class GapsView(QWidget):
+    """Huecos del compás: una fila por compás (los últimos 8, el más nuevo abajo), una columna por hueco, y debajo la media de cada hueco."""
+
+    def __init__(self):
+        super().__init__()
+        self.table = GapTable((), ())
+        self.objective = Objective()
+        self.names: list = []
+        self.current = -1                                 # hueco del compás que suena ahora
+        self.setMinimumHeight(220)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+
+    def set_data(self, table: GapTable, objective: Objective, names, current: int = -1) -> None:
+        self.table, self.objective, self.names, self.current = table, objective, list(names), current
+        self.update()
+
+    LEFT, HEAD, FOOT = 46, 26, 34
+
+    def geometry_of(self):
+        n = max(1, len(self.names))
+        cw = (self.width() - self.LEFT - 12) / n
+        rows = max(1, len(self.table.rows))
+        rh = min(30.0, (self.height() - self.HEAD - self.FOOT) / max(rows, 8))
+        return cw, rh
+
+    def cell_center(self, row: int, col: int) -> QPointF:
+        cw, rh = self.geometry_of()
+        return QPointF(self.LEFT + (col + 0.5) * cw, self.HEAD + (row + 0.5) * rh)
+
+    def mean_center(self, col: int) -> QPointF:
+        cw, rh = self.geometry_of()
+        return QPointF(self.LEFT + (col + 0.5) * cw, self.HEAD + len(self.table.rows) * rh + 22)
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen); p.setBrush(QColor("#17181b")); p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
+        if not self.names:
+            return
+        cw, rh = self.geometry_of()
+        small = QFont(self.font()); small.setPointSize(9); p.setFont(small)
+        o = self.objective
+        for c, name in enumerate(self.names):
+            x = self.LEFT + c * cw
+            if c == self.current:
+                p.setPen(Qt.NoPen); p.setBrush(QColor(255, 255, 255, 14)); p.drawRect(QRectF(x, 4, cw, self.HEAD + len(self.table.rows) * rh + 36))
+            p.setPen(QColor(FG if name[:1].isdigit() else MUTED))
+            p.drawText(QRectF(x, 4, cw, self.HEAD - 6), Qt.AlignCenter, name)
+        for r, (bar, cells) in enumerate(self.table.rows):
+            y = self.HEAD + r * rh
+            p.setPen(QColor(MUTED)); p.drawText(QRectF(2, y, self.LEFT - 8, rh), Qt.AlignRight | Qt.AlignVCenter, str(bar + 1))
+            for c, v in enumerate(cells):
+                self._cell(p, QRectF(self.LEFT + c * cw, y, cw, rh), v, o, cw)
+        y = self.HEAD + len(self.table.rows) * rh + 6
+        p.setPen(QPen(QColor("#3a3c44"), 1)); p.drawLine(QPointF(self.LEFT, y), QPointF(self.width() - 12, y))
+        p.setPen(QColor(MUTED)); p.drawText(QRectF(2, y + 4, self.LEFT - 8, 30), Qt.AlignRight | Qt.AlignVCenter, "media")
+        for c, v in enumerate(self.table.means):
+            self._cell(p, QRectF(self.LEFT + c * cw, y + 4, cw, 30), v, o, cw, mean=True)
+        p.end()
+
+    def _cell(self, p: QPainter, rect: QRectF, v, o: Objective, cw: float, mean: bool = False) -> None:
+        if v is None:
+            if mean:
+                p.setPen(QColor("#5c606a")); p.drawText(rect, Qt.AlignCenter, "sin tocar" if cw >= 52 else "–")
+            return
+        col = QColor(_text_color(o.in_zone(v)))
+        if cw >= 34:
+            p.setPen(col)
+            f = QFont(self.font()); f.setPointSize(9 if not mean else 10); f.setBold(mean); p.setFont(f)
+            p.drawText(rect, Qt.AlignCenter, fmt_ms(v, sign=True, whole=True))
+        else:
+            p.setPen(Qt.NoPen); p.setBrush(col); p.drawEllipse(rect.center(), 4, 4)
 
 
 class PulseScreen(QWidget):
-    """La zona principal del modo: en la fase 1, el tempo en grande y el metrónomo visual."""
+    """La zona principal del modo: el objetivo, el último desvío en grande con sus cuentas y, debajo, la franja de desvío o los huecos del compás."""
+    viewChanged = Signal(str)                             # «franja» o «huecos»
 
     def __init__(self):
         super().__init__()
         self.setObjectName("pulsescreen")
         self.setAttribute(Qt.WA_StyledBackground, True)                    # sin esto un QWidget propio no pinta el fondo de la hoja de estilos
         self.setStyleSheet(f"QWidget#pulsescreen{{background:{BG};}}")
-        self.lbl_bpm = QLabel("80"); self.lbl_bpm.setObjectName("nowchord"); self.lbl_bpm.setAlignment(Qt.AlignCenter)
-        self.lbl_meter = QLabel(""); self.lbl_meter.setObjectName("hint"); self.lbl_meter.setAlignment(Qt.AlignCenter)
+        self.view_group, (self.btn_strip, self.btn_gaps), view_row = segmented(["Franja", "Huecos del compás"])
+        self.btn_strip.setToolTip("Dónde cae cada rasgueo respecto al pulso, uno tras otro")
+        self.btn_gaps.setToolTip("Cada hueco del compás en los últimos 8 compases: si tus «y» caen más tarde que tus pulsos")
+        self.lbl_objective = QLabel("")
+        self.lbl_objective.setStyleSheet(f"background:#1f3a2c;color:{GREEN};border-radius:10px;padding:3px 10px;font-weight:700;")
+        self.lbl_count = QLabel(""); self.lbl_trend = QLabel(""); self.lbl_trend.setObjectName("hint")
+        self.lbl_last = QLabel("—"); self.lbl_last.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.lbl_verdict = QLabel(""); self.lbl_verdict.setAlignment(Qt.AlignRight | Qt.AlignVCenter); self.lbl_verdict.setObjectName("hint")
+        self._style_last(None)
+        self.strip, self.gaps = DeviationStrip(), GapsView()
+        self.stack = QStackedWidget(); self.stack.addWidget(self.strip); self.stack.addWidget(self.gaps)
         self.dots = BeatDots()
         self.lbl_state = QLabel(""); self.lbl_state.setObjectName("hint"); self.lbl_state.setAlignment(Qt.AlignCenter); self.lbl_state.setWordWrap(True)
-        lay = QVBoxLayout(self); lay.setContentsMargins(28, 24, 28, 24); lay.setSpacing(8)
-        lay.addStretch(2); lay.addWidget(self.lbl_bpm); lay.addWidget(self.lbl_meter); lay.addSpacing(18); lay.addWidget(self.dots)
-        lay.addSpacing(10); lay.addWidget(self.lbl_state); lay.addStretch(3)
+        top = QHBoxLayout(); top.setSpacing(12); top.addLayout(view_row); top.addWidget(self.lbl_objective); top.addStretch(1)
+        left = QVBoxLayout(); left.setSpacing(2); left.addWidget(self.lbl_count); left.addWidget(self.lbl_trend); left.addStretch(1)
+        right = QVBoxLayout(); right.setSpacing(0); right.addWidget(self.lbl_last); right.addWidget(self.lbl_verdict)
+        info = QHBoxLayout(); info.addLayout(left, 1); info.addLayout(right)
+        lay = QVBoxLayout(self); lay.setContentsMargins(24, 18, 24, 12); lay.setSpacing(10)
+        lay.addLayout(top); lay.addLayout(info); lay.addWidget(self.stack, 1); lay.addWidget(self.dots); lay.addWidget(self.lbl_state)
+        self.view_group.idClicked.connect(lambda i: self._show_view(("franja", "huecos")[i]))
+        self.set_live(None, Objective())
 
-    def set_tempo(self, bpm: float, beats: int, subs: int) -> None:
-        self.lbl_bpm.setText(f"{bpm:g}".replace(".", ","))
-        self.lbl_meter.setText(f"BPM · {beats} {'pulso' if beats == 1 else 'pulsos'} por compás · {subs} {'subdivisión' if subs == 1 else 'subdivisiones'} por pulso")
+    def _show_view(self, name: str) -> None:
+        self.stack.setCurrentIndex(0 if name == "franja" else 1)
+        self.viewChanged.emit(name)
+
+    def view(self) -> str:
+        return "franja" if self.stack.currentIndex() == 0 else "huecos"
+
+    def set_view(self, name: str) -> None:
+        (self.btn_strip if name == "franja" else self.btn_gaps).setChecked(True)
+        self.stack.setCurrentIndex(0 if name == "franja" else 1)
+
+    def _style_last(self, in_zone) -> None:
+        col = MUTED if in_zone is None else _text_color(in_zone)
+        self.lbl_last.setStyleSheet(f"color:{col};font-size:44px;font-weight:800;")
+        self.lbl_verdict.setStyleSheet(f"color:{col};font-size:13px;" + ("" if in_zone is None else "font-weight:600;"))
+
+    def set_objective(self, o: Objective) -> None:
+        self.lbl_objective.setText(o.label())
+
+    def set_live(self, stats, objective: Objective) -> None:
+        """Pone al día el último desvío, las cuentas y la franja con lo que ha pasado (`LiveStats`; None = todavía nada)."""
+        self.set_objective(objective)
+        if stats is None or stats.last is None:
+            self.lbl_last.setText("—"); self.lbl_verdict.setText(""); self._style_last(None)
+            self.lbl_count.setText("Aún no hay rasgueos"); self.lbl_trend.setText("")
+            self.strip.set_data((), objective, None)
+            return
+        d = stats.last.dev_ms
+        self.lbl_last.setText(f"{fmt_ms(d, sign=True, whole=True)} ms"); self.lbl_verdict.setText(objective.verdict(d)); self._style_last(objective.in_zone(d))
+        pct = round(100 * stats.in_zone16 / stats.n16)
+        self.lbl_count.setText(f"últimos {stats.n16}: {stats.in_zone16} en zona ({pct} %)")
+        self.lbl_trend.setText(f"media de los {min(8, stats.n16)} últimos {fmt_ms(stats.mean8, sign=True, whole=True)} ms · dispersión {fmt_ms(stats.std16, whole=True)} ms")
+        self.strip.set_data(stats.strip, objective, stats.mean8)
+
+    def set_gaps(self, table: GapTable, objective: Objective, names, current: int = -1) -> None:
+        self.gaps.set_data(table, objective, names, current)
 
     def set_state(self, text: str) -> None:
         self.lbl_state.setText(text)

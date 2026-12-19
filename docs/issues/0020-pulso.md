@@ -9,7 +9,7 @@ HITL = necesita que una persona lo juzgue; se deja implementado pero **sin valid
 | 1 | El modo «Pulso» y su metrónomo | HITL | — | 1, 2, 10–16, 59–62 | Hecha (sin validar a ojo) |
 | 2 | El plan de subida | AFK | 1 | 35–41 | Hecha (sin validar a ojo) |
 | 3 | Oír la guitarra: tarjeta, entrada, nivel y corrección | HITL | 1 | 3–9 | Hecha, falta la tarjeta real |
-| 4 | Cada rasgueo respecto al pulso, en vivo | HITL | 3 | 17–31 | Pendiente |
+| 4 | Cada rasgueo respecto al pulso, en vivo | HITL | 3 | 17–31 | Hecha, falta la guitarra real |
 | 5 | La toma: la línea temporal, parar y guardar | HITL | 2, 4 | 32–34, 42–47, 58 | Pendiente |
 | 6 | Las tomas: la lista y revisar una toma | HITL | 5 | 48–57 | Pendiente |
 | 7 | Documentación y paquete | AFK | 3, 6 | 63 | Pendiente |
@@ -107,16 +107,19 @@ La sección «Tarjeta de audio» del panel: elegir la tarjeta (entre las que tie
 La pieza central: el detector de ataques propio, la asignación de cada ataque al hueco más cercano, el objetivo (Sobre, Antes o Después, con su desvío y su margen) y la franja de desvío en la zona principal, con el último desvío en grande y los contadores; la vista «Huecos del compás» en vivo (los últimos 8 compases). «● Empezar» arranca la cuenta atrás y la toma (todavía sin guardar).
 
 ### Acceptance criteria
-- [ ] Con la tarjeta falsa tocando rasgueos sintéticos a −30 ms del pulso, la franja coloca los puntos en −30 ± 2 ms y verdes con el objetivo «Antes −30 ± 15»; a +40 ms los pinta naranjas y el texto dice «fuera de la zona: N ms tarde» (o «pronto» al otro lado).
-- [ ] El detector, con rasgueos sintéticos (seis cuerdas repartidas en 15–50 ms, bajadas y subidas, ruido), marca el comienzo del ataque con un error de menos de 3 ms; no marca zumbido ni ruido de fondo; dos ataques más juntos que el tiempo de reposo cuentan como uno; con un acorde sonando detecta el siguiente rasgueo; en una cuadrícula rápida el reposo se recorta a la mitad del hueco y, con huecos de menos de unos 60 ms, la pantalla avisa de que no se pueden distinguir.
-- [ ] Cada rasgueo se asigna al hueco más cercano de la cuadrícula, suene o no ese hueco; los de la cuenta atrás no cuentan.
-- [ ] El objetivo: tres opciones con sus valores de partida (0 ± 15, −30 ± 15, +30 ± 15 ms), desvío de −100 a +100 y margen de 1 a 50; se recuerdan y se bloquean mientras suena.
-- [ ] La franja muestra el último desvío en grande con «en zona» o «fuera de la zona…», cuántos de los últimos 16 están en zona, la media de los últimos 8 y la dispersión; los puntos antiguos se apagan.
-- [ ] El punto aparece en menos de 100 ms desde el instante del ataque (medido con la tarjeta falsa: de la muestra del ataque al dibujo).
-- [ ] «Huecos del compás» en vivo muestra, por hueco, los últimos 8 compases, la media de cada uno y «sin tocar» donde no hay ataques.
-- [ ] Aunque la ventana esté ocupada, no se pierde ningún bloque de audio (prueba con la ventana bloqueada medio segundo); la llamada de audio no analiza ni escribe.
+- [x] Con la tarjeta falsa tocando rasgueos sintéticos a −30 ms del pulso, la franja coloca los puntos en −30 ± 2 ms y verdes con el objetivo «Antes −30 ± 15»; a +40 ms los pinta naranjas y el texto dice «fuera de la zona: N ms tarde» (o «pronto» al otro lado).
+- [x] El detector, con rasgueos sintéticos (seis cuerdas repartidas en 15–50 ms, bajadas y subidas, ruido), marca el comienzo del ataque con un error de menos de 3 ms; no marca zumbido ni ruido de fondo; dos ataques más juntos que el tiempo de reposo cuentan como uno; con un acorde sonando detecta el siguiente rasgueo; en una cuadrícula rápida el reposo se recorta a la mitad del hueco y, con huecos de menos de unos 60 ms, la pantalla avisa de que no se pueden distinguir.
+- [x] Cada rasgueo se asigna al hueco más cercano de la cuadrícula, suene o no ese hueco; los de la cuenta atrás no cuentan.
+- [x] El objetivo: tres opciones con sus valores de partida (0 ± 15, −30 ± 15, +30 ± 15 ms), desvío de −100 a +100 y margen de 1 a 50; se recuerdan y se bloquean mientras suena.
+- [x] La franja muestra el último desvío en grande con «en zona» o «fuera de la zona…», cuántos de los últimos 16 están en zona, la media de los últimos 8 y la dispersión; los puntos antiguos se apagan.
+- [x] El punto aparece en menos de 100 ms desde el instante del ataque (medido con la tarjeta falsa: de la muestra del ataque al dibujo).
+- [x] «Huecos del compás» en vivo muestra, por hueco, los últimos 8 compases, la media de cada uno y «sin tocar» donde no hay ataques.
+- [x] Aunque la ventana esté ocupada, no se pierde ningún bloque de audio (prueba con la ventana bloqueada medio segundo); la llamada de audio no analiza ni escribe.
 - [ ] **(La persona, con su guitarra)** Con la guitarra real: los puntos caen donde ella nota que toca; se ajustan el umbral, el reposo y el sesgo del detector y se anotan los valores en el PRD.
-- [ ] Pruebas de dominio (detector, asignación, veredicto, resúmenes), de dibujo con `QImage` y de la ventana sin pantalla con la tarjeta falsa.
+- [x] Pruebas de dominio (detector, asignación, veredicto, resúmenes), de dibujo con `QImage` y de la ventana sin pantalla con la tarjeta falsa.
+
+
+**Estado (2026-12-20):** hecha, falta la guitarra real. Detector propio causal (paso alto de 1500 Hz, energía de los 1,5 ms siguientes frente a la de los 40 ms anteriores, salto de 7 dB, suelo 0,0015, reposo de 60 ms recortado a la mitad del hueco, refinado al 25 % del máximo local); medido con rasgueos sintéticos (seis cuerdas, bajadas y subidas, ruido de −55 a −40 dB): 60 de 60 encontrados, ninguno de más, sesgo ≈ −0,1 ms y desviación de 0,2–0,4 ms. Con un salto de 9 dB se perdían 5–9 de 60 subidas tras un acorde sonando, y con 5–6 dB aparecían ataques de más dentro de un rasgueo lento; por eso 7 dB. El análisis va en un hilo propio alimentado por una cola desde la llamada de audio (que solo copia el bloque). **Pendiente de la persona:** con la guitarra real, comprobar que los puntos caen donde ella nota que toca y, si no, ajustar el salto, el reposo, el suelo y el sesgo (los valores de partida están en el dominio, en `DetectorParams`) y anotar aquí los definitivos.
 
 ### Blocked by
 - 3

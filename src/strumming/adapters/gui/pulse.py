@@ -14,14 +14,16 @@ from ... import bootstrap
 from ...application.errors import AudioError
 from ...application.pulse_session import SILENCE_HINT_S, PulseSession
 from ...domain.click import ClickSettings
-from ...domain.metronome import Meter, MetronomeLine, Plan, Segment, clamp_bpm
-from .click_dialog import ClickDialog
+from ...domain.metronome import FAST_SLOT_S, Meter, MetronomeLine, Plan, Segment, clamp_bpm
+from ...domain.pulse import KINDS, Objective, gap_table, live_stats
+from .click_dialog import ClickDialog, sub_name
 
 TICK_MS = 33                       # la ventana lee el estado ~30 veces por segundo
 SKIP_MARGIN_S = 0.3                # «Saltar escalón» y «Reiniciar» actúan en el primer compás que empieza al menos tanto después de lo ya entregado a la tarjeta
 LOCK_TIP = "Está sonando el metrónomo del modo Pulso: páralo antes (barra espaciadora)."
 NO_CARDS = "No hay ninguna tarjeta de audio con entrada y salida conectada. Conecta la tuya y pulsa «Buscar tarjetas»."
 PICK_CARD = "Elige la tarjeta de audio a la que has conectado la guitarra (sección «Tarjeta de audio»)."
+TOO_FAST = "A este tempo los huecos duran menos de 60 ms: no se pueden distinguir los ataques, y la medida no es fiable."
 NO_SIGNAL = ("No llega ninguna señal por la entrada {n}. Comprueba la guitarra y el cable y, si macOS te pidió permiso para usar el micrófono "
              "y lo negaste, concédelo en Ajustes del Sistema → Privacidad y seguridad → Micrófono.")
 # las acciones de teclado que mueven el vídeo: en este modo no actúan (no se mueve nada sin querer mientras se toca)
@@ -36,7 +38,8 @@ class PulseController(QObject):
         super().__init__(win)
         self.win = win
         self.metro, self.screen, self.transport = win.pulse_metronome, win.pulse_screen, win.pulse_transport
-        self.plan_panel, self.card_panel = win.pulse_plan, win.pulse_card
+        self.plan_panel, self.card_panel, self.objective_panel = win.pulse_plan, win.pulse_card, win.pulse_objective
+        self._shown = -1                                # cuántos rasgueos reflejan la franja y los huecos ahora
         self.entered = False                            # el modo Pulso está elegido
         self.cards: dict = {}                           # las tarjetas con entrada y salida que hay ahora, por nombre
         self.problem = ""                               # por qué no se puede empezar ("" = se puede)
@@ -60,6 +63,9 @@ class PulseController(QObject):
         pp = self.plan_panel
         pp.planChanged.connect(self._plan_edited); pp.startRamp.connect(self._ramp_clicked); pp.skipStep.connect(self.skip)
         pp.restartRamp.connect(self.restart)
+        self.objective_panel.objectiveChanged.connect(self._objective_edited)
+        self.screen.set_view(str(win.settings.value("pulso/view", "franja")))
+        self.screen.viewChanged.connect(self._view_changed)
         cp = self.card_panel
         cp.cardChosen.connect(self._card_picked); cp.channelChosen.connect(self._channel_picked)
         cp.correctionChanged.connect(self._correction_edited); cp.refreshRequested.connect(self.refresh_cards)
@@ -86,6 +92,10 @@ class PulseController(QObject):
     @property
     def plan(self) -> Plan:
         return self.plan_panel.plan()
+
+    @property
+    def objective(self) -> Objective:
+        return self.objective_panel.objective()
 
     def click_settings(self) -> ClickSettings:
         """Los sonidos del clic de este modo (propios: no son los de ninguna canción), ajustados al compás de ahora."""
@@ -179,10 +189,13 @@ class PulseController(QObject):
         session = self.session
         self._run_plan, self._fixed_bpm, self.ramp = self.plan, self.bpm, ramp
         self._pending_c, self._pending = None, 0
+        self._shown = -1
         segments = self._run_plan.segments() if ramp else [Segment(self.bpm)]
         session.start(MetronomeLine(self.meter, segments, self.count_in), self.click_settings())
         self.metro.set_locked(True, "Mientras suena no se puede cambiar: para antes con la barra espaciadora")
         self.card_panel.set_locked(True)
+        self.objective_panel.set_locked(True)
+        self._refresh_live()                                            # lo de la toma anterior se limpia
         self.plan_panel.set_running(True, ramp)
         self.transport.set_running(True)
         self.apply_lock()
@@ -198,6 +211,7 @@ class PulseController(QObject):
         self.metro.set_locked(False)
         self.metro.set_bpm_silently(self._fixed_bpm)                    # el campo vuelve a su tempo fijo (mientras corría el plan enseñaba el escalón)
         self.card_panel.set_locked(False)
+        self.objective_panel.set_locked(False)
         self.plan_panel.set_running(False, False)
         self.transport.set_running(False)
         self.apply_lock()
@@ -266,17 +280,38 @@ class PulseController(QObject):
     # ------------------------------------------------------------------ lo que se ve
     def _show_idle(self) -> None:
         m = self.meter
-        self.screen.set_tempo(self.bpm, m.beats, m.subs)
         self.screen.dots.set_state(m.beats, m.subs, -1, False)
-        self.screen.set_state(self.problem or "Pulsa ● o la barra espaciadora para empezar.")
+        self.screen.set_state(self.problem or self._fast_warning() or "Pulsa ● o la barra espaciadora para empezar.")
+        self.metro.set_warning(self._fast_warning())
         self.transport.set_time(0.0)
         self.transport.set_status("")
         self._show_plan(-1)
+        self.screen.set_objective(self.objective)
+
+    def _fast_warning(self) -> str:
+        """Con este tempo y estas subdivisiones, ¿los huecos duran menos de lo que se puede distinguir?"""
+        return TOO_FAST if 60.0 / self.bpm / self.meter.subs < FAST_SLOT_S else ""
+
+    def _names(self) -> list:
+        m = self.meter
+        return [sub_name(m.subs, i % m.subs, i // m.subs + 1) for i in range(m.per_bar)]
+
+    def _refresh_live(self, hits=None, k: int = -1) -> None:
+        """La franja de desvío y los huecos del compás con los rasgueos de ahora (`k`: el hueco que suena, o -1)."""
+        if hits is None:
+            s = self.session
+            hits = s.hits if s is not None else []                      # la sesión guarda los de la última toma hasta que empiece otra
+        obj, per = self.objective, self.meter.per_bar
+        self._shown = len(hits)
+        self.screen.set_live(live_stats(hits, obj) if hits else None, obj)
+        cur = max(0, k) // per
+        self.screen.set_gaps(gap_table(hits, per, cur), obj, self._names(), (k % per) if k >= 0 else -1)
 
     def _show_plan(self, index: int) -> None:
         """La escalera y lo que dura el plan (con el escalón de ahora resaltado, o ninguno)."""
         p = self.plan
-        self.plan_panel.set_stairs(p.steps(), index, p.describe(self.meter.beats))
+        fast = 60.0 / max(p.start, p.end) / self.meter.subs < FAST_SLOT_S
+        self.plan_panel.set_stairs(p.steps(), index, p.describe(self.meter.beats) + (" · ⚠ el más rápido tiene huecos de menos de 60 ms" if fast else ""))
 
     def _tick(self) -> None:
         s = self.session
@@ -299,7 +334,9 @@ class PulseController(QObject):
         k = math.floor(line.slot_at(heard))
         self.screen.dots.set_state(m.beats, m.subs, line.in_bar(k), counting)
         bpm = line.bpm_at(k)
-        self.screen.set_tempo(bpm, m.beats, m.subs)
+        hits = s.hits
+        if len(hits) != self._shown or self.screen.view() == "huecos":
+            self._refresh_live(hits, -1 if counting else k)
         self.transport.set_time(heard - line.lead)
         self.transport.set_bpm(bpm)
         bar = line.bar_in_segment(k)
@@ -313,7 +350,7 @@ class PulseController(QObject):
             text = "Cuenta atrás" if counting else where
         else:
             text = "Cuenta atrás" if counting else f"Compás {bar}"
-        self.screen.set_state(text)
+        self.screen.set_state(TOO_FAST if s.too_fast else text)
         self.transport.set_status(text)
 
     # ------------------------------------------------------------------ la tarjeta de audio
@@ -400,6 +437,17 @@ class PulseController(QObject):
     def _bpm_edited(self, bpm: float) -> None:
         self.win.settings.setValue("pulso/bpm", self.bpm)
         self._show_idle()
+
+    def _objective_edited(self) -> None:
+        w = self.win.settings
+        w.setValue("pulso/obj_kind", self.objective_panel.kind)
+        w.setValue("pulso/obj_values", json.dumps(self.objective_panel.values()))
+        self._refresh_live()
+        self.screen.set_objective(self.objective)
+
+    def _view_changed(self, name: str) -> None:
+        self.win.settings.setValue("pulso/view", name)
+        self._refresh_live()
 
     def _plan_edited(self) -> None:
         p, s = self.plan, self.win.settings

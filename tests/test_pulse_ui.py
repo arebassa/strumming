@@ -3,6 +3,8 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import numpy as np
+import re
+
 import pytest
 from PySide6.QtWidgets import QApplication
 
@@ -70,7 +72,7 @@ def test_entering_puts_the_screen_of_the_mode_where_the_video_the_transport_and_
     assert not (vis(w.vv) or vis(w.transport) or vis(w.timeline) or vis(w.grip) or vis(w.zoom_row))
     assert not w.btn_timeline.isEnabled() and not w._acts["Mostrar la línea de tiempo"].isEnabled()
     shown = [f for f, modes in w._panels.items() if f.isVisibleTo(w)]
-    assert [f.property("titulo") for f in shown] == ["Tarjeta de audio", "Metrónomo", "Plan de práctica"]
+    assert [f.property("titulo") for f in shown] == ["Tarjeta de audio", "Metrónomo", "Objetivo", "Plan de práctica"]
     w.set_workmode("ver")
     assert vis(w.vv) and vis(w.transport) and vis(w.timeline) and vis(w.zoom_row) and not vis(w.pulse_screen) and not vis(w.pulse_transport)
     assert w.btn_timeline.isEnabled() and w._acts["Mostrar la línea de tiempo"].isEnabled()
@@ -731,3 +733,250 @@ def test_the_card_stays_open_while_idle_in_the_mode_and_is_let_go_when_leaving_i
     assert len(fake.opened) == 2 and fake.stream is not first and fake.stream.started
     w.close()
     assert fake.stream.closed
+
+
+# ───────────────────────────── cada rasgueo respecto al pulso, en vivo (fase 4) ─────────────────────────────
+from test_pulse_session import play  # noqa: E402
+from strumming.adapters.gui.pulse_view import DeviationStrip, GapsView  # noqa: E402
+from strumming.domain.metronome import FAST_SLOT_S  # noqa: E402
+from strumming.domain.pulse import Objective, gap_table  # noqa: E402
+
+
+def pick_kind(w, i):
+    w.pulse_objective.buttons[i].click()
+
+
+def tocar(w, fake, devs, count_in=False, bpm=120.0, every=2, extra_s=0.6):
+    """Empieza (a tempo fijo, sin cuenta atrás salvo que se pida) y hace que la guitarra falsa toque un rasgueo cada `every` huecos con esos desvíos."""
+    w.pulse_metronome.spin_bpm.setValue(bpm); w.pulse_metronome.chk_count_in.setChecked(count_in)
+    space(w)
+    s = w.pulse.session
+    play(fake, s, devs, every=every)
+    at(fake, s.line.slot_time(every * len(devs)) + extra_s)
+    s.drain(); w.pulse._tick()
+    return s
+
+
+def test_the_objective_has_three_choices_each_one_with_its_own_offset_and_margin_that_are_remembered():
+    w, _ = make()
+    w.set_workmode("pulso")
+    o = w.pulse_objective
+    assert o.objective() == Objective("sobre", 0, 15) and o.lbl_zone.text() == "0 ± 15 ms"
+    assert (o.spin_offset.minimum(), o.spin_offset.maximum(), o.spin_margin.minimum(), o.spin_margin.maximum()) == (-100, 100, 1, 50)
+    pick_kind(w, 1)
+    assert o.objective() == Objective("antes", -30, 15) and o.lbl_zone.text() == "−30 ± 15 ms"
+    o.spin_offset.setValue(-45); o.spin_margin.setValue(10)
+    assert o.objective() == Objective("antes", -45, 10) and o.lbl_zone.text() == "−45 ± 10 ms"
+    pick_kind(w, 2)
+    assert o.objective() == Objective("despues", 30, 15) and o.lbl_zone.text() == "+30 ± 15 ms"
+    pick_kind(w, 1)
+    assert o.objective() == Objective("antes", -45, 10)                                # cada uno recuerda lo suyo
+    assert w.pulse_screen.lbl_objective.text() == "Antes −45 ± 10 ms"
+    w.close()
+    w2, _ = make()
+    o2 = w2.pulse_objective
+    assert o2.objective() == Objective("antes", -45, 10)
+    pick_kind(w2, 0)
+    assert o2.objective() == Objective("sobre", 0, 15) and w2.pulse_screen.lbl_objective.text() == "Sobre 0 ± 15 ms"
+    w2.close()
+
+
+def test_the_objective_is_locked_while_it_sounds():
+    w, _ = make()
+    w.set_workmode("pulso")
+    o = w.pulse_objective
+    space(w)
+    assert not any(x.isEnabled() for x in (*o.buttons, o.spin_offset, o.spin_margin))
+    space(w)
+    assert all(x.isEnabled() for x in (*o.buttons, o.spin_offset, o.spin_margin))
+    w.close()
+
+
+def test_strums_thirty_ms_before_the_pulse_land_at_minus_thirty_on_the_strip_and_are_green_for_the_objective_before_minus_thirty():
+    w, fake = make()
+    w.set_workmode("pulso"); pick_kind(w, 1)
+    tocar(w, fake, [-30.0] * 20)
+    sc = w.pulse_screen
+    assert len(sc.strip.devs) == 16 and all(abs(d + 30) <= 2 for d in sc.strip.devs)
+    assert sc.lbl_last.text() in {f"−{n} ms" for n in (28, 29, 30, 31, 32)} and sc.lbl_verdict.text() == "en zona"
+    assert sc.lbl_count.text() == "últimos 16: 16 en zona (100 %)" and "dispersión" in sc.lbl_trend.text() and sc.lbl_trend.text().startswith("media de los 8 últimos −")
+    assert "color:#4fbf7a" in sc.lbl_last.styleSheet()
+    sc.strip.resize(800, 400)
+    img = sc.strip.grab().toImage()
+    x, y = sc.strip.x_of(-30), sc.strip.y_of(0)                                                                    # el último rasgueo, abajo
+    c = img.pixelColor(int(x), int(y))
+    assert (c.red(), c.green(), c.blue()) == (0x4f, 0xbf, 0x7a)                                                    # verde
+    w.close()
+
+
+def test_strums_forty_ms_late_are_orange_and_the_text_says_how_far_out_of_the_zone_and_on_which_side():
+    w, fake = make()
+    w.set_workmode("pulso"); pick_kind(w, 1)                                                                       # antes: la zona va de −45 a −15
+    tocar(w, fake, [40.0] * 6)
+    sc = w.pulse_screen
+    assert all(abs(d - 40) <= 2 for d in sc.strip.devs)
+    assert sc.lbl_verdict.text() in {f"fuera de la zona: {n} ms tarde" for n in (53, 54, 55, 56, 57)} and "color:#f0a020" in sc.lbl_last.styleSheet()
+    sc.strip.resize(800, 400)
+    c = sc.strip.grab().toImage().pixelColor(int(sc.strip.x_of(40)), int(sc.strip.y_of(0)))
+    assert (c.red(), c.green(), c.blue()) == (0xf0, 0xa0, 0x20)                                                    # naranja
+    w.close()
+    w2, fake2 = make()
+    w2.set_workmode("pulso"); pick_kind(w2, 2)                                                                     # después: la zona va de +15 a +45
+    tocar(w2, fake2, [-20.0] * 4)
+    assert w2.pulse_screen.lbl_verdict.text() in {f"fuera de la zona: {n} ms pronto" for n in (33, 34, 35, 36, 37)}
+    w2.close()
+
+
+def test_the_counts_the_mean_of_the_last_eight_and_the_dispersion_follow_the_last_sixteen():
+    w, fake = make()
+    w.set_workmode("pulso")                                                                                        # sobre el pulso: de −15 a +15
+    devs = [0.0] * 8 + [40.0] * 4 + [-10.0] * 8                                                                    # 20 rasgueos
+    tocar(w, fake, devs)
+    sc = w.pulse_screen
+    last16 = devs[-16:]
+    in_zone = sum(1 for d in last16 if abs(d) <= 15)
+    assert sc.lbl_count.text() == f"últimos 16: {in_zone} en zona ({round(100 * in_zone / 16)} %)"
+    mean8 = sum(devs[-8:]) / 8
+    shown = re.search(r"media de los 8 últimos ([−+]?\d+(?:,\d)?) ms · dispersión (\d+(?:,\d)?) ms", sc.lbl_trend.text())
+    assert shown and float(shown.group(1).replace("−", "-").replace(",", ".")) == pytest.approx(mean8, abs=2.0)
+    spread = (sum((d - sum(last16) / 16) ** 2 for d in last16) / 16) ** 0.5
+    assert float(shown.group(2).replace(",", ".")) == pytest.approx(spread, abs=2.5)
+    assert w.pulse_screen.strip.mean == pytest.approx(mean8, abs=2.0)
+    w.close()
+
+
+def test_the_older_dots_fade_and_the_strip_keeps_only_the_last_sixteen():
+    w, fake = make()
+    w.set_workmode("pulso"); pick_kind(w, 1)                                                                       # «antes −30»: los puntos (a −30) caen lejos de la raya del pulso
+    tocar(w, fake, [-30.0] * 20)
+    sc = w.pulse_screen.strip
+    sc.resize(800, 400)
+    img = sc.grab().toImage()
+    assert len(sc.devs) == 16
+    new = img.pixelColor(int(sc.x_of(sc.devs[-1])), int(sc.y_of(0)))                                              # el último, abajo: verde pleno
+    old = img.pixelColor(int(sc.x_of(sc.devs[0])), int(sc.y_of(15)))                                              # el más viejo, arriba: casi transparente, se funde con el fondo
+    assert (new.red(), new.green(), new.blue()) == (0x4f, 0xbf, 0x7a)
+    assert 0x17 < old.green() < new.green() - 0x30
+    w.close()
+
+
+def test_a_strum_beyond_the_hundred_ms_of_the_scale_is_pinned_to_the_edge_as_a_ring():
+    st = DeviationStrip(); st.resize(800, 400)
+    st.set_data([250.0, -250.0], Objective(), None)                                                                # el último (abajo) a 250 ms antes del pulso
+    img = st.grab().toImage()
+    assert st.x_of(250.0) == st.x_of(100.0) and st.x_of(-250.0) == st.x_of(-100.0)
+    cx, cy = int(st.x_of(-250.0)), int(st.y_of(0))
+    ring = [img.pixelColor(cx + dx, cy) for dx in (-8, -7, -6)] + [img.pixelColor(cx + dx, cy) for dx in (6, 7, 8)]
+    assert any(c.red() > 0xd0 and 0x70 < c.green() < 0xc0 and c.blue() < 0x70 for c in ring)                      # el aro es naranja (fuera de la zona)
+    centre = img.pixelColor(cx, cy)
+    assert centre.red() < 0x60 and centre.green() < 0x60                                                           # y por dentro está hueco: no es un punto lleno
+
+
+def test_what_is_played_in_the_count_in_does_not_appear_on_the_strip():
+    w, fake = make()
+    w.set_workmode("pulso")
+    w.pulse_metronome.spin_bpm.setValue(120.0); w.pulse_metronome.chk_count_in.setChecked(True)
+    space(w)
+    s = w.pulse.session
+    play(fake, s, [0.0] * 4, first_slot=-8, every=2)                                                               # los cuatro de la cuenta atrás
+    at(fake, s.line.slot_time(4) + 0.3); s.drain(); w.pulse._tick()
+    assert w.pulse_screen.lbl_last.text() == "—" and w.pulse_screen.lbl_count.text() == "Aún no hay rasgueos" and s.hits == []
+    w.close()
+
+
+def test_the_gaps_of_the_bar_show_the_last_eight_bars_hole_by_hole_with_the_mean_of_each_and_no_play_where_nothing_was_played():
+    w, fake = make()
+    w.set_workmode("pulso")
+    tocar(w, fake, [-10.0, 12.0, 0.0, 30.0] * 5, every=2, extra_s=0.3)                                            # un rasgueo en cada pulso, no en las «y»
+    sc = w.pulse_screen
+    sc.btn_gaps.click()
+    w.pulse._tick()
+    g = sc.gaps
+    assert sc.view() == "huecos" and g.names == ["1", "y", "2", "y", "3", "y", "4", "y"]
+    assert len(g.table.rows) <= 8 and g.table.rows[-1][0] == len(g.table.rows) - 1 + g.table.rows[0][0]
+    means = g.table.means
+    assert all(means[i] is None for i in (1, 3, 5, 7)) and all(means[i] is not None for i in (0, 2, 4, 6))
+    assert means[0] == pytest.approx(-10.0, abs=2.5) and means[2] == pytest.approx(12.0, abs=2.5)
+    g.resize(800, 400)
+    img = g.grab().toImage()
+    cell = g.mean_center(2)
+    area = [img.pixelColor(int(cell.x()) + dx, int(cell.y()) + dy) for dx in range(-14, 15, 2) for dy in range(-6, 7, 2)]
+    assert any(c.green() > 0x80 or c.red() > 0xb0 for c in area)                                                  # el número de la media de ese hueco está pintado
+    w.close()
+
+
+def test_the_gap_table_is_drawn_with_numbers_when_there_is_room_and_dots_when_there_is_not():
+    g = GapsView(); g.resize(900, 400)
+    names = ["1", "y", "2", "y"]
+    t = gap_table([], 4, 1)
+    from strumming.domain.pulse import Hit
+    hits = [Hit(0, 0, -12.0, 0, 0, 0, 120.0), Hit(0, 2, 30.0, 2, 1, 0, 120.0)]
+    t = gap_table(hits, 4, 1)
+    g.set_data(t, Objective(), names, 0)
+    img = g.grab().toImage()
+    c = g.cell_center(0, 0)
+    assert any(img.pixelColor(int(c.x()) + dx, int(c.y()) + dy).green() > 0x80 for dx in range(-12, 13) for dy in range(-6, 7))
+    wide = ["1", "y"] * 24                                                                                        # 12 pulsos × 4: columnas estrechas
+    t = gap_table([Hit(0, 0, -12.0, 0, 0, 0, 120.0)], 48, 0)
+    g.set_data(t, Objective(), wide, -1); g.resize(700, 300)
+    c = g.cell_center(0, 0)
+    img = g.grab().toImage()
+    assert img.pixelColor(int(c.x()), int(c.y())).green() > 0x80                                                  # un punto de color, sin número
+
+
+def test_the_view_chosen_is_remembered_and_the_gaps_follow_the_clock_even_with_no_new_hits():
+    w, fake = make()
+    w.set_workmode("pulso")
+    w.pulse_screen.btn_gaps.click()
+    w.close()
+    w2, fake2 = make()
+    w2.set_workmode("pulso")
+    assert w2.pulse_screen.view() == "huecos" and w2.pulse_screen.btn_gaps.isChecked()
+    w2.pulse_metronome.chk_count_in.setChecked(False)
+    space(w2)
+    s = w2.pulse.session
+    at(fake2, 0.3); w2.pulse._tick()
+    assert w2.pulse_screen.gaps.current == 0
+    at(fake2, 0.55); w2.pulse._tick()                                                                              # a 80 BPM los huecos duran 0,375 s: de 0,375 a 0,75 s es el segundo
+    assert w2.pulse_screen.gaps.current == 1
+    at(fake2, 0.85); w2.pulse._tick()
+    assert w2.pulse_screen.gaps.current == 2
+    w2.close()
+
+
+def test_a_grid_too_fast_to_tell_the_attacks_apart_warns_before_and_while_it_sounds():
+    w, fake = make()
+    w.set_workmode("pulso")
+    m = w.pulse_metronome
+    m.spin_subs.setValue(4); m.spin_bpm.setValue(240.0)                                                           # 62,5 ms por hueco
+    assert m.lbl_warning.isHidden() and "Pulsa" in w.pulse_screen.lbl_state.text()
+    m.spin_bpm.setValue(300.0)                                                                                    # 50 ms
+    assert m.lbl_warning.isVisibleTo(w) and "menos de 60 ms" in m.lbl_warning.text() and 60 / 300 / 4 < FAST_SLOT_S
+    space(w)
+    at(fake, 4.0); w.pulse._tick()
+    assert "menos de 60 ms" in w.pulse_screen.lbl_state.text()
+    space(w)
+    m.spin_bpm.setValue(100.0)
+    assert m.lbl_warning.isHidden()
+    p = w.pulse_plan
+    p.plan_start.setValue(100); p.plan_end.setValue(300)
+    assert "⚠" in p.plan_text.text()
+    w.close()
+
+
+def test_when_it_stops_what_happened_stays_on_screen_and_a_new_start_clears_it():
+    w, fake = make()
+    w.set_workmode("pulso")
+    tocar(w, fake, [0.0] * 6)
+    assert w.pulse_screen.lbl_last.text() != "—"
+    space(w)
+    assert not w.pulse.running and w.pulse_screen.lbl_last.text() != "—" and len(w.pulse_screen.strip.devs) == 6
+    assert w.pulse_screen.lbl_count.text() == "últimos 6: 6 en zona (100 %)"
+    pick_kind(w, 1)                                                                                               # cambiar el objetivo vuelve a medir lo mismo con la zona nueva (de −45 a −15)
+    sc = w.pulse_screen
+    assert sc.lbl_objective.text() == "Antes −30 ± 15 ms" and len(sc.strip.devs) == 6
+    assert sc.lbl_count.text() == "últimos 6: 0 en zona (0 %)" and sc.lbl_verdict.text() in {f"fuera de la zona: {n} ms tarde" for n in (13, 14, 15, 16, 17)}
+    assert sc.strip.objective == Objective("antes", -30, 15)
+    space(w)
+    assert w.pulse_screen.lbl_last.text() == "—" and w.pulse_screen.strip.devs == ()
+    w.close()
