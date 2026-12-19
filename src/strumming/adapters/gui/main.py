@@ -39,7 +39,7 @@ from ...domain.grid import (bar_at, bar_pattern, bar_spans, dominant_pattern,
                     format_pattern, pattern_symbol, quantize, slot_label)
 from ...domain import click as clickmod
 from ...domain.click import ClickSettings
-from ...domain.song_key import effective_key
+from ...domain.song_key import proposal as key_proposal
 from ...domain.models import DOWN, UP, Analysis, Chord, Grid, Strum
 from ...application.edit_history import EditHistory
 from ...application.slow_video import SlowVideo
@@ -613,6 +613,7 @@ class MainWindow(QMainWindow):
         self._refresh_segments()
         self._update_start_flag()
         self._update_overlay()
+        self._sync_key_page()                                       # la tonalidad que propone la app sale de los acordes con nombre
         if save:
             self._save(label)
     def _song_start(self) -> float:
@@ -929,9 +930,11 @@ class MainWindow(QMainWindow):
             self._click_dlg.set_settings(self._click_settings() or ClickSettings.default(), has_grid=bool(a and a.grid))
 
     def _sync_key_page(self) -> None:
-        """La página «Tonalidad» enseña la de la canción abierta: se pone al día al abrirla, al cambiar de canción y al deshacer o rehacer."""
+        """La página «Tonalidad» enseña la de la canción abierta, la que fijó la persona y la que propone la app: se pone al día al abrirla, al cambiar
+        de canción, al deshacer o rehacer y al cambiar los acordes (de los que sale la propuesta)."""
         if self._key_page is not None:
-            self._key_page.set_state(self.analysis is not None, effective_key(self.analysis))
+            a = self.analysis
+            self._key_page.set_state(a is not None, a.key if a is not None else None, key_proposal(a))
 
     def open_settings_window(self, tab: str = "superposicion") -> None:
         win = self._ensure_settings_window()
@@ -989,13 +992,14 @@ class MainWindow(QMainWindow):
     def _key_chosen(self, key) -> None:
         """La persona eligió la tonalidad de la canción (o la quitó): se guarda en ella y el cuadro de acordes se repinta con los grados."""
         a = self.analysis
-        if a is None or key == a.key:
+        if a is None:
             return
-        a.key = key
-        diagnostics.LOG.add("acción", f"tonalidad: {key.label() if key else 'quitada'}")
-        self._update_overlay()
-        self._save("cambiar la tonalidad")
-        self._sync_key_page()
+        if key != a.key:
+            a.key = key
+            diagnostics.LOG.add("acción", f"tonalidad: {key.label() if key else 'la de la propuesta'}")
+            self._update_overlay()
+            self._save("cambiar la tonalidad")
+        self._sync_key_page()                                       # también si no cambió nada: la página vuelve a enseñar lo que hay
 
     def _click_edited(self, s: ClickSettings):
         if self.analysis is None:

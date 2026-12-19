@@ -10,7 +10,7 @@ Las fases eran cuatro; al pedir la plantilla del texto del cuadro (que sirve tam
 | 1 | El grado de un acorde (dominio puro: nombres de acorde, siete modos, grados) | AFK | — | 16–21, 23 | Hecha y probada |
 | 2 | La plantilla del texto del cuadro de acordes | HITL | — | 1–14 | Hecha y probada. **Sin validar a ojo** |
 | 3 | Fijar la tonalidad y ver el grado en el cuadro de acordes | HITL | 1, 2 | 15, 22, 24–29 | Hecha y probada. **Sin validar a ojo** |
-| 4 | La app propone la tonalidad | HITL | 1, 3 | 30–37 | Pendiente |
+| 4 | La app propone la tonalidad | HITL | 1, 3 | 30–37 | Hecha y probada. **Sin validar a ojo** |
 | 5 | La lista de acordes con su grado, diagnóstico y documentación | AFK | 1–4 | 38, 39 | Pendiente |
 
 ---
@@ -93,16 +93,16 @@ El camino completo de punta a punta, con la tonalidad puesta a mano: el campo op
 `docs/prd/0019-tonalidad-y-grados.md`
 
 ### What to build
-La propuesta: a partir de los acordes con nombre y su duración, la tonalidad más probable y las que casi empatan, calculada al abrir y al cambiar los acordes (con caché), y que es la tonalidad vigente mientras la persona no haya fijado ninguna. La página «Tonalidad» enseña «La app propone: …», las que «también encajan» como enlaces de un clic y «Volver a la propuesta».
+La propuesta: a partir de los acordes con nombre y su duración, la tonalidad más probable y las que casi empatan, calculada al abrir y al cambiar los acordes (con caché), y que es la tonalidad vigente mientras la persona no haya fijado ninguna. La página «Tonalidad» enseña lo que propone la app (la tónica y el modo de las listas son los de la propuesta mientras no haya una fijada), las que «también encajan» como enlaces de un clic, y un enlace de acción según el caso: «Fijar G mayor» (da por buena la propuesta), «Volver a la propuesta» (con una fijada) o «Quitar la tonalidad» (con una fijada y nada que proponer).
 
 ### Acceptance criteria
-- [ ] Con acordes con nombre, la propuesta es la esperada para progresiones típicas: I–IV–V en mayor, i–VII–VI–V en menor, un vamp mixolidio (I–♭VII–IV) y uno dórico (i–IV), y la que tiene la tónica en el primer y el último acorde y en más tiempo gana a su relativa; la grafía de la tónica es la de su acorde en la canción.
-- [ ] Hace falta al menos dos acordes distintos con nombre: con menos no hay propuesta (y la página lo dice); los tramos sin nombre, `N.C.` y los nombres ilegibles no cuentan; la duración pondera.
-- [ ] Una canción con dos tonalidades casi empatadas (mismas notas, otra tónica) lista la segunda (y la tercera) en «también encajan»; con una ganadora clara no sale ninguna; como mucho tres.
-- [ ] Sin tonalidad fijada, los grados del cuadro usan la propuesta y se actualizan al nombrar, renombrar o mover acordes (también con ⌘Z); con una fijada, no cambian aunque cambien los acordes.
-- [ ] Elegir tónica o modo, o pulsar una de las alternativas, fija la tonalidad; «Volver a la propuesta» (solo activo con una fijada) la quita y vuelve a proponer; la propuesta no se guarda en el archivo.
-- [ ] Calcularla no se nota: el estado por fotograma de la exportación no recalcula la propuesta en cada fotograma (la caché se comprueba).
-- [ ] Sin análisis o sin acordes con nombre, la página lo explica y no da errores.
+- [x] Con acordes con nombre, la propuesta es la esperada para progresiones típicas: I–IV–V en mayor, i–VII–VI–V en menor, un vamp mixolidio (I–♭VII–IV) y uno dórico (i–IV), y la que tiene la tónica en el primer y el último acorde y en más tiempo gana a su relativa; la grafía de la tónica es la de su acorde en la canción.
+- [x] Hace falta al menos dos acordes distintos con nombre: con menos no hay propuesta (y la página lo dice); los tramos sin nombre, `N.C.` y los nombres ilegibles no cuentan; la duración pondera.
+- [x] Una canción con dos tonalidades casi empatadas (mismas notas, otra tónica) lista la segunda (y la tercera) en «también encajan»; con una ganadora clara no sale ninguna; como mucho tres.
+- [x] Sin tonalidad fijada, los grados del cuadro usan la propuesta y se actualizan al nombrar, renombrar o mover acordes (también con ⌘Z); con una fijada, no cambian aunque cambien los acordes.
+- [x] Elegir tónica o modo, pulsar una de las alternativas o «Fijar …» fija la tonalidad; «Volver a la propuesta» (solo con una fijada) la quita y vuelve a proponer; la propuesta no se guarda en el archivo.
+- [x] Calcularla no se nota: el estado por fotograma de la exportación no recalcula la propuesta en cada fotograma (la caché se comprueba; medido: unos 0,1 ms por fotograma con 300 acordes y 5 ms el primer cálculo).
+- [x] Sin análisis o sin acordes con nombre, la página lo explica y no da errores.
 
 ### Blocked by
 - Fases 1 y 3.
