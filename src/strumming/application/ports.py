@@ -108,6 +108,7 @@ class ExportJob:
     click_wav: Optional[Path] = None          # clic del metrónomo para mezclar
     log_dir: Optional[Path] = None
     no_audio: bool = False                    # sin audio (el audio se une aparte, p. ej. en la subida progresiva)
+    crop: Optional[tuple[int, int, int, int]] = None   # zona a exportar (x, y, ancho, alto), en píxeles del vídeo tal como se ve; None = entero
 
 
 class VideoComposer(Protocol):

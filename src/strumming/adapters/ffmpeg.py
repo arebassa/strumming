@@ -176,7 +176,8 @@ class FFmpeg:
             else:
                 a_map = ["-map", f"{n_in}:a:0"]
             a_codec = ["-c:a", "aac", "-b:a", "256k"]
-        vf = (f"[0:v:0]setpts=PTS/{speed},fps={fps},scale={W}:{H}:flags=lanczos,format=yuv420p[v];"
+        crop = f"crop={job.crop[2]}:{job.crop[3]}:{job.crop[0]}:{job.crop[1]}," if job.crop else ""      # el zoom del vídeo: solo la zona
+        vf = (f"[0:v:0]{crop}setpts=PTS/{speed},fps={fps},scale={W}:{H}:flags=lanczos,format=yuv420p[v];"
               f"[1:v]colorchannelmixer=rr={gain}:gg={gain}:bb={gain},"
               f"scale=out_color_matrix={matrix}:out_range=tv,format=yuva420p[o];"
               f"[v][o]overlay=0:0:format=yuv420:shortest=1[out]{extra_filters}")

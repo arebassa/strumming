@@ -82,6 +82,10 @@ _Avoid_: Slot
 Lo que se dibuja encima del vídeo: el metrónomo visual (compás y pulso), el cuadro de acordes (con su destello y el acorde siguiente, o todos los acordes del compás con el actual destacado) y la etiqueta de velocidad (p. ej. «60 %», solo cuando no es la normal). Se ve en pantalla y en el vídeo exportado, con el mismo dibujo. Los tres elementos tienen los mismos ajustes (mostrar, posición, aspecto y detalles; el destello, salvo la velocidad), cada uno los suyos; se arrastran con el ratón sobre el vídeo.
 _Avoid_: Capa, overlay, HUD
 
+**Zoom del vídeo**:
+Ampliación de una zona del vídeo para verla mejor (la mano, el mástil): la zona, que siempre tiene la forma del vídeo, llena el área del vídeo y es también la que sale en el vídeo exportado con la superposición. El vídeo original y su análisis no cambian.
+_Avoid_: Recorte (quita tramos de tiempo, no una zona de la imagen), Crop, Encuadre
+
 **Ajustes**:
 La ventana del engranaje de la barra superior, con una pestaña por cosa configurable de la canción que se está trabajando: la superposición y el clic. Una sola ventana; las entradas de menú «Ajustes de la superposición…» y «Ajustes del clic…» la abren en su pestaña.
 _Avoid_: Opciones, configuración, Preferencias (otra cosa)

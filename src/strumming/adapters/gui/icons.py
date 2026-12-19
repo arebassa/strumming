@@ -10,7 +10,7 @@ FG = "#d7d9de"
 KINDS = {"play", "pause", "undo", "redo", "open", "export", "gear", "metro", "note", "next", "volume", "mute", "eye", "slow",
          "strum", "pin", "tag", "pulse", "loop", "cancel", "panel", "flag", "grid", "back", "hit", "dot", "resnap", "plus", "trash",
          "repeat", "repeat_off", "repeat_loop", "panel_bottom", "zoom_fit", "zoom_loop", "scissors", "to_start", "rewind", "forward", "sliders", "click",
-         "save", "loop_in", "loop_out", "loop_free", "loop_beats", "loop_bars"}
+         "save", "loop_in", "loop_out", "loop_free", "loop_beats", "loop_bars", "lupa", "minus", "zoom_all"}
 
 
 # ───────────────────────────── iconos dibujados (un único estilo de trazo) ─────────────────────────────
@@ -116,6 +116,15 @@ def icon(kind: str, color: str = FG, size: int = 22, on_color=None) -> QIcon:
             p.drawLine(QPointF(R - 1, T + 1), QPointF(R - 1, T + 5.5)); p.drawLine(QPointF(R - 1, T + 1), QPointF(R - 5.5, T + 1.5))
         elif kind == "plus":
             p.drawLine(QPointF(cx, T + 1), QPointF(cx, B - 1)); p.drawLine(QPointF(L + 1, cy), QPointF(R - 1, cy))
+        elif kind == "minus":
+            p.drawLine(QPointF(L + 1, cy), QPointF(R - 1, cy))
+        elif kind == "lupa":            # una lupa vacía: elegir una zona (las de «ver todo» y «bucle» llevan algo dentro)
+            zx, zy = cx - 1.5, cy - 1.5
+            p.drawEllipse(QPointF(zx, zy), 6, 6); p.drawLine(QPointF(zx + 4.4, zy + 4.4), QPointF(R + 1, B + 1))
+        elif kind == "zoom_all":        # cuatro esquinas: el vídeo entero
+            for sx, x in ((1, L), (-1, R)):
+                for sy, y in ((1, T), (-1, B)):
+                    p.drawLine(QPointF(x, y), QPointF(x + sx * 3.8, y)); p.drawLine(QPointF(x, y), QPointF(x, y + sy * 3.8))
         elif kind == "scissors":
             p.drawEllipse(QPointF(L + 3.2, B - 2.6), 2.5, 2.5); p.drawEllipse(QPointF(R - 3.2, B - 2.6), 2.5, 2.5)
             p.drawLine(QPointF(L + 4.8, B - 4.6), QPointF(R - 0.5, T + 0.5)); p.drawLine(QPointF(R - 4.8, B - 4.6), QPointF(L + 0.5, T + 0.5))

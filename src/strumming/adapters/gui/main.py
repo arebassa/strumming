@@ -1168,6 +1168,8 @@ class MainWindow(QMainWindow):
             self.set_workmode(m)                                    # el primer vídeo de la sesión: el último modo usado
         self.media_speed = 1.0
         self.speed.setValue(100)
+        self.vv.reset_zoom()                                        # otro vídeo: se ve entero (el zoom no se guarda; al cambiar de velocidad sí se conserva)
+        self.vv.cancel_picking()
         self.set_media(self.video)
         self._update_speed_ui()                                     # la pastilla: 100 % y, si se puede, desplegable (sin esperar a que suene)
         self._load_watch.start()
@@ -1568,6 +1570,12 @@ class MainWindow(QMainWindow):
             return
         self.seek_orig(min(max(self.orig_pos() + d, 0.0), max(self.duration, 0.0)))
 
+    def keyPressEvent(self, e):
+        if e.key() == Qt.Key_Escape and self.vv.cancel_picking():    # Esc, esté donde esté el foco, suelta la lupa del zoom del vídeo
+            e.accept()
+            return
+        super().keyPressEvent(e)
+
     # ---------- atajos en los tooltips (la fuente es la acción del menú) ----------
     def _set_tip(self, widget, base: str):
         """Tooltip `base`, con el atajo actual de la acción a la que está ligado el widget (si lo está)."""
@@ -1594,6 +1602,11 @@ class MainWindow(QMainWindow):
         self._bind_tip(self.btn_timeline, self.act_timeline, "Mostrar u ocultar la línea de tiempo")
         self._bind_tip(self.zoom_row.btn_fit, A["Ver todo el vídeo en la línea de tiempo"], "Ver todo el vídeo")
         self._bind_tip(self.zoom_row.btn_loop, self.act_zoom_loop, "Ajustar la vista al bucle")
+        bar = self.vv.bar                                                      # los botones del zoom del vídeo, sobre el vídeo
+        self._bind_tip(bar.btn_in, A["Acercar el vídeo"], "Acercar el vídeo")
+        self._bind_tip(bar.btn_out, A["Alejar el vídeo"], "Alejar el vídeo")
+        self._bind_tip(bar.btn_all, A["Ver el vídeo entero"], "Ver el vídeo entero")
+        self._bind_tip(bar.btn_pick, A["Elegir la zona del zoom"], bar.btn_pick.toolTip())
         for key, label in WORK_MODES:
             self._bind_tip(self.mode_buttons[key], self.mode_actions[key], f"Modo «{label}»")
         self._bind_tip(self.btn_mark, A["Marcar cambio de acorde"],
@@ -1770,8 +1783,8 @@ class MainWindow(QMainWindow):
         self.exporter.ask_and_start()
 
     def start_export(self, out: Path, speed: float, start: float, end, max_height, metro: bool, chords: bool, nxt=None,
-                     click: bool = False, speed_label: Optional[bool] = None, stem_mix: Optional[dict] = None):
-        self.exporter.start(out, speed, start, end, max_height, metro, chords, nxt, click, speed_label, stem_mix)
+                     click: bool = False, speed_label: Optional[bool] = None, stem_mix: Optional[dict] = None, zoom=None):
+        self.exporter.start(out, speed, start, end, max_height, metro, chords, nxt, click, speed_label, stem_mix, zoom=zoom)
 
     def _cancel_export(self):
         self.exporter.cancel()

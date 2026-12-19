@@ -17,7 +17,9 @@ MOUSE = [("Ir a un punto", "clic en la línea de tiempo"), ("Bucle temporal", "�
          ("Elegir o repetir un bucle guardado", "clic o doble clic en su bloque de la franja"),
          ("Añadir un rasgueo", "doble clic en la línea de tiempo"), ("Desplazar la línea de tiempo", "rueda"),
          ("Zoom de la línea de tiempo", "⇧ + rueda"), ("Fijar el inicio de la canción", "doble clic en el vídeo (Rasgueos)"),
-         ("Mover la superposición", "arrastrar sobre el vídeo")]
+         ("Mover la superposición", "arrastrar sobre el vídeo"),
+         ("Elegir la zona del zoom del vídeo", "⇧ + arrastrar sobre el vídeo (o la lupa y arrastrar)"),
+         ("Mover el zoom del vídeo", "rueda o dos dedos sobre el vídeo")]
 
 
 def keycaps(seq: QKeySequence | str) -> list[str]:
@@ -25,6 +27,8 @@ def keycaps(seq: QKeySequence | str) -> list[str]:
     text = seq.toString(QKeySequence.PortableText) if isinstance(seq, QKeySequence) else str(seq)
     if not text:
         return []
+    if text == "+":                                  # el «+» solo (sin modificadores) no se puede partir por el «+»
+        return ["+"]
     parts = text.replace("++", "+PLUS").split("+")
     mods = sorted((MODS[p] for p in parts[:-1] if p in MODS), key=MOD_ORDER.get)
     k = parts[-1]
