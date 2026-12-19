@@ -113,7 +113,17 @@ def no_real_take_folders(monkeypatch, tmp_path):
     def refuse(*_a, **_k):
         raise AssertionError("La prueba abrió un diálogo para elegir la carpeta de tomas: tiene que decidirla antes (ajuste «pulso/takes_folder»).")
 
+    def refuse_confirm(*_a, **_k):
+        raise AssertionError("La prueba abrió un diálogo de confirmación: tiene que contestarlo ella (sustituye `PulseReview._confirm`).")
+
+    def refuse_finder(*_a, **_k):
+        raise AssertionError("La prueba abrió el Finder de verdad: tiene que sustituir `MacDesktop.reveal`.")
+
+    from strumming.adapters import macos_desktop
+    from strumming.adapters.gui import pulse_review
     monkeypatch.setattr(pulse, "default_folder", lambda: str(tmp_path / "Documentos" / "Strumming" / "Tomas"))
     monkeypatch.setattr(pulse.PulseController, "_ask_folder", refuse)
     monkeypatch.setattr(pulse.PulseController, "_choose_folder", refuse)
+    monkeypatch.setattr(pulse_review.PulseReview, "_confirm", refuse_confirm)
+    monkeypatch.setattr(macos_desktop.MacDesktop, "reveal", refuse_finder)
     yield

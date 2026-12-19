@@ -347,3 +347,41 @@ class TakeStore(Protocol):
 
     def discard(self, writer: Optional[TakeWriter]) -> None:
         """Tira el audio provisional de una toma que no se guarda."""
+
+    def scan(self, folder: str) -> list["StoredTake"]:
+        """Las tomas que hay ahora en `folder` (la carpeta es la lista); [] si no existe. Las que no se pueden leer no salen."""
+
+    def read(self, path: str) -> Optional["StoredTake"]:
+        """Una toma por la ruta de su archivo de análisis; None si ya no está o no se puede leer."""
+
+    def open_audio(self, path: str) -> "AudioReader":
+        """Abre el audio de una toma para leerlo a trozos. `OSError` si no se puede."""
+
+    def delete_audio(self, path: str) -> None:
+        """Borra el audio de la toma y deja su análisis (que pasa a decir que ya no tiene audio)."""
+
+    def delete(self, path: str) -> None:
+        """Borra la toma entera: análisis y audio."""
+
+    def request_download(self, path: str) -> None:
+        """Pide a iCloud que baje los archivos de la toma (sin esperar)."""
+
+
+@dataclass(frozen=True)
+class StoredTake:
+    """Una toma tal como está en la carpeta: su archivo de análisis ya leído y el estado de su audio."""
+    path: str                      # el archivo de análisis
+    analysis: dict
+    audio: str                     # ruta del audio ("" si el análisis no lo nombra)
+    audio_state: str               # «ok», «cloud» (solo en iCloud, sin bajar) o «missing» (no está: se borró)
+
+
+class AudioReader(Protocol):
+    """El audio de una toma (mono) para leer a trozos sin cargarlo entero."""
+    sample_rate: int
+    frames: int
+
+    def read(self, start: int, count: int) -> np.ndarray:
+        """`count` muestras desde `start` (float32); lo que cae fuera del audio son ceros."""
+
+    def close(self) -> None: ...

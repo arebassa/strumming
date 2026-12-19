@@ -11,7 +11,7 @@ from typing import Optional
 from ..domain.metronome import Plan
 from ..domain.pulse import Objective
 from ..domain.take import Span, Take, take_name
-from .ports import TakeStore, TakeWriter
+from .ports import AudioReader, StoredTake, TakeStore, TakeWriter
 
 SUFFIX = ".pulso.json"
 
@@ -37,3 +37,41 @@ def save_take(store: TakeStore, folder: str, take: Take, writer: Optional[TakeWr
     """Guarda la toma y su audio en `folder`. `TakeSaveError` si no se puede (el audio provisional queda para reintentar)."""
     path = store.save(take_name(take.when), writer, take.to_dict(), folder)
     return Saved(name=Path(path).name[: -len(SUFFIX)] if path.endswith(SUFFIX) else Path(path).stem, path=path)
+
+
+@dataclass(frozen=True)
+class TakeEntry:
+    """Una toma de la carpeta lista para enseñar: su análisis y cómo está su audio."""
+    path: str                      # el archivo de análisis
+    take: Take
+    audio: str                     # ruta del audio ("" si no lo hay)
+    audio_state: str               # «ok», «cloud» o «missing»
+
+    @property
+    def name(self) -> str:
+        return Path(self.path).name[: -len(SUFFIX)] if self.path.endswith(SUFFIX) else Path(self.path).stem
+
+
+def _entry(stored: Optional[StoredTake]) -> Optional[TakeEntry]:
+    take = Take.from_dict(stored.analysis) if stored is not None else None
+    return None if take is None else TakeEntry(stored.path, take, stored.audio, stored.audio_state)
+
+
+def list_takes(store: TakeStore, folder: str) -> list:
+    """Las tomas de la carpeta, la más reciente primero. Lo que no es una toma (o es de una versión de más adelante) no sale."""
+    entries = [e for e in (_entry(s) for s in store.scan(folder)) if e is not None]
+    return sorted(entries, key=lambda e: (e.take.when, e.name), reverse=True)
+
+
+def open_take(store: TakeStore, path: str) -> Optional[TakeEntry]:
+    return _entry(store.read(path))
+
+
+def open_audio(store: TakeStore, entry: TakeEntry) -> Optional[AudioReader]:
+    """El audio de la toma para reproducirla; None si no se puede (borrado, solo en iCloud o ilegible)."""
+    if entry.audio_state != "ok":
+        return None
+    try:
+        return store.open_audio(entry.audio)
+    except OSError:
+        return None

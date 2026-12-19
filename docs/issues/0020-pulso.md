@@ -11,7 +11,7 @@ HITL = necesita que una persona lo juzgue; se deja implementado pero **sin valid
 | 3 | Oír la guitarra: tarjeta, entrada, nivel y corrección | HITL | 1 | 3–9 | Hecha, falta la tarjeta real |
 | 4 | Cada rasgueo respecto al pulso, en vivo | HITL | 3 | 17–31 | Hecha, falta la guitarra real |
 | 5 | La toma: la línea temporal, parar y guardar | HITL | 2, 4 | 32–34, 42–47, 58 | Hecha, falta la tarjeta real |
-| 6 | Las tomas: la lista y revisar una toma | HITL | 5 | 48–57 | Pendiente |
+| 6 | Las tomas: la lista y revisar una toma | HITL | 5 | 48–57 | Hecha, falta verla y oírla de verdad |
 | 7 | Documentación y paquete | AFK | 3, 6 | 63 | Pendiente |
 
 Las fases 2 y 3 salen las dos de la 1 y no dependen una de otra: la 2 se puede hacer sin tarjeta; la 3 es la que necesita la tarjeta de verdad.
@@ -162,14 +162,17 @@ La línea de la toma debajo de la franja, que crece mientras se toca, con su res
 La lista de tomas en el panel (la carpeta es la lista) y abrir una: su resumen y la tabla por escalón, el cursor y la selección en la línea de la toma, la reproducción con la guitarra y el clic regenerado, la franja repitiendo lo ocurrido en cada instante, la vista «Huecos del compás» del tramo elegido, y borrar el audio, borrar la toma y mostrarla en el Finder.
 
 ### Acceptance criteria
-- [ ] La lista enseña, la más reciente arriba, fecha, duración, tempo o plan, objetivo y % en zona; es lo que hay en la carpeta (mover o borrar desde el Finder la actualiza al volver a ella); «← Volver a tocar» vuelve a la preparación.
-- [ ] Abrir una toma muestra su resumen y una tabla por escalón (BPM, compases, % en zona, media).
-- [ ] Un clic en la línea mueve el cursor; arrastrar elige un tramo; Mayús + rueda acerca.
-- [ ] ▶ reproduce la guitarra con el clic regenerado desde los tramos y los ajustes guardados (casillas Guitarra y Clic); el cursor sigue la reproducción y la franja enseña los últimos 16 rasgueos hasta el cursor.
-- [ ] «Huecos del compás» muestra el tramo elegido (o toda la toma): un punto por compás en cada hueco, la media y «sin tocar».
-- [ ] «Mostrar en el Finder», «Borrar el audio y quedarme solo con el análisis» y «Borrar» funcionan, con confirmación; una toma sin audio se ve pero no se oye, y lo dice.
-- [ ] Abrir una toma que está solo en iCloud la descarga y lo dice.
-- [ ] Pruebas de la ventana sin pantalla (lista, abrir, cursor, selección, reproducir en un búfer, borrar) y de dibujo con `QImage`.
+- [x] La lista enseña, la más reciente arriba, fecha, duración, tempo o plan, objetivo y % en zona; es lo que hay en la carpeta (mover o borrar desde el Finder la actualiza al volver a ella); «← Volver a tocar» vuelve a la preparación.
+- [x] Abrir una toma muestra su resumen y una tabla por escalón (BPM, compases, % en zona, media).
+- [x] Un clic en la línea mueve el cursor; arrastrar elige un tramo; Mayús + rueda acerca.
+- [x] ▶ reproduce la guitarra con el clic regenerado desde los tramos y los ajustes guardados (casillas Guitarra y Clic); el cursor sigue la reproducción y la franja enseña los últimos 16 rasgueos hasta el cursor.
+- [x] «Huecos del compás» muestra el tramo elegido (o toda la toma): un punto por compás en cada hueco, la media y «sin tocar».
+- [x] «Mostrar en el Finder», «Borrar el audio y quedarme solo con el análisis» y «Borrar» funcionan, con confirmación; una toma sin audio se ve pero no se oye, y lo dice.
+- [x] Abrir una toma que está solo en iCloud la descarga y lo dice.
+- [x] Pruebas de la ventana sin pantalla (lista, abrir, cursor, selección, reproducir en un búfer, borrar) y de dibujo con `QImage`.
+
+
+**Estado (2026-12-20):** hecha, con la tarjeta falsa y una salida de sonido falsa (la prueba «oye» lo que el motor entrega). La lista vive en la sección «Tomas»; al abrir una, la sección «Revisión» (cabecera, números, tabla por escalón y qué hacer con la toma) ocupa el sitio de Tarjeta, Metrónomo, Objetivo y Plan. **Sin validar a ojo ni a oído:** el aspecto de la revisión (la lista queda abajo del panel cuando se toca), que ▶ suene sin cortes por la salida del Mac (el motor lee el audio del disco a trozos), que la guitarra y el clic caigan a la vez con la tarjeta y la guitarra reales, y la descarga de iCloud (la prueba simula el estado «solo en la nube»).
 
 ### Blocked by
 - 5

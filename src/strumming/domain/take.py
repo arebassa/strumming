@@ -12,7 +12,7 @@ from typing import Optional, Sequence
 
 from .click import ClickSettings
 from .metronome import Meter, MetronomeLine, Plan, Segment
-from .pulse import Hit, Objective, Summary, fmt_ms, summarize
+from .pulse import KIND_NAMES, Hit, Objective, Summary, fmt_ms, summarize
 
 TAKE_VERSION = 1
 MIN_TAKE_S = 10.0                  # una toma de menos no se guarda: son pruebas
@@ -177,3 +177,113 @@ def medians(hits: Sequence[Hit], window: float = MEDIAN_S) -> list:
     for h in hits:
         groups.setdefault(max(0, math.floor(h.t / window)), []).append(h.dev_ms)
     return [((i + 0.5) * window, statistics.median(v), len(v)) for i, v in sorted(groups.items())]
+
+
+# ───────────────────────────── revisar una toma ─────────────────────────────
+MONTHS = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+GOOD_PERCENT = 60.0                # a partir de aquí el % en zona de un escalón se pinta como acierto
+
+
+def when_text(when: datetime, now: datetime) -> str:
+    """La fecha de una toma como se dice: «Hoy 18:47», «Ayer 21:02», «19 dic 18:47» (con el año si no es el de ahora)."""
+    hm = when.strftime("%H:%M")
+    days = (now.date() - when.date()).days
+    if days == 0:
+        return f"Hoy {hm}"
+    if days == 1:
+        return f"Ayer {hm}"
+    day = f"{when.day} {MONTHS[when.month - 1]}" + ("" if when.year == now.year else f" {when.year}")
+    return f"{day} {hm}"
+
+
+def hits_between(hits: Sequence[Hit], t0: Optional[float], t1: Optional[float]) -> list:
+    """Los rasgueos que caen entre `t0` y `t1` (s de la toma); sin límites, todos."""
+    if t0 is None or t1 is None:
+        return list(hits)
+    return [h for h in hits if t0 <= h.t <= t1]
+
+
+@dataclass(frozen=True)
+class StepRow:
+    """Una fila de la tabla por escalón: lo que pasó mientras sonó cada tempo."""
+    step: Optional[int]            # escalón del plan (None a tempo fijo)
+    bpm: float
+    bars: float
+    strums: int
+    in_zone: int
+    mean_ms: Optional[float]
+    selected: bool                 # el tramo elegido toca este escalón
+
+    @property
+    def percent(self) -> Optional[float]:
+        return 100.0 * self.in_zone / self.strums if self.strums else None
+
+
+def step_rows(take: Take, selection: Optional[tuple] = None) -> list:
+    """La tabla por escalón de una toma (un rasgueo es del escalón en cuyo tramo cae su hueco). `selection` = (t0, t1) marca los que toca."""
+    line, rows = take.line(), []
+    last = len(take.spans) - 1
+    for i, sp in enumerate(take.spans):
+        end = float("inf") if i == last else sp.end
+        devs = [h.dev_ms for h in take.hits if sp.start - 1e-9 <= line.slot_time(h.slot) - line.lead < end]
+        mean = sum(devs) / len(devs) if devs else None
+        picked = selection is not None and sp.start < selection[1] and sp.end > selection[0]
+        rows.append(StepRow(sp.step, sp.bpm, sp.bars, len(devs), sum(1 for d in devs if take.objective.in_zone(d)), mean, picked))
+    return rows
+
+
+def selection_text(take: Take, t0: float, t1: float) -> str:
+    """«Selección 1:54 – 2:41 · escalones 5 y 6 · 16 compases»."""
+    line = take.line()
+    bars = round(max(0.0, line.slot_at(t1 + line.lead) - line.slot_at(t0 + line.lead)) / take.meter.per_bar)
+    parts = [f"Selección {fmt_clock(t0)} – {fmt_clock(t1)}"]
+    steps = sorted({r.step + 1 for r in step_rows(take, (t0, t1)) if r.selected and r.step is not None})
+    if steps:
+        parts.append(f"escalón {steps[0]}" if len(steps) == 1 else (f"escalones {steps[0]} y {steps[1]}" if len(steps) == 2
+                                                                       else f"escalones {steps[0]} a {steps[-1]}"))
+    parts.append("1 compás" if bars == 1 else f"{bars} compases")
+    return " · ".join(parts)
+
+
+@dataclass(frozen=True)
+class GapColumns:
+    """Los desvíos de cada hueco del compás en un tramo: una columna por hueco con un punto por compás tocado, y la media de cada columna."""
+    devs: tuple                    # por hueco del compás: los desvíos de ese hueco (ms)
+    means: tuple                   # por hueco: la media (None = sin tocar)
+
+
+def slot_columns(hits: Sequence[Hit], per_bar: int) -> GapColumns:
+    cols: list = [[] for _ in range(per_bar)]
+    for h in hits:
+        if 0 <= h.in_bar < per_bar:
+            cols[h.in_bar].append(h.dev_ms)
+    return GapColumns(tuple(tuple(c) for c in cols), tuple((sum(c) / len(c)) if c else None for c in cols))
+
+
+def list_title(take: Take, now: datetime) -> str:
+    """La primera línea de una toma en la lista: «Hoy 18:47 · 3:41»."""
+    return f"{when_text(take.when, now)} · {fmt_clock(take.duration)}"
+
+
+def list_subtitle(take: Take) -> str:
+    """La segunda: «60 → 100 BPM · Antes −30 · 52 %» (sin el porcentaje si no hubo rasgueos)."""
+    o, s = take.objective, take.summary()
+    parts = [take.tempo_text(), f"{KIND_NAMES[o.kind]} {fmt_ms(o.offset_ms, sign=True)}", f"{round(s.percent)} %" if s.count else "sin rasgueos"]
+    return " · ".join(x for x in parts if x)
+
+
+def plan_text(take: Take) -> str:
+    """El subtítulo de la toma abierta: «60 → 100 BPM · cada 8 compases · Antes −30 ± 15 ms»."""
+    parts = [take.tempo_text()]
+    if take.plan is not None:
+        parts.append(f"cada {take.plan.bars} compases")
+    parts.append(take.objective.label())
+    return " · ".join(x for x in parts if x)
+
+
+def bpm_at(take: Take, t: float) -> float:
+    """El tempo que sonaba en el segundo `t` de la toma (durante la cuenta atrás, el del primer tramo)."""
+    for sp in take.spans:
+        if t < sp.end:
+            return sp.bpm
+    return take.spans[-1].bpm if take.spans else 0.0

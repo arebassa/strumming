@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 from typing import Optional
@@ -16,9 +17,45 @@ import numpy as np
 import soundfile as sf
 
 from ..application.errors import TakeSaveError
+from ..application.ports import StoredTake
 
 AUDIO_SUFFIX = ".flac"
 ANALYSIS_SUFFIX = ".pulso.json"
+SF_DATALESS = 0x40000000      # indicador de macOS: el archivo existe pero su contenido no está descargado (iCloud Drive)
+
+
+def is_dataless(path: Path) -> bool:
+    """¿El archivo está «solo en la nube»?"""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return False
+    return bool(getattr(st, "st_flags", 0) & SF_DATALESS) or (st.st_size > 0 and st.st_blocks == 0)
+
+
+class FlacReader:
+    """El audio de una toma para leerlo a trozos (sin cargar los minutos enteros en memoria)."""
+
+    def __init__(self, path: str):
+        self._file: Optional[sf.SoundFile] = sf.SoundFile(path)
+        self.sample_rate, self.frames = int(self._file.samplerate), int(self._file.frames)
+
+    def read(self, start: int, count: int) -> np.ndarray:
+        out = np.zeros(count, np.float32)
+        f = self._file
+        if f is None or count <= 0 or start >= self.frames:
+            return out
+        a = max(0, start)
+        f.seek(a)
+        got = f.read(min(count - (a - start), self.frames - a), dtype="float32", always_2d=True)
+        if len(got):
+            out[a - start: a - start + len(got)] = got[:, 0]
+        return out
+
+    def close(self) -> None:
+        f, self._file = self._file, None
+        if f is not None:
+            f.close()
 
 
 class FlacWriter:
@@ -108,3 +145,64 @@ class TakeFiles:
             i += 1
             n = f"{name} ({i})"
         return n
+
+    # ------------------------------------------------------------------ la carpeta es la lista
+    def scan(self, folder: str) -> list:
+        base = Path(folder).expanduser()
+        try:
+            names = sorted(p for p in base.iterdir() if p.name.endswith(ANALYSIS_SUFFIX) and not p.name.startswith("."))
+        except OSError:
+            return []
+        return [s for s in (self.read(str(p)) for p in names) if s is not None]
+
+    def read(self, path: str) -> Optional[StoredTake]:
+        p = Path(path)
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        if not isinstance(data, dict):
+            return None
+        name = Path(str(data.get("audio") or "")).name                          # solo el nombre: el audio vive junto al análisis
+        audio = p.parent / name if name else None
+        if audio is None:
+            return StoredTake(str(p), data, "", "missing")
+        state = "missing" if not audio.exists() else ("cloud" if is_dataless(audio) else "ok")
+        return StoredTake(str(p), data, str(audio), state)
+
+    def open_audio(self, path: str) -> FlacReader:
+        try:
+            return FlacReader(path)
+        except (RuntimeError, sf.LibsndfileError) as e:                         # soundfile no usa OSError para un archivo estropeado
+            raise OSError(str(e)) from e
+
+    def delete_audio(self, path: str) -> None:
+        stored = self.read(path)
+        if stored is None:
+            return
+        if stored.audio:
+            try:
+                os.remove(stored.audio)
+            except FileNotFoundError:
+                pass
+        data = dict(stored.analysis, audio="")
+        tmp = Path(f"{path}.part")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        os.replace(tmp, path)
+
+    def delete(self, path: str) -> None:
+        stored = self.read(path)
+        for f in ((stored.audio,) if stored is not None and stored.audio else ()) + (path,):
+            try:
+                os.remove(f)
+            except FileNotFoundError:
+                pass
+
+    def request_download(self, path: str) -> None:
+        stored = self.read(path)
+        for f in (path, stored.audio if stored is not None else ""):
+            if f:
+                try:
+                    subprocess.Popen(["brctl", "download", f], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                except OSError:
+                    pass                                                        # sin «brctl», leerlo lo descargará igualmente

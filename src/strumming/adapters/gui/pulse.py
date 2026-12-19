@@ -22,6 +22,7 @@ from ...domain.metronome import FAST_SLOT_S, Meter, MetronomeLine, Plan, Segment
 from ...domain.pulse import KINDS, Objective, gap_table, live_stats, summarize
 from ...domain.take import Span as _Span, Take, discard_reason, fmt_clock, summary_text
 from .click_dialog import ClickDialog, sub_name
+from .pulse_review import PulseReview
 
 TICK_MS = 33                       # la ventana lee el estado ~30 veces por segundo
 SKIP_MARGIN_S = 0.3                # «Saltar escalón» y «Reiniciar» actúan en el primer compás que empieza al menos tanto después de lo ya entregado a la tarjeta
@@ -95,6 +96,7 @@ class PulseController(QObject):
         self.timer = QTimer(self)
         self.timer.setInterval(TICK_MS)
         self.timer.timeout.connect(self._tick)
+        self.review = PulseReview(self)                 # revisar las tomas de la carpeta: abrirlas, verlas, oírlas
         m = self.metro
         m.bpmChanged.connect(self._bpm_edited); m.meterChanged.connect(self._meter_edited); m.countInToggled.connect(self._count_in_toggled)
         m.soundsRequested.connect(self.open_sounds)
@@ -158,7 +160,9 @@ class PulseController(QObject):
     # ------------------------------------------------------------------ entrar y salir
     def enter(self) -> None:
         if self.entered:
+            self.review.sync()                          # elegir otra vez el modo no deshace lo que enseña la revisión
             return
+        self.review.refresh()                           # lo que se haya movido o borrado desde el Finder se nota al volver
         w = self.win
         self.entered = True
         w.player.pause()                                # el vídeo, si sonaba, calla; no se mueve (posición, bucle y velocidad quedan igual)
@@ -182,6 +186,7 @@ class PulseController(QObject):
             return
         w = self.win
         self.stop()
+        self.review.close(leaving=True)                 # al volver al modo se vuelve a tocar, no a la toma que se miraba
         self.timer.stop()
         self.close_session()
         self.entered = False
@@ -215,12 +220,20 @@ class PulseController(QObject):
         """Al cerrar la ventana: se para lo que suene (la toma se guarda, sin preguntar nada) y se suelta la tarjeta."""
         self._closing = True
         self.stop()
+        self.review.shutdown()
         self.timer.stop()
         self.close_session()
 
     # ------------------------------------------------------------------ empezar y parar
     def toggle(self) -> None:
+        """La barra espaciadora: tocando, empieza y para la toma; revisando una, oye y pausa."""
+        if self.review.active:
+            self.review.toggle_play()
+            return
         self.stop() if self.running else self.start()
+
+    def apply_volume(self, linear: float) -> None:
+        self.review.apply_volume(linear)
 
     def close_session(self) -> None:
         if self.session is not None:
@@ -251,6 +264,7 @@ class PulseController(QObject):
         self.screen.set_take_text(TAKE_RUNNING if self._folder() else TAKE_RUNNING_ASK)
         self.plan_panel.set_running(True, ramp)
         self.transport.set_running(True)
+        self.review.set_busy(True)
         self.apply_lock()
         self.timer.start()
         self._tick()
@@ -268,6 +282,7 @@ class PulseController(QObject):
         self.objective_panel.set_locked(False)
         self.plan_panel.set_running(False, False)
         self.transport.set_running(False)
+        self.review.set_busy(False)
         self.apply_lock()
         self._show_idle()
         self._finish_take(run, ramp)
@@ -334,6 +349,8 @@ class PulseController(QObject):
 
     # ------------------------------------------------------------------ lo que se ve
     def _show_idle(self) -> None:
+        if self.review.active:
+            return                                      # la pantalla es la de la toma que se mira
         m = self.meter
         self.screen.dots.set_state(m.beats, m.subs, -1, False)
         self.screen.set_state(self.problem or self._fast_warning() or "Pulsa ● o la barra espaciadora para empezar.")
@@ -353,6 +370,8 @@ class PulseController(QObject):
 
     def _refresh_live(self, hits=None, k: int = -1) -> None:
         """La franja de desvío y los huecos del compás con los rasgueos de ahora (`k`: el hueco que suena, o -1)."""
+        if self.review.active:
+            return
         if hits is None:
             s = self.session
             hits = s.hits if s is not None else []                      # la sesión guarda los de la última toma hasta que empiece otra
@@ -420,6 +439,8 @@ class PulseController(QObject):
 
     def _refresh_take(self, now: float, hits, line=None) -> None:
         """La línea de la toma con lo tocado hasta `now` s (mientras suena)."""
+        if self.review.active:
+            return
         obj = self.objective
         spans = [_Span(s["step"], s["bpm"], s["start"], s["end"], s["bars"]) for s in line.spans(now)] if line is not None else []
         self.screen.set_take(hits, obj, spans, now, True, summary_text(now, summarize(hits, obj)))
@@ -427,6 +448,8 @@ class PulseController(QObject):
 
     def _show_last_take(self) -> None:
         """La línea de la última toma que acabó (medida con el objetivo de ahora) o, si no hay, su ayuda."""
+        if self.review.active:
+            return
         take, obj = self.last_take, self.objective
         if take is None:
             self.screen.set_take((), obj, (), 0.0, False, TAKE_HINT)
@@ -468,6 +491,7 @@ class PulseController(QObject):
         self._unsaved = None
         self.takes_panel.set_pending(False)
         self._apply_start_state()
+        self.review.refresh()
         self._take_result(f"Toma guardada: {saved.name} ({fmt_clock(take.duration)})." + (f" {take.note}" if take.note else ""))
         return True
 
@@ -491,6 +515,7 @@ class PulseController(QObject):
     def _set_folder(self, folder: str) -> None:
         self.win.settings.setValue("pulso/takes_folder", folder)
         self.takes_panel.set_folder(folder)
+        self.review.refresh()
 
     def _ask_folder(self) -> Optional[str]:
         """La primera vez: dónde guardar las tomas (se propone Documentos/Strumming/Tomas). None si se deja para luego."""

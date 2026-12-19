@@ -5,10 +5,12 @@ Son vistas: no conocen la sesión de audio ni los casos de uso; avisan con seña
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLayout, QPushButton, QSpinBox, QVBoxLayout,
+                               QWidget)
 
 from ...domain.metronome import BEATS_RANGE, MAX_BPM, MIN_BPM, PLAN_BARS_RANGE, PLAN_STEP_RANGE, SUBS_RANGE, Plan
-from ...domain.pulse import KINDS, MARGIN_RANGE, OFFSET_RANGE, PRESETS, Objective
+from ...domain.pulse import KINDS, MARGIN_RANGE, OFFSET_RANGE, PRESETS, Objective, Summary, fmt_ms
+from ...domain.take import GOOD_PERCENT
 from .panels import Panel
 from .practice_panel import StairsView
 from .pulse_view import LevelMeter
@@ -123,11 +125,44 @@ class CardPanel(Panel):
         self._apply_enabled()
 
 
+SELECTED_BG, HOVER_BG = "#2a3a5a", "#24262b"
+MAX_LISTED = 100                  # tomas que enseña la lista (las más recientes)
+
+
+class _TakeRow(QFrame):
+    """Una toma de la lista: su fecha y duración y, debajo, su tempo, su objetivo y cuánto acertó. Un clic la abre."""
+    clicked = Signal(str)
+
+    def __init__(self, path: str, title: str, subtitle: str, tip: str):
+        super().__init__()
+        self.path, self.selected = path, False
+        self.setObjectName("takerow"); self.setCursor(Qt.PointingHandCursor); self.setToolTip(tip)
+        self.lbl_title, self.lbl_sub = QLabel(title), QLabel(subtitle)
+        self.lbl_title.setStyleSheet("font-weight:600;"); self.lbl_sub.setObjectName("hint")
+        for lb in (self.lbl_title, self.lbl_sub):
+            lb.setAttribute(Qt.WA_TransparentForMouseEvents, True); lb.setTextFormat(Qt.PlainText)
+        lay = QVBoxLayout(self); lay.setContentsMargins(8, 4, 8, 4); lay.setSpacing(0)
+        lay.addWidget(self.lbl_title); lay.addWidget(self.lbl_sub)
+        self.set_selected(False)
+
+    def set_selected(self, on: bool) -> None:
+        self.selected = on
+        self.setStyleSheet(f"QFrame#takerow{{background:{SELECTED_BG if on else 'transparent'};border-radius:6px;}}"
+                           f"QFrame#takerow:hover{{background:{SELECTED_BG if on else HOVER_BG};}}")
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton and self.isEnabled():
+            self.clicked.emit(self.path)
+        else:
+            super().mousePressEvent(e)
+
+
 class TakesPanel(Panel):
-    """Sección «Tomas»: dónde se guardan, cómo acabó la última y, si no se pudo guardar, cómo salvarla."""
+    """Sección «Tomas»: dónde se guardan, cómo acabó la última, si no se pudo guardar cómo salvarla y la lista de las que hay (la carpeta es la lista)."""
     changeFolderRequested = Signal()
     saveElsewhereRequested = Signal()
     discardRequested = Signal()
+    takeActivated = Signal(str)                  # la ruta del archivo de análisis de la toma elegida
     EXPOSED = ()
 
     def __init__(self, folder: str = ""):
@@ -138,8 +173,13 @@ class TakesPanel(Panel):
         self.lbl_status = QLabel(""); self.lbl_status.setWordWrap(True); self.lbl_status.setTextFormat(Qt.PlainText); self.lbl_status.hide()
         self.lbl_pending = QLabel(link("save", "Guardar en otra carpeta…") + "   ·   " + link("discard", "Descartar la toma"))
         self.lbl_pending.setTextFormat(Qt.RichText); self.lbl_pending.setCursor(Qt.PointingHandCursor); self.lbl_pending.hide()
+        self.lbl_empty = QLabel(""); self.lbl_empty.setObjectName("hint"); self.lbl_empty.setWordWrap(True)
+        self.lbl_more = QLabel(""); self.lbl_more.setObjectName("hint"); self.lbl_more.hide()
+        self.list_box = QVBoxLayout(); self.list_box.setSpacing(2)
+        self._rows: list = []
         lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(6)
         lay.addWidget(self.lbl_folder); lay.addWidget(self.lbl_change); lay.addWidget(self.lbl_status); lay.addWidget(self.lbl_pending)
+        lay.addWidget(self.lbl_empty); lay.addLayout(self.list_box); lay.addWidget(self.lbl_more)
         self.lbl_change.linkActivated.connect(lambda _h: self.changeFolderRequested.emit())
         self.lbl_pending.linkActivated.connect(lambda h: (self.saveElsewhereRequested if h == "save" else self.discardRequested).emit())
         self.set_folder(folder)
@@ -156,6 +196,131 @@ class TakesPanel(Panel):
     def set_pending(self, pending: bool) -> None:
         """Hay una toma sin guardar: se ofrece guardarla en otra carpeta o descartarla."""
         self.lbl_pending.setVisible(pending)
+
+    # ------------------------------------------------------------------ la lista
+    def set_takes(self, rows: list, selected: str = "", empty: str = "") -> None:
+        """`rows`: (ruta, título, subtítulo, ayuda) de cada toma, la más reciente primero. `selected`: la ruta de la que se está mirando.
+        `empty`: lo que se dice si no hay ninguna."""
+        for r in self._rows:
+            self.list_box.removeWidget(r); r.setParent(None); r.deleteLater()
+        self._rows = []
+        for path, title, subtitle, tip in rows[:MAX_LISTED]:
+            row = _TakeRow(path, title, subtitle, tip)
+            row.set_selected(path == selected)
+            row.clicked.connect(self.takeActivated)
+            self.list_box.addWidget(row); self._rows.append(row)
+        self.lbl_empty.setText("" if rows else empty); self.lbl_empty.setVisible(not rows and bool(empty))
+        more = len(rows) - MAX_LISTED
+        self.lbl_more.setText(f"…y {more} más antigua{'s' if more != 1 else ''} en la carpeta" if more > 0 else ""); self.lbl_more.setVisible(more > 0)
+
+    def rows(self) -> list:
+        return list(self._rows)
+
+    def set_selected(self, path: str) -> None:
+        for r in self._rows:
+            r.set_selected(r.path == path)
+
+    def set_list_enabled(self, enabled: bool, why: str = "") -> None:
+        """Con una toma en marcha no se abre ninguna otra: la lista se apaga (y dice por qué)."""
+        for r in self._rows:
+            r.setEnabled(enabled)
+            r.setToolTip(r.toolTip() if enabled else why)
+
+
+def _clear(layout: QLayout) -> None:
+    while layout.count():
+        item = layout.takeAt(0)
+        w = item.widget()
+        if w is not None:
+            w.setParent(None); w.deleteLater()
+
+
+def fmt_bars(bars: float) -> str:
+    return f"{round(bars, 1):g}".replace(".", ",")
+
+
+class ReviewPanel(Panel):
+    """Sección «Revisión»: la toma que se está mirando: cómo se llama, sus números, la tabla por escalón (con los del tramo elegido resaltados) y qué hacer con ella."""
+    backRequested = Signal()
+    revealRequested = Signal()
+    deleteAudioRequested = Signal()
+    deleteRequested = Signal()
+    EXPOSED = ()
+    HEAD = ("Escalón", "BPM", "Compases", "En zona", "Media")
+
+    def __init__(self):
+        super().__init__()
+        self.lbl_back = QLabel(link("back", "← Volver a tocar")); self.lbl_back.setTextFormat(Qt.RichText); self.lbl_back.setCursor(Qt.PointingHandCursor)
+        self.lbl_title = QLabel(""); self.lbl_title.setStyleSheet("font-size:16px;font-weight:700;"); self.lbl_title.setTextFormat(Qt.PlainText)
+        self.lbl_sub = QLabel(""); self.lbl_sub.setObjectName("hint"); self.lbl_sub.setWordWrap(True); self.lbl_sub.setTextFormat(Qt.PlainText)
+        self.nums: list = []
+        nums = QHBoxLayout(); nums.setSpacing(10)
+        for caption in ("rasgueos", "en zona", "media (ms)", "dispersión"):
+            v, c = QLabel("—"), QLabel(caption)
+            v.setAlignment(Qt.AlignHCenter); c.setAlignment(Qt.AlignHCenter); c.setObjectName("hint")
+            col = QVBoxLayout(); col.setSpacing(0); col.addWidget(v); col.addWidget(c)
+            nums.addLayout(col, 1); self.nums.append(v)
+        self.lbl_steps_title = QLabel("ESCALONES"); self.lbl_steps_title.setObjectName("hint")
+        self.grid = QGridLayout(); self.grid.setHorizontalSpacing(0); self.grid.setVerticalSpacing(1)                # (las celdas se tocan: el resaltado es una banda)
+        self.lbl_note = QLabel(""); self.lbl_note.setWordWrap(True); self.lbl_note.setTextFormat(Qt.PlainText); self.lbl_note.setStyleSheet("color:#f0a020;")
+        self.lbl_note.hide()
+        self.lbl_actions = QLabel(link("reveal", "Mostrar en el Finder") + "   ·   " + link("audio", "Borrar el audio…") + "   ·   " + link("delete", "Borrar la toma…"))
+        self.lbl_actions.setTextFormat(Qt.RichText); self.lbl_actions.setCursor(Qt.PointingHandCursor); self.lbl_actions.setWordWrap(True)
+        self.lbl_actions.setToolTip("«Borrar el audio…» deja solo el análisis: la toma se sigue viendo pero ya no se oye")
+        lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(8)
+        lay.addWidget(self.lbl_back); lay.addWidget(self.lbl_title); lay.addWidget(self.lbl_sub); lay.addLayout(nums)
+        lay.addWidget(self.lbl_steps_title); lay.addLayout(self.grid); lay.addWidget(self.lbl_note); lay.addWidget(self.lbl_actions)
+        self.lbl_back.linkActivated.connect(lambda _h: self.backRequested.emit())
+        self.lbl_actions.linkActivated.connect(lambda h: {"reveal": self.revealRequested, "audio": self.deleteAudioRequested, "delete": self.deleteRequested}[h].emit())
+        self.set_summary(Summary(0, 0, None, None), Objective())
+
+    def set_head(self, title: str, subtitle: str) -> None:
+        self.lbl_title.setText(title); self.lbl_sub.setText(subtitle)
+
+    def set_summary(self, s: Summary, o: Objective) -> None:
+        """Los cuatro números de toda la toma (en verde o naranja según estén o no en la zona del objetivo)."""
+        vals = [(str(s.count), FG_COLOR),
+                (f"{round(s.percent)} %" if s.count else "—", _good(s.percent is not None and s.percent >= GOOD_PERCENT) if s.count else FG_COLOR),
+                (fmt_ms(s.mean_ms, sign=True, whole=True) if s.count else "—", _good(o.in_zone(s.mean_ms)) if s.count else FG_COLOR),
+                (fmt_ms(s.std_ms, whole=True) if s.count else "—", FG_COLOR)]
+        for lb, (text, color) in zip(self.nums, vals):
+            lb.setText(text); lb.setStyleSheet(f"font-size:22px;font-weight:800;color:{color};")
+
+    def set_steps(self, rows: list, o: Objective) -> None:
+        """La tabla por escalón; las filas que toca el tramo elegido van resaltadas."""
+        _clear(self.grid)
+        self.lbl_steps_title.setVisible(bool(rows))
+        if not rows:
+            return
+        for c, text in enumerate(self.HEAD):
+            h = QLabel(text); h.setObjectName("hint"); h.setAlignment(Qt.AlignRight if c else Qt.AlignLeft)
+            h.setContentsMargins(6, 0, 6, 0)
+            self.grid.addWidget(h, 0, c)
+        for i, r in enumerate(rows, start=1):
+            cells = [("—" if r.step is None else str(r.step + 1), FG_COLOR), (f"{r.bpm:g}".replace(".", ","), FG_COLOR), (fmt_bars(r.bars), FG_COLOR),
+                     (f"{round(r.percent)} %" if r.percent is not None else "—", _good(r.percent >= GOOD_PERCENT) if r.percent is not None else FG_COLOR),
+                     (fmt_ms(r.mean_ms, sign=True, whole=True) if r.mean_ms is not None else "—", _good(o.in_zone(r.mean_ms)) if r.mean_ms is not None else FG_COLOR)]
+            for c, (text, color) in enumerate(cells):
+                lb = QLabel(text); lb.setAlignment(Qt.AlignRight if c else Qt.AlignLeft)
+                lb.setStyleSheet(f"color:{color};padding:1px 6px;" + (f"background:{SELECTED_BG};" if r.selected else ""))
+                self.grid.addWidget(lb, i, c)
+
+    def set_note(self, text: str) -> None:
+        """Lo que hay que saber de esta toma (sin audio, descargándose de iCloud…); "" lo quita."""
+        self.lbl_note.setText(text)
+        self.lbl_note.setVisible(bool(text))
+
+    def set_actions(self, audio: bool) -> None:
+        """«Borrar el audio…» solo se ofrece si hay audio que borrar."""
+        self.lbl_actions.setText(link("reveal", "Mostrar en el Finder") + ("   ·   " + link("audio", "Borrar el audio…") if audio else "") + "   ·   "
+                                 + link("delete", "Borrar la toma…"))
+
+
+FG_COLOR = "#d7d9de"
+
+
+def _good(ok: bool) -> str:
+    return "#4fbf7a" if ok else "#f0a020"
 
 
 class ObjectivePanel(Panel):

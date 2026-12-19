@@ -122,3 +122,21 @@ class FakeStore:
     def save(self, name, writer, analysis, folder) -> str:
         self.saved.append((name, writer, analysis, folder))
         return f"{folder}/{name}.pulso.json"
+
+
+class FakeReader:
+    """El audio de una toma en memoria: cumple `AudioReader`."""
+
+    def __init__(self, samples, sample_rate: int = SR):
+        self.samples = np.asarray(samples, dtype=np.float32)
+        self.sample_rate, self.frames, self.closed = sample_rate, len(self.samples), False
+
+    def read(self, start: int, count: int) -> np.ndarray:
+        out = np.zeros(count, np.float32)
+        a, b = max(0, start), min(self.frames, start + count)
+        if b > a:
+            out[a - start: b - start] = self.samples[a:b]
+        return out
+
+    def close(self) -> None:
+        self.closed = True

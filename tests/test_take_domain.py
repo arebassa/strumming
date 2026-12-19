@@ -126,3 +126,98 @@ def test_hits_that_cannot_be_read_are_skipped_and_the_rest_are_kept():
     d["hits"] = None; d["segments"] = [{"bpm": "x"}, 4]
     odd = Take.from_dict(d)
     assert odd is not None and odd.hits == [] and odd.spans == [] and [s.bpm for s in odd.line().segments] == [80.0]
+
+
+# ───────────────────────────── revisar una toma (fase 6) ─────────────────────────────
+from strumming.domain.take import GapColumns, StepRow, hits_between, selection_text, slot_columns, step_rows, when_text  # noqa: E402
+
+
+def test_the_date_of_a_take_is_said_the_way_people_say_it():
+    now = datetime(2026, 12, 20, 18, 50)
+    assert when_text(datetime(2026, 12, 20, 18, 47), now) == "Hoy 18:47"
+    assert when_text(datetime(2026, 12, 19, 21, 2), now) == "Ayer 21:02"
+    assert when_text(datetime(2026, 12, 18, 9, 5), now) == "18 dic 09:05"
+    assert when_text(datetime(2026, 1, 3, 9, 5), now) == "3 ene 09:05"
+    assert when_text(datetime(2025, 12, 31, 23, 59), now) == "31 dic 2025 23:59"
+    assert when_text(datetime(2026, 12, 21, 8, 0), now) == "21 dic 08:00"                      # una toma «del futuro» (reloj cambiado) no rompe nada
+
+
+def test_hits_between_keeps_the_ones_inside_the_selection_and_everything_without_one():
+    hits = [hit(1.0, 2, 0.0), hit(5.0, 10, 0.0), hit(9.0, 18, 0.0)]
+    assert [h.t for h in hits_between(hits, 4.0, 9.0)] == [5.0, 9.0] and len(hits_between(hits, None, None)) == 3 and hits_between(hits, 6.0, 7.0) == []
+
+
+def varied_take():
+    """Tres escalones (60, 65, 70 BPM, compases de 8 huecos, objetivo antes −30 ± 15) con rasgueos en cada uno."""
+    line_hits = []
+    t = take_with_spans()
+    line = t.line()
+    per = t.meter.per_bar
+    for slot, dev in [(2, -30.0), (4, -20.0), (6, 10.0),                                   # escalón 0 (60 BPM, huecos de 0,5 s): 2 de 3 en zona
+                      (18, -40.0), (20, -44.0),                                            # escalón 1 (huecos de 0,4615 s): 2 de 2
+                      (34, 20.0), (36, 30.0), (38, -50.0), (40, 0.0)]:                     # escalón 2 (huecos de 0,4286 s): 0 de 4
+        line_hits.append(Hit(t=line.slot_time(slot) - line.lead + dev / 1000, slot=slot, dev_ms=dev, in_bar=slot % per, bar=slot // per, step=0, bpm=60.0))
+    t.hits = line_hits
+    return t
+
+
+def take_with_spans():
+    return plan_take(hits=[], count_in=False, spans=[Span(0, 60.0, 0.0, 8.0, 2.0), Span(1, 65.0, 8.0, 15.385, 2.0), Span(2, 70.0, 15.385, 24.0, 2.51)])
+
+
+def test_the_table_by_step_counts_what_happened_while_each_tempo_sounded():
+    t = varied_take()
+    rows = step_rows(t)
+    assert [(r.step, r.bpm, r.bars, r.strums, r.in_zone) for r in rows] == [(0, 60.0, 2.0, 3, 2), (1, 65.0, 2.0, 2, 2), (2, 70.0, 2.51, 4, 0)]
+    assert [round(r.percent) for r in rows] == [67, 100, 0] and rows[0].mean_ms == pytest.approx(-13.33, abs=0.01) and rows[2].mean_ms == pytest.approx(0.0)
+    assert not any(r.selected for r in rows)
+    assert [r.selected for r in step_rows(t, (9.0, 16.0))] == [False, True, True]            # un tramo que cruza el segundo y el tercero
+    assert [r.selected for r in step_rows(t, (0.0, 3.0))] == [True, False, False]
+    assert step_rows(plan_take(spans=[], hits=[])) == []
+
+
+def test_a_fixed_tempo_take_has_a_single_row_with_everything_and_a_late_strum_stays_in_its_step():
+    t = plan_take(spans=[Span(None, 80.0, 0.0, 30.0, 10.0)], plan=None, hits=[hit(1.0, 2, -30.0), hit(29.9, 79, -3.0)], count_in=False)
+    (row,) = step_rows(t)
+    assert (row.step, row.bpm, row.strums, row.in_zone) == (None, 80.0, 2, 1)
+    t2 = varied_take()
+    t2.hits.append(Hit(t=23.99, slot=52, dev_ms=5.0, in_bar=4, bar=6, step=2, bpm=70.0))   # el hueco más cercano cae justo después del final de la toma
+    assert step_rows(t2)[2].strums == 5
+
+
+def test_the_selection_says_from_when_to_when_which_steps_and_how_many_bars():
+    t = varied_take()
+    assert selection_text(t, 9.0, 16.0) == "Selección 0:09 – 0:16 · escalones 2 y 3 · 2 compases"
+    assert selection_text(t, 0.0, 8.0) == "Selección 0:00 – 0:08 · escalón 1 · 2 compases"
+    assert selection_text(t, 0.0, 23.0).endswith("escalones 1 a 3 · 6 compases")
+    fixed = plan_take(spans=[Span(None, 120.0, 0.0, 30.0, 15.0)], plan=None, count_in=False, hits=[])
+    assert selection_text(fixed, 2.0, 4.0) == "Selección 0:02 – 0:04 · 1 compás"
+
+
+def test_the_columns_of_the_gaps_collect_every_bar_of_each_slot_and_say_which_were_not_played():
+    hits = [Hit(0.0, 0, -10.0, 0, 0, 0, 80.0), Hit(3.0, 8, -14.0, 0, 1, 0, 80.0), Hit(0.75, 2, 5.0, 2, 0, 0, 80.0), Hit(3.75, 10, 9.0, 2, 1, 0, 80.0),
+            Hit(1.5, 4, 0.0, 4, 0, 0, 80.0)]
+    cols = slot_columns(hits, 8)
+    assert isinstance(cols, GapColumns) and len(cols.devs) == len(cols.means) == 8
+    assert cols.devs[0] == (-10.0, -14.0) and cols.devs[2] == (5.0, 9.0) and cols.devs[4] == (0.0,) and cols.devs[1] == ()
+    assert cols.means[0] == -12.0 and cols.means[2] == 7.0 and cols.means[4] == 0.0 and cols.means[1] is None and cols.means[7] is None
+    assert slot_columns([], 4) == GapColumns(((), (), (), ()), (None, None, None, None))
+
+
+def test_a_take_in_the_list_has_a_title_and_a_subtitle_that_say_what_it_was():
+    from strumming.domain.take import list_subtitle, list_title, plan_text
+    now = datetime(2026, 12, 20, 19, 0)
+    t = varied_take()
+    t.when, t.duration = datetime(2026, 12, 20, 18, 47), 221.0
+    t.plan, t.objective = Plan(60, 100, 5, 8), Objective("antes", -30, 15)
+    assert list_title(t, now) == "Hoy 18:47 · 3:41"
+    assert list_subtitle(t) == "60 → 100 BPM · Antes −30 · 44 %" and plan_text(t) == "60 → 100 BPM · cada 8 compases · Antes −30 ± 15 ms"
+    fixed = plan_take(spans=[Span(None, 80.0, 0.0, 30.0, 10.0)], plan=None, hits=[], count_in=False, objective=Objective())
+    assert list_subtitle(fixed) == "80 BPM · Sobre 0 · sin rasgueos" and plan_text(fixed) == "80 BPM · Sobre 0 ± 15 ms"
+
+
+def test_the_tempo_at_a_moment_is_the_one_of_the_step_that_was_sounding():
+    from strumming.domain.take import bpm_at
+    t = varied_take()
+    assert [bpm_at(t, x) for x in (-2.0, 0.0, 7.9, 8.0, 15.0, 15.4, 23.9, 999.0)] == [60.0, 60.0, 60.0, 65.0, 65.0, 70.0, 70.0, 70.0]
+    assert bpm_at(plan_take(spans=[]), 3.0) == 0.0
