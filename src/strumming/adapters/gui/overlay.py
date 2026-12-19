@@ -425,6 +425,7 @@ class VideoView(QGraphicsView):
     overlayMoved = Signal()          # se acaba de arrastrar el metrónomo o los acordes (ya está en `cfg`)
     zoomChanged = Signal()           # la zona del zoom ha cambiado (también al quitarla)
     GRAB = 10                        # px de margen alrededor del recuadro para cogerlo
+    WHEEL_STEP = 0.1                 # una muesca de la rueda mueve la zona del zoom este tanto de lo que se ve
 
     def __init__(self, cfg: OverlayConfig, parent=None):
         super().__init__(parent)
@@ -489,6 +490,27 @@ class VideoView(QGraphicsView):
 
     def reset_zoom(self) -> None:
         self.set_zoom(WHOLE)
+
+    def zoom_in(self) -> None:
+        self.set_zoom(self._zoom.zoom_in())
+
+    def zoom_out(self) -> None:
+        self.set_zoom(self._zoom.zoom_out())
+
+    def wheelEvent(self, e):
+        """Con zoom, la rueda y los dos dedos del trackpad mueven la zona (el contenido sigue a los dedos), sin salir del vídeo; sin zoom no hacen nada."""
+        v = self.video_rect()
+        if self._zoom.is_whole or v.width() <= 0 or v.height() <= 0:
+            super().wheelEvent(e)
+            return
+        px, ang = e.pixelDelta(), e.angleDelta()
+        if not px.isNull():                                           # trackpad: los píxeles que han recorrido los dedos
+            dx, dy = px.x() / v.width(), px.y() / v.height()
+        else:                                                         # rueda: 120 por muesca
+            dx, dy = ang.x() / 120 * self.WHEEL_STEP, ang.y() / 120 * self.WHEEL_STEP
+        f = self._zoom.f
+        self.set_zoom(self._zoom.pan(-dx * f, -dy * f))               # dx, dy son fracciones de lo que se ve; la zona se mueve en fracciones del vídeo
+        e.accept()
 
     def _apply_zoom(self) -> None:
         """Coloca el elemento de vídeo para que la zona llene el marco: la imagen se amplía y se desplaza; el marco la recorta."""

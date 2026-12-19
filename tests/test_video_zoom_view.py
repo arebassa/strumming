@@ -3,8 +3,8 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PySide6.QtCore import QPoint, QRectF, Qt
-from PySide6.QtGui import QColor, QImage, QPainter
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QImage, QPainter, QWheelEvent
 from PySide6.QtMultimedia import QVideoFrame
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
@@ -265,3 +265,61 @@ def test_dragging_a_box_still_moves_it_when_there_is_zoom_and_shift_picks_a_zone
     drag(v, start, start + QPoint(120, 70), mods=Qt.ShiftModifier)
     assert moved == [1] and (v.cfg.metro_x, v.cfg.metro_y) == cfg_before          # con Mayús, el recuadro no se mueve…
     assert v.zoom.f < .5                                                          # …y se eligió una zona dentro de la zona
+
+
+# ───────────────────────────── rueda y trackpad ─────────────────────────────
+def wheel(v, angle=(0, 0), pixel=(0, 0), mods=Qt.NoModifier):
+    pos = QPointF(v.viewport().rect().center())
+    ev = QWheelEvent(pos, QPointF(v.viewport().mapToGlobal(pos.toPoint())), QPoint(*pixel), QPoint(*angle), Qt.NoButton, mods, Qt.NoScrollPhase, False)
+    QApplication.sendEvent(v.viewport(), ev)
+
+
+def test_the_wheel_moves_the_zone_by_a_tenth_of_what_is_seen_per_notch(view):
+    view.set_zoom(Zoom(.25, .25, .5))
+    wheel(view, angle=(0, -120))                                   # una muesca hacia abajo: el contenido sube y se ve más abajo
+    assert (view.zoom.x, view.zoom.y, view.zoom.f) == pytest.approx((.25, .30, .5))
+    wheel(view, angle=(0, 120)); wheel(view, angle=(0, 120))
+    assert view.zoom.y == pytest.approx(.20)
+    wheel(view, angle=(-120, 0))                                   # y de lado: el contenido va a la izquierda y se ve más a la derecha
+    assert (view.zoom.x, view.zoom.y) == pytest.approx((.30, .20))
+    wheel(view, angle=(0, -120), mods=Qt.ShiftModifier)            # con Mayús el Mac gira la rueda a horizontal; aquí llega vertical y se mueve igual
+    assert view.zoom.y == pytest.approx(.25)
+
+
+def test_two_fingers_on_the_trackpad_move_the_zone_by_the_pixels_they_travel(view):
+    view.set_zoom(Zoom(.25, .25, .5))
+    r = view.video_rect()
+    wheel(view, pixel=(0, -50), angle=(0, -50))
+    assert view.zoom.y == pytest.approx(.25 + 50 / r.height() * .5) and view.zoom.x == pytest.approx(.25)
+    wheel(view, pixel=(40, 0), angle=(40, 0))
+    assert view.zoom.x == pytest.approx(.25 - 40 / r.width() * .5)
+
+
+def test_the_zone_cannot_be_moved_out_of_the_video(view):
+    view.set_zoom(Zoom(.25, .25, .5))
+    for _ in range(30):
+        wheel(view, angle=(120, 120))
+    assert (view.zoom.x, view.zoom.y, view.zoom.f) == pytest.approx((0, 0, .5))
+    for _ in range(30):
+        wheel(view, angle=(-120, -120))
+    assert (view.zoom.x, view.zoom.y, view.zoom.f) == pytest.approx((.5, .5, .5))
+
+
+def test_the_wheel_does_nothing_without_zoom(view):
+    seen = []
+    view.zoomChanged.connect(lambda: seen.append(1))
+    wheel(view, angle=(0, -120)); wheel(view, pixel=(30, 30), angle=(30, 30))
+    assert view.zoom == WHOLE and seen == []
+
+
+def test_moving_the_zone_shows_other_parts_of_the_video(view):
+    view.set_zoom(Zoom(0, 0, .5))
+    assert color_in(view, .5, .5) == RED
+    for _ in range(5):
+        wheel(view, angle=(-120, 0))                               # cinco muescas a la derecha: medio zoom (la mitad de lo que se ve)
+    assert view.zoom.x == pytest.approx(.25)
+    img = shot(view)
+    assert color_in(view, .1, .5, img) == RED and color_in(view, .9, .5, img) == GREEN
+    for _ in range(5):
+        wheel(view, angle=(-120, 0))
+    assert color_in(view, .5, .5) == GREEN

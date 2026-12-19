@@ -3,9 +3,14 @@ import json
 import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from strumming.domain.video_zoom import WHOLE, Zoom
+import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
 
-from test_menus_layout import make_window
+from strumming.domain.video_zoom import MAX_ZOOM, STEP, WHOLE, Zoom
+
+from test_menus_layout import all_actions, make_window, menus
+from test_text_keys import focus, lyrics
 
 ZONE = Zoom(0.25, 0.5, 0.25)
 
@@ -42,3 +47,101 @@ def test_the_zoom_is_not_saved_in_the_analysis_nor_in_the_history(tmp_path):
     assert (len(w.history.undo_stack), len(w.history.redo_stack), saved()) == before
     assert '"zoom"' not in before[2].lower()                       # ni como campo del archivo del análisis
     w.close()
+
+
+# ───────────────────────────── teclas y menú ─────────────────────────────
+@pytest.fixture
+def win(tmp_path):
+    w = make_window(tmp_path)
+    yield w
+    w.close()
+
+
+def acts(w):
+    return {a.text(): a for a in all_actions(w)}
+
+
+def test_the_visualization_menu_has_the_video_zoom_with_its_keys(win):
+    a = acts(win)
+    assert [s.toString() for s in a["Acercar el vídeo"].shortcuts()][:2] == ["+", "="]
+    assert a["Alejar el vídeo"].shortcut().toString() == "-" and a["Ver el vídeo entero"].shortcut().toString() == "0"
+    names = [x.text() for x in menus(win)["Visualización"].actions()]
+    assert {"Acercar el vídeo", "Alejar el vídeo", "Ver el vídeo entero"} <= set(names)
+    assert a["Acercar la línea de tiempo"].shortcut().toString() == "Ctrl+=" and a["Alejar la línea de tiempo"].shortcut().toString() == "Ctrl+-"
+    assert a["Ver todo el vídeo en la línea de tiempo"].shortcut().toString() == "Ctrl+0"      # el de la línea de tiempo sigue siendo otro
+
+
+@pytest.mark.parametrize("key,mods", [(Qt.Key_Plus, Qt.NoModifier), (Qt.Key_Equal, Qt.NoModifier), (Qt.Key_Plus, Qt.ShiftModifier)],
+                         ids=["más", "igual", "más con mayús (teclado inglés)"])
+def test_plus_and_equals_zoom_in_one_step_around_the_centre(win, key, mods):
+    target = focus(win, win.btn_play)
+    QTest.keyClick(target, key, mods)
+    z = win.vv.zoom
+    assert z.f == pytest.approx(1 / STEP) and (z.x + z.f / 2, z.y + z.f / 2) == pytest.approx((.5, .5))
+    QTest.keyClick(target, key, mods)
+    assert win.vv.zoom.f == pytest.approx(1 / STEP ** 2)
+
+
+def test_minus_zooms_out_and_zero_shows_the_whole_video(win):
+    target = focus(win, win.btn_play)
+    win.vv.set_zoom(Zoom(.25, .25, .5))
+    QTest.keyClick(target, Qt.Key_Minus)
+    assert win.vv.zoom.f == pytest.approx(.75)
+    win.vv.set_zoom(Zoom(.25, .25, .5))
+    QTest.keyClick(target, Qt.Key_0)
+    assert win.vv.zoom == WHOLE
+    QTest.keyClick(target, Qt.Key_Minus); QTest.keyClick(target, Qt.Key_0)         # sin zoom no pasa nada
+    assert win.vv.zoom == WHOLE
+
+
+@pytest.mark.parametrize("key,char", [(Qt.Key_Plus, "+"), (Qt.Key_Equal, "="), (Qt.Key_Minus, "-"), (Qt.Key_0, "0")], ids=["+", "=", "-", "0"])
+def test_the_zoom_keys_are_typed_in_text_fields_and_do_not_zoom(win, key, char):
+    win.vv.set_zoom(Zoom(.25, .25, .5))
+    ed = lyrics(win, "")
+    QTest.keyClick(ed, key)
+    assert ed.toPlainText() == char and win.vv.zoom == Zoom(.25, .25, .5)
+    win.set_workmode("nombrar")
+    line = focus(win, win.name_edit)
+    line.clear(); QTest.keyClick(line, key)
+    assert line.text() == char and win.vv.zoom == Zoom(.25, .25, .5)
+
+
+def test_the_timeline_zoom_keys_do_not_touch_the_video_zoom(win):
+    target = focus(win, win.btn_play)
+    before = win.timeline.view.window
+    QTest.keyClick(target, Qt.Key_Equal, Qt.ControlModifier)
+    assert win.timeline.view.window != before and win.vv.zoom == WHOLE
+
+
+def test_the_entries_follow_the_state_of_the_zoom(win):
+    a = acts(win)
+    assert a["Acercar el vídeo"].isEnabled() and not a["Alejar el vídeo"].isEnabled() and not a["Ver el vídeo entero"].isEnabled()
+    win.vv.zoom_in()
+    assert all(a[n].isEnabled() for n in ("Acercar el vídeo", "Alejar el vídeo", "Ver el vídeo entero"))
+    for _ in range(12):
+        win.vv.zoom_in()
+    assert win.vv.zoom.factor == pytest.approx(MAX_ZOOM)
+    assert not a["Acercar el vídeo"].isEnabled() and a["Alejar el vídeo"].isEnabled()
+    a["Ver el vídeo entero"].trigger()
+    assert win.vv.zoom == WHOLE and a["Acercar el vídeo"].isEnabled() and not a["Alejar el vídeo"].isEnabled() and not a["Ver el vídeo entero"].isEnabled()
+    a["Acercar el vídeo"].trigger(); a["Acercar el vídeo"].trigger(); a["Alejar el vídeo"].trigger()
+    assert win.vv.zoom.f == pytest.approx(1 / STEP)
+
+
+def test_the_entries_are_in_step_when_the_zoom_changes_from_anywhere(win):
+    a = acts(win)
+    win.vv.set_zoom(Zoom(0, 0, .125))                                # p. ej. al elegir una zona con el ratón
+    assert not a["Acercar el vídeo"].isEnabled() and a["Alejar el vídeo"].isEnabled()
+    win.vv.reset_zoom()
+    assert a["Acercar el vídeo"].isEnabled() and not a["Alejar el vídeo"].isEnabled()
+
+
+def test_the_keys_of_the_video_zoom_are_shown_in_the_shortcut_help_and_the_tooltips(win):
+    from strumming.adapters.gui.shortcuts import keycaps, key_text
+    from test_menus_layout import _rows
+    assert keycaps("+") == ["+"] and keycaps("Shift++") == ["⇧", "+"] and keycaps("Ctrl++") == ["⌘", "+"] and keycaps("-") == ["-"] and keycaps("0") == ["0"]
+    assert key_text("+") == "+"
+    win._show_shortcuts()
+    rows = _rows(win._shortcuts_dlg)
+    assert rows["Acercar el vídeo"] == "+" and rows["Alejar el vídeo"] == "-" and rows["Ver el vídeo entero"] == "0"
+    assert rows["Acercar la línea de tiempo"] == "⌘="                           # el otro zoom, aparte

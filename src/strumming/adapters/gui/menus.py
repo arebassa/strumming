@@ -127,6 +127,20 @@ def build_menu(win) -> None:
     tl.loopSet.connect(lambda on: (win.act_zoom_loop.setEnabled(on), win.zoom_row.btn_loop.setEnabled(on)))
     win.zoom_row.btn_loop.setEnabled(False)
     m.addSeparator()
+    vv = win.vv                                                            # zoom del vídeo (el de la línea de tiempo es otro: ⌘+, ⌘−, ⌘0)
+    v_in = add(m, "Acercar el vídeo", lambda *_: vv.zoom_in())
+    v_in.setShortcuts([QKeySequence("+"), QKeySequence("="), QKeySequence("Shift++")])    # el «+» del teclado inglés lleva ⇧
+    add(m, "Alejar el vídeo", lambda *_: vv.zoom_out(), "-")
+    add(m, "Ver el vídeo entero", lambda *_: vv.reset_zoom(), "0")
+
+    def sync_video_zoom(*_):
+        z = vv.zoom
+        win._acts["Acercar el vídeo"].setEnabled(z.can_zoom_in)
+        win._acts["Alejar el vídeo"].setEnabled(z.can_zoom_out)
+        win._acts["Ver el vídeo entero"].setEnabled(z.can_zoom_out)
+    vv.zoomChanged.connect(sync_video_zoom)
+    sync_video_zoom()
+    m.addSeparator()
     add(m, "Pantalla completa", lambda *_: win.showNormal() if win.isFullScreen() else win.showFullScreen(), "Ctrl+Meta+F")
 
     m = mb.addMenu("Reproducción")

@@ -25,6 +25,8 @@ def keycaps(seq: QKeySequence | str) -> list[str]:
     text = seq.toString(QKeySequence.PortableText) if isinstance(seq, QKeySequence) else str(seq)
     if not text:
         return []
+    if text == "+":                                  # el «+» solo (sin modificadores) no se puede partir por el «+»
+        return ["+"]
     parts = text.replace("++", "+PLUS").split("+")
     mods = sorted((MODS[p] for p in parts[:-1] if p in MODS), key=MOD_ORDER.get)
     k = parts[-1]
