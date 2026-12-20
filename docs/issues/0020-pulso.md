@@ -1,6 +1,6 @@
 # Fases (tracer bullets) del PRD 0020 — Pulso: practicar a tocar sobre, antes o después del pulso
 
-Estado a 2026-12-20: reparto aprobado por la persona; las siete fases implementadas en la rama `pulso`, un commit por fase (sin fusionar, sin publicar y sin construir el paquete). Lo marcado «sin validar a ojo» está hecho y probado con la tarjeta falsa, pero nadie lo ha visto ni oído en la app real.
+Estado a 2026-12-20: reparto aprobado por la persona; las siete fases implementadas en la rama `pulso`, un commit por fase, y fusionadas en `main` (merge `0ef6427`); sin publicar y sin construir el paquete. Lo marcado «sin validar a ojo» está hecho y probado con la tarjeta falsa, pero nadie lo ha visto ni oído en la app real.
 Padre: `docs/prd/0020-pulso.md`. Vocabulario: `CONTEXT.md` (Pulso, Toma, Carpeta de tomas, Objetivo, Desvío, Tarjeta de audio, Franja de desvío, Línea de la toma, Clic, Escalón). Archivo local (`README.md`).
 HITL = necesita que una persona lo juzgue; se deja implementado pero **sin validar a ojo** hasta que lo vea. Las fases que tocan la tarjeta además piden su tarjeta de audio y su guitarra para la comprobación final; todo lo demás se prueba sin pantalla y con una tarjeta falsa.
 
