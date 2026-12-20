@@ -178,7 +178,8 @@ def test_without_a_video_the_modes_and_export_are_disabled_until_one_opens(tmp_p
     QApplication.instance() or QApplication([])
     w = MainWindow(); w.resize(1200, 800)
     assert w.video is None
-    assert not any(b.isEnabled() for b in w.mode_buttons.values()) and not any(a.isEnabled() for a in w.mode_actions.values())
+    assert [k for k, b in w.mode_buttons.items() if b.isEnabled()] == ["pulso"]            # «Pulso» no necesita vídeo: es el único que se puede usar
+    assert [k for k, a in w.mode_actions.items() if a.isEnabled()] == ["pulso"]
     assert not w.btn_export.isEnabled() and not w._acts["Exportar vídeo con la superposición…"].isEnabled()
     w.video = tmp_path / "v.mp4"; w.cutter.apply_lock()                          # (lo que hace open_video una vez elegido el vídeo)
     assert all(b.isEnabled() for b in w.mode_buttons.values()) and w.btn_export.isEnabled()

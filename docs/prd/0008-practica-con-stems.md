@@ -88,7 +88,7 @@ fija o con la subida completa, para practicar fuera de la app.
 - Separar en tiempo real o durante la reproducción.
 - Separar dos guitarras en stems distintos (salen juntas).
 - Otros modelos de separación y Core ML (mejora futura, solo afectaría al adaptador).
-- Grabar al usuario tocando y compararlo con el patrón.
+- Grabar al usuario tocando y compararlo con el patrón. (El PRD 0020 añade el modo «Pulso», que oye al usuario contra un metrónomo propio; compararlo con el patrón de un vídeo sigue fuera.)
 - Registro de práctica, diagramas de acordes y transposición.
 - Sustituir `QMediaPlayer` en los demás modos.
 

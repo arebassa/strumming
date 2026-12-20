@@ -1,18 +1,22 @@
 # -*- mode: python ; coding: utf-8 -*-
 # PyInstaller: genera dist/Strumming.app (ver packaging/build_app.sh).
 import os
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 import re
 VERSION = re.search(r'__version__ = "([^"]+)"', open(os.path.join(ROOT, "src", "strumming", "__init__.py")).read()).group(1)
 
-hidden = collect_submodules("librosa") + collect_submodules("scipy.signal") + collect_submodules("scipy.ndimage") + ["soundfile"]
+hidden = collect_submodules("librosa") + collect_submodules("scipy.signal") + collect_submodules("scipy.ndimage") + ["soundfile", "sounddevice", "_sounddevice_data"]
 datas = collect_data_files("librosa") + collect_data_files("soundfile")
+# el modo «Pulso» abre la tarjeta de audio con PortAudio (`sounddevice`), que lleva su biblioteca nativa en `_sounddevice_data`: solo la de macOS
+# (el paquete trae también las de Windows, que aquí no pintan nada)
+portaudio = [(src, dest) for src, dest in collect_dynamic_libs("_sounddevice_data") if src.endswith(".dylib")]
 
 a = Analysis(
     [os.path.join(SPECPATH, "strumming_app.py")],
     pathex=[os.path.join(ROOT, "src")],
+    binaries=portaudio,
     datas=datas,
     hiddenimports=hidden,
     excludes=["tkinter", "matplotlib", "IPython", "pytest", "PyQt5", "PyQt6", "PySide2", "sklearn", "torch", "dask", "pandas",
@@ -37,6 +41,8 @@ app = BUNDLE(
         "LSMinimumSystemVersion": "12.0",
         "LSApplicationCategoryType": "public.app-category.music",
         "NSHumanReadableCopyright": "Strumming",
+        # el modo «Pulso» oye la guitarra por la entrada de la tarjeta de audio: macOS pide este permiso al abrirla
+        "NSMicrophoneUsageDescription": "Strumming oye tu guitarra, conectada a la tarjeta de audio, para enseñarte dónde cae cada rasgueo respecto al pulso.",
         # «Abrir con» desde el Finder y arrastrar un vídeo sobre el icono
         "CFBundleDocumentTypes": [{
             "CFBundleTypeName": "Vídeo",

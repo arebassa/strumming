@@ -2,7 +2,7 @@
 name = "strumming"
 dynamic = ["version"]
 requires-python = ">=3.10"
-dependencies = ["PySide6", "opencv-python", "numpy", "scipy", "librosa", "soundfile"]
+dependencies = ["PySide6", "opencv-python", "numpy", "scipy", "librosa", "soundfile", "sounddevice"]
 
 [project.optional-dependencies]
 dev = ["pytest"]

@@ -11,3 +11,12 @@ class StemsUnavailable(Exception):
 
 class ProjectError(Exception):
     """No se pudo crear, importar o exportar un proyecto o un paquete (el texto se puede enseñar tal cual)."""
+
+
+class AudioError(Exception):
+    """No se pudo abrir o usar la tarjeta de audio (el texto se puede enseñar tal cual)."""
+
+
+class TakeSaveError(Exception):
+    """No se pudo guardar una toma del modo «Pulso» (disco lleno, carpeta que no se puede escribir…); el texto se puede enseñar tal cual.
+    La toma no se pierde: su audio sigue donde estaba y se puede intentar de nuevo en otra carpeta."""

@@ -58,7 +58,8 @@ def shrinkable(*ws, minw: int = 40) -> None:
 _PILL = ("QPushButton{background:#2a2c31;border:1px solid #3a3c44;color:#e3e5ea;padding:6px 14px;%s}"
          "QPushButton:checked{background:#2b4a85;border-color:#3b78f0;color:white;}"
          "QPushButton:hover:!checked:enabled{background:#383b43;}"
-         "QPushButton:disabled{background:#202125;border-color:#2c2e34;color:#6b6e76;}")
+         "QPushButton:disabled{background:#202125;border-color:#2c2e34;color:#6b6e76;}"
+         "QPushButton:checked:disabled{background:#223452;border-color:#2c4a80;color:#8fa6cf;}")      # bloqueada, la elegida se sigue viendo elegida
 
 
 def chip(text: str, checked: bool = False, tip: str = "") -> QPushButton:

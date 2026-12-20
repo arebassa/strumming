@@ -19,10 +19,12 @@ _ICONS = {"guitar": "note", "vocals": "volume", "bass": "pulse", "drums": "metro
 
 
 class StairsView(QWidget):
-    """Escalera de la subida: una barra por escalón (más alta cuanto más rápido), la actual resaltada y las hechas más oscuras."""
+    """Escalera de la subida: una barra por escalón (más alta cuanto más rápido), la actual resaltada y las hechas más oscuras.
+    `unit` es lo que sigue al número de cada barra («%» en la Práctica; el modo Pulso no pone nada: sus números son BPM)."""
 
-    def __init__(self):
+    def __init__(self, unit: str = "%"):
         super().__init__()
+        self.unit = unit
         self.speeds: list[int] = []
         self.index = -1
         self.setMinimumHeight(76)
@@ -47,7 +49,7 @@ class StairsView(QWidget):
             col = QColor("#3b78f0") if i == self.index else (QColor("#2b4a85") if 0 <= i < self.index else QColor("#2a2c31"))
             p.setPen(QPen(QColor("#3a3c44"), 1)); p.setBrush(col); p.drawRoundedRect(r, 4, 4)
             p.setPen(QColor("#d7d9de" if i == self.index else "#8d919b"))
-            p.drawText(QRectF(r.left() - 4, h - label_h, bw + 8, label_h), Qt.AlignCenter, f"{v}%")
+            p.drawText(QRectF(r.left() - 4, h - label_h, bw + 8, label_h), Qt.AlignCenter, f"{v}{self.unit}")
 
 
 class StemRow(QWidget):

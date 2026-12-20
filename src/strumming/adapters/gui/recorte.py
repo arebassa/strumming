@@ -296,10 +296,11 @@ class CutsController(QObject):
     def apply_lock(self) -> None:
         """Sin vídeo todos los modos y exportar están desactivados; con recortes sin aplicar, solo se puede recortar (la ventana lo vuelve a comprobar en `set_workmode`)."""
         w, locked, empty = self.win, self.pending, self.win.video is None
+        usable = lambda key: (not locked) if key == "pulso" else (not empty and (key == "recortar" or not locked))      # «Pulso» no necesita vídeo
         for key, btn in w.mode_buttons.items():
-            btn.setEnabled(not empty and (key == "recortar" or not locked))
+            btn.setEnabled(usable(key))
         for key, act in w.mode_actions.items():
-            act.setEnabled(not empty and (key == "recortar" or not locked))
+            act.setEnabled(usable(key))
         for act in (w._acts["Exportar vídeo con la superposición…"],):
             act.setEnabled(not empty and not locked)
         w.btn_export.setEnabled(not empty and not locked)
@@ -307,6 +308,8 @@ class CutsController(QObject):
             w.btn_export.setToolTip(LOCKED_TIP)
         if hasattr(w, "speed_menu"):
             w._update_speed_ui()                                # con recortes sin aplicar la pastilla de velocidad no se despliega
+        if hasattr(w, "pulse"):
+            w.pulse.apply_running_lock()                        # y, encima, lo que bloquea una toma del modo «Pulso» en marcha
 
     # ------------------------------------------------------------------ guardar un segmento
     def save_segment(self) -> None:

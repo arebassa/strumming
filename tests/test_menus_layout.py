@@ -117,10 +117,11 @@ def test_inspector_content_never_overflows_horizontally(tmp_path):
         content = w.inspector.widget()
         assert content.minimumSizeHint().width() <= w.inspector.viewport().width() + 1, (mode, content.minimumSizeHint().width(),
                                                                                          w.inspector.viewport().width())
-    # y el vídeo no cambia de tamaño al cambiar de modo (salvo «Recortar», que no tiene panel lateral y le da todo el ancho al vídeo)
+    # y el vídeo no cambia de tamaño al cambiar de modo (salvo «Recortar», que no tiene panel lateral y le da todo el ancho al vídeo, y «Pulso»,
+    # que ocupa su sitio con otra pantalla)
     sizes = set()
     for mode, _l in WORK_MODES:
-        if mode == "recortar":
+        if mode in ("recortar", "pulso"):
             continue
         w.set_workmode(mode); QApplication.processEvents()
         sizes.add((w.vv.width(), w.vv.height()))

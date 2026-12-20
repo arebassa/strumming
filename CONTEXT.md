@@ -5,7 +5,7 @@ Herramienta para aprender canciones de guitarra: reproduce un vídeo de una guit
 ## Language
 
 **Rasgueo**:
-Un movimiento completo de la mano de rasgueo sobre las cuerdas, hacia abajo o hacia arriba, suene o no.
+Un movimiento completo de la mano de rasgueo sobre las cuerdas, hacia abajo o hacia arriba, suene o no. En el modo **Pulso**, sin vídeo, cuenta como rasgueo cualquier ataque que se oiga en la guitarra (también una nota suelta).
 _Avoid_: Strum, golpe, stroke
 
 **Dirección**:
@@ -21,7 +21,7 @@ Rasgueo en el que la mano se mueve pero no toca las cuerdas; hay movimiento en e
 _Avoid_: Rasgueo mudo, rasgueo en falso, fallo
 
 **Cuadrícula**:
-División del tiempo del vídeo en pulsos y subdivisiones según el tempo, sobre la que se colocan los rasgueos.
+División del tiempo del vídeo en pulsos y subdivisiones según el tempo, sobre la que se colocan los rasgueos. El modo **Pulso** tiene la suya, la de su metrónomo, sin vídeo.
 _Avoid_: Grid, rejilla, métrica
 
 **Subdivisión**:
@@ -87,7 +87,7 @@ Cómo se colocan los extremos de un bucle nuevo: *Libre* (donde está la línea 
 _Avoid_: Imán (pega los cambios de acorde, no los bucles), modo de marcado
 
 **Clic**:
-El metrónomo sonoro: un sonido que suena en cada hueco del compás mientras se reproduce el vídeo (y que puede incluirse en el vídeo exportado, a la velocidad de la imagen). No es el metrónomo visual, que se dibuja en la superposición. Cada hueco del compás tiene su propio sonido (Clic, Madera, Cencerro, Pitido o Silencio) y su propio volumen; un «acento» es solo un hueco con otro sonido. Sus ajustes son de cada canción; si no los tiene, se usa la preferencia global. Su volumen no depende del volumen general del vídeo.
+El metrónomo sonoro: un sonido que suena en cada hueco del compás mientras se reproduce el vídeo (y que puede incluirse en el vídeo exportado, a la velocidad de la imagen). No es el metrónomo visual, que se dibuja en la superposición. Cada hueco del compás tiene su propio sonido (Clic, Madera, Cencerro, Pitido o Silencio) y su propio volumen; un «acento» es solo un hueco con otro sonido. Sus ajustes son de cada canción; si no los tiene, se usa la preferencia global. Su volumen no depende del volumen general del vídeo. En el modo **Pulso** suena sin vídeo, con unos ajustes propios del modo (ni de una canción ni la preferencia global).
 _Avoid_: Audio del metrónomo, beep, tick
 
 **Hueco del compás**:
@@ -127,7 +127,7 @@ Forma de reproducir pensada para tocar encima: el audio se oye ralentizado en vi
 _Avoid_: Ensayo, modo lento
 
 **Escalón**:
-Velocidad fija dentro de una subida progresiva de la Práctica (p. ej. 70 %), que se repite un número de vueltas antes de pasar al siguiente. Una vuelta es una pasada por el bucle marcado o, si no hay bucle, por la canción entera.
+Velocidad fija dentro de una subida progresiva de la Práctica (p. ej. 70 %), que se repite un número de vueltas antes de pasar al siguiente. Una vuelta es una pasada por el bucle marcado o, si no hay bucle, por la canción entera. En el modo **Pulso** el escalón es un tempo en BPM que dura un número de compases.
 _Avoid_: Paso, nivel, etapa
 
 **Vídeo ralentizado**:
@@ -149,3 +149,43 @@ _Avoid_: Velocidad cacheada, velocidad guardada, velocidad aplicada (la aplicada
 **Tarea larga**:
 Trabajo que la app hace en segundo plano y tarda lo bastante como para que se note: analizar, renderizar a otra velocidad, crear el vídeo recortado o guardar un segmento, exportar el vídeo con la superposición, preparar los stems, exportar o importar un paquete. Se ve igual todas: una capa oscura sobre el vídeo con un anillo de progreso (el porcentaje real, el nombre de la tarea, la fase y «Cancelar»). Mientras dura, el vídeo se pausa y no se puede usar. Cancelar para de verdad y no deja ficheros a medias. En la interfaz nunca se nombran las herramientas internas (Rubber Band, ffmpeg…).
 _Avoid_: Proceso, trabajo, operación
+
+**Pulso**:
+Modo de la barra para practicar el sentido del tiempo con la guitarra eléctrica conectada a una **Tarjeta de audio**: la app hace de metrónomo (el **Clic**), oye lo que se toca y enseña dónde cae cada rasgueo respecto al pulso, para tocar sobre él, antes o después. Es el único modo que funciona sin vídeo. Lo que se toca en él se guarda como **Toma**.
+_Avoid_: Metrónomo (eso es el sonido, el **Clic**), Ritmo, Práctica (otra cosa: tocar encima de la canción)
+
+**Tarjeta de audio**:
+El dispositivo por el que el modo **Pulso** hace sonar el clic y oye la guitarra, conectada directa: entrada y salida son siempre de la misma tarjeta. La app descuenta la latencia de ida y vuelta que la tarjeta declara, y se le puede añadir una corrección en milisegundos.
+_Avoid_: Interfaz, micrófono (la primera versión no usa el del Mac)
+
+**Objetivo**:
+Dónde debe caer cada rasgueo respecto a su hueco del compás: sobre el pulso (0 ms), antes o después, con un desvío y un margen en milisegundos (de partida 0 ± 15, −30 ± 15 y +30 ± 15). La zona es el desvío del objetivo más o menos el margen; un rasgueo dentro de ella es un acierto. Vale para todos los huecos y para toda la toma.
+_Avoid_: Meta, diana
+
+**Desvío**:
+Cuánto se adelanta o se retrasa un rasgueo respecto al hueco del compás más cercano, en milisegundos: negativo si cae antes del pulso, positivo si cae después. Es lo que mide el modo **Pulso**.
+_Avoid_: Error, offset, desfase (el desfase es el del audio y el vídeo)
+
+**Toma**:
+Lo que se toca en el modo **Pulso** desde «empezar» hasta «parar»: el audio de la guitarra y su análisis (cada rasgueo con su hueco y su desvío), con el objetivo, el plan y los ajustes del clic con que se tocó. Se guarda sola al parar, en la **Carpeta de tomas**, y se puede volver a ver y a oír con el clic encima.
+_Avoid_: Grabación, sesión, pasada (la pasada es otra cosa: una vuelta sobre el vídeo)
+
+**Carpeta de tomas**:
+La carpeta que se elige la primera vez que se toca en el modo **Pulso** y donde viven las **Tomas**. La lista de tomas es lo que hay en ella: lo que se mueva o se borre desde el Finder desaparece de la lista.
+_Avoid_: Biblioteca
+
+**Franja de desvío**:
+La vista en vivo del modo **Pulso**: un eje de −100 a +100 ms con el pulso en el 0 y la zona del **Objetivo** sombreada, donde cada rasgueo cae como un punto (verde dentro de la zona, naranja fuera) y los antiguos se apagan; con el último desvío en grande.
+_Avoid_: Diana, medidor
+
+**Línea de la toma**:
+La línea de tiempo del modo **Pulso**: toda la **Toma** de un vistazo, con un punto por rasgueo según su **Desvío**, la mediana cada pocos segundos y una raya con el BPM en cada cambio de **Escalón**. Crece mientras se toca y, al revisar, lleva el cursor y la selección.
+_Avoid_: Historial
+
+**Huecos del compás**:
+La otra vista del modo **Pulso**: una columna por hueco del compás (1, y, 2, y…) con el **Desvío** de cada compás tocado y la media de cada hueco, para ver si, por ejemplo, las «y» caen más tarde que los pulsos. Tocando enseña los últimos compases; al revisar una **Toma**, el tramo elegido (o toda ella), con un punto por compás y «sin tocar» donde no hubo rasgueo.
+_Avoid_: Mapa de calor
+
+**Revisar una toma**:
+Abrir una **Toma** de la lista para verla y oírla: su resumen y una tabla por **Escalón**, un cursor que se coloca con un clic en la **Línea de la toma**, un tramo que se elige arrastrando, y la reproducción de la guitarra con el **Clic** regenerado encima. Se puede borrar solo el audio (queda el análisis, que se sigue viendo) o la toma entera.
+_Avoid_: Reproducir (oír es solo una parte)
