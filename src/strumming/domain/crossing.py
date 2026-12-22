@@ -21,7 +21,7 @@ def alternation(strokes: list[Stroke]) -> float:
 
 
 def estimate_offset(onsets, strokes: list[Stroke], search: float = 0.15, step: float = 0.01) -> float:
-    """Desfase audio-vídeo que maximiza las coincidencias ataque-movimiento."""
+    """Desfase audio-vídeo que maximiza las coincidencias ataque-movimiento. Es «mano − audio»: un movimiento en `t` suena en `t − desfase`."""
     if len(onsets) == 0 or not strokes:
         return 0.0
     st = np.array([s.time for s in strokes])
@@ -42,12 +42,13 @@ def cross(env: np.ndarray, env_times: np.ndarray, strokes: list[Stroke],
     Para cada movimiento de la mano se mira la energía de ataque del audio en una
     ventana +-tol (corregido el desfase audio-vídeo). Si supera un umbral relativo
     a la fuerza típica de la grabación -> sonoro (tiempo = pico del audio);
-    si no -> fantasma. Los ataques fuertes sin movimiento cercano (`extra_onsets`)
+    si no -> fantasma. `offset` es el de `estimate_offset` (mano − audio) y los
+    instantes que salen están en el reloj del audio. Los ataques fuertes sin movimiento cercano (`extra_onsets`)
     se añaden como sonoros sin dirección.
     """
     if not strokes:
         return []
-    et = env_times - offset  # tiempos de audio expresados en el reloj del vídeo
+    et = env_times + offset  # tiempos de audio expresados en el reloj del vídeo
     win = []
     for s in strokes:
         m = (et >= s.time - tol) & (et <= s.time + tol)
@@ -61,10 +62,10 @@ def cross(env: np.ndarray, env_times: np.ndarray, strokes: list[Stroke],
     out: list[Strum] = []
     for s, (v, tp) in zip(strokes, win):
         if v >= thr and v > 0:
-            out.append(Strum(float(tp + offset), SONORO, s.direction))
+            out.append(Strum(float(tp - offset), SONORO, s.direction))
         else:
-            out.append(Strum(float(s.time + offset), FANTASMA, s.direction))
-    st = np.array([s.time + offset for s in strokes])
+            out.append(Strum(float(s.time - offset), FANTASMA, s.direction))
+    st = np.array([s.time - offset for s in strokes])
     for o in extra_onsets:
         if np.abs(st - o).min() > 2 * tol:
             out.append(Strum(float(o), SONORO, None))

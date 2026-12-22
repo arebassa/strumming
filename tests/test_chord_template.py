@@ -8,15 +8,15 @@ V = {"current": "Am", "grade": "vi", "next": "F", "next_grade": "IV", "in": "2 p
 
 
 def test_the_tags_and_the_default_template():
-    assert TAGS == ("current", "grade", "next", "next_grade", "in")
+    assert TAGS == ("current", "grade", "next", "next_grade", "in", "beats")
     assert DEFAULT == "{current}" and render(DEFAULT, V) == ["Am"]
 
 
 def test_the_chord_info_gives_a_value_to_every_tag():
-    info = ChordInfo(label="Am", since=1.0, degree="vi", next_label="F", next_degree="IV", next_in="2 pulsos")
-    assert info.values() == V
+    info = ChordInfo(label="Am", since=1.0, degree="vi", next_label="F", next_degree="IV", next_in="2 pulsos", next_beats="2")
+    assert info.values() == {**V, "beats": "2"}
     assert set(ChordInfo(label="N.C.", since=1.0).values()) == set(TAGS)
-    assert ChordInfo(label="N.C.", since=1.0).values() == {"current": "N.C.", "grade": None, "next": None, "next_grade": None, "in": None}
+    assert ChordInfo(label="N.C.", since=1.0).values() == {"current": "N.C.", "grade": None, "next": None, "next_grade": None, "in": None, "beats": None}
 
 
 @pytest.mark.parametrize("template,expected", [

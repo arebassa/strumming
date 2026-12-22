@@ -32,7 +32,8 @@ class EditHistory:
                 "grid": (g.bpm, g.beats_per_bar, g.first_beat, g.subdivisions, g.anchored) if g else None,
                 "roi": tuple(a.roi) if a.roi else None, "av": a.av_offset, "warning": a.warning,
                 "sections": tuple((s.name, s.first, s.last, s.start, s.end) for s in ordered(a.sections)),
-                "key": a.key}
+                "key": a.key,
+                "overlay": tuple(sorted((e, tuple(sorted(v.items()))) for e, v in a.overlay.items()))}
 
     @staticmethod
     def apply(a: Analysis, snap) -> None:
@@ -44,6 +45,7 @@ class EditHistory:
         a.roi, a.av_offset, a.warning = snap["roi"], snap["av"], snap["warning"]
         a.sections = [Section(*t) for t in snap.get("sections", ())]
         a.key = snap.get("key")
+        a.overlay = {e: dict(v) for e, v in snap.get("overlay", ())}
 
     def reset(self, a: Optional[Analysis]) -> None:
         self.undo_stack.clear(); self.redo_stack.clear()

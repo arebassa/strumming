@@ -22,4 +22,5 @@ def merge_keep_manual(new: Analysis, old: Optional[Analysis], tol: float = 0.05)
     new.sections = list(old.sections)  # ni sus secciones (van ligadas a compases, no a rasgueos)
     new.lyrics = old.lyrics            # ni su letra
     new.key = old.key                  # ni la tonalidad que fijó
+    new.overlay = dict(old.overlay)    # ni su colocación de la superposición
     return new

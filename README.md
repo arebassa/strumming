@@ -45,7 +45,7 @@ Una barra arriba (⌘1…⌘5) elige qué ves; cada modo muestra solo sus contro
 | **Marcar acordes** | Clic sobre el vídeo, tecla `C` o el botón grande = cambio de acorde (se pega al **pulso** más cercano mientras el imán ▦ esté activo). El imán también mantiene en su pulso los cambios que se desvían unos milisegundos (menos de 45 ms) cuando la cuadrícula se mueve, al abrir el análisis o al activarlo; los cambios libres más lejanos no se tocan. En la fila «Acordes»: clic = añadir, arrastrar = mover, clic dcho. = borrar, ⌘Z = deshacer. Para afinar uno, los `‹ ›` de la tabla |
 | **Nombrar acordes** | Elige un tramo, escribe el acorde (con sugerencias) y Enter: lo guarda y pasa al siguiente (el vídeo salta al inicio del tramo; para repetirlo, Mayús+arrastrar). `N.C.` = sin acorde; ⌘U salta al siguiente sin asignar |
 
-Sobre el vídeo se dibuja el metrónomo visual (compás y pulso) y los acordes (destello en cada cambio, acorde actual y, opcional, el siguiente con los pulsos que faltan). En **Ajustes… → Acordes**, la casilla *«Todos los acordes del compás»* sustituye el acorde actual por una fila con los acordes del compás (p. ej. `C  G`): el que suena ahora, grande y en pastilla, y los demás pequeños y atenuados; en un compás con un solo acorde se ve como siempre. Si el siguiente acorde ya está en la fila, no se repite debajo. Un tercer elemento, la **etiqueta de velocidad** (abajo a la derecha por defecto), muestra la velocidad *real* con la que suena el vídeo (`60 %`)
+Sobre el vídeo se dibuja el metrónomo visual (compás y pulso) y los acordes (ver «Los acordes sobre el vídeo»). Un tercer elemento, la **etiqueta de velocidad** (abajo a la derecha por defecto), muestra la velocidad *real* con la que suena el vídeo (`60 %`)
 cuando no es la normal, y `60 % → 75 %` si la casilla de «Velocidad» pide otra que aún no has aplicado; en la franja de transporte, junto al
 tiempo, una pastilla dice siempre la velocidad real (clic: se abre una lista con el 100 % y las velocidades que este vídeo ya tiene renderizadas; elegir una la aplica al momento, en el mismo punto y sonando si sonaba, y «Otra velocidad…» va a Ralentizar para renderizar una nueva). Los tres elementos se configuran en pestañas de «Ajustes…» con los
 mismos ajustes (la velocidad sin destello, con «mostrar también a velocidad normal», «avisar de la pendiente» y su color), y la botonera
@@ -157,25 +157,38 @@ cualquier otro punto del vídeo los clics y dobles clics funcionan como siempre.
 - En **Ajustes…**, elegir una de las 9 posiciones (o la esquina con ⌖) descarta la posición libre; el selector de los acordes
   muestra «Libre (arrastrada)» mientras la tienen.
 
-## El texto del cuadro de acordes (la plantilla)
+## Los acordes sobre el vídeo
 
-Lo que se escribe en el cuadro de acordes sobre el vídeo lo dice una **plantilla**: en **Ajustes → Acordes → «Texto del cuadro»** se escribe el texto que se quiere ver, con
-**etiquetas entre llaves** que la app cambia por lo que vale en cada momento. Por ejemplo, `{current}->{next} // {grade}` se escribe «Am->F // vi».
+El **grupo** es el acorde actual, el siguiente y los pulsos que faltan; debajo (o donde la pongas) puede ir la **fila del compás**. Nada se mueve
+mientras suena la canción: el centro del nombre del acorde actual es el **punto de referencia** y cada elemento tiene reservado, para toda la canción,
+el sitio de su texto más ancho. Apagar un elemento deja su hueco y no desplaza a los demás. Se configura en **Ajustes → Acordes**:
 
-| Etiqueta | Qué se escribe |
-|---|---|
-| `{current}` | el acorde de ahora |
-| `{grade}` | su grado en la tonalidad (ver «Tonalidad y grados») |
-| `{next}` | el acorde siguiente |
-| `{next_grade}` | el grado del siguiente |
-| `{in}` | cuándo llega el siguiente («2 pulsos», «1,3 s») |
+- **Qué se ve:** acorde actual, siguiente, pulsos, flecha, fila del compás y su subrayado del pulso actual. El botón «Acorde siguiente» de la botonera y del diálogo de exportar enciende o apaga a la vez el siguiente y los pulsos.
+- **Cómo se reparte:** el siguiente a la derecha, izquierda, arriba o abajo del actual, y los pulsos con el siguiente o con el actual. Nunca quedan entre los dos acordes.
+- **La fila del compás:** una casilla por pulso. El acorde vigente al empezar el compás va en la primera; un cambio, en la casilla de su pulso («›» si entra tarde, con 40 ms de tolerancia) y un punto donde no cambia nada. Debajo, una línea marca cuánto dura cada acorde, con las marcas de los pulsos y las subdivisiones («Nunca», «Solo en pulsos con cambios» o «En todos»).
+- **Tamaños:** el del grupo y el de la fila por separado; en «Avanzados», el del siguiente y el de los pulsos respecto al actual (80 % y 60 %).
+- **Destello:** en cada cambio, el fondo del acorde actual, 0,4 s.
 
-- Cada **línea** de la plantilla es una línea del cuadro: la primera va grande y las demás, pequeñas y debajo.
-- Una línea cuyas etiquetas no tienen ningún valor no se escribe (así `→ {next}` no sale en el último acorde); una etiqueta sin valor en una línea que sí lo tiene se escribe vacía. Las mayúsculas dan igual (`{Current}`); una etiqueta que no existe se deja tal cual y la página avisa de ella.
-- Lo que va entre **[corchetes]** es una **parte opcional**: solo se escribe si todas las etiquetas que lleva dentro tienen valor. `{current}[->{next}][ // {grade}]` se escribe «Am->F // vi» y, en el último acorde (sin siguiente), «Am // vi» en vez de «Am-> // vi»; sin tonalidad, «Am->F». Pon los espacios dentro de los corchetes. Puede haber partes seguidas y unas dentro de otras (`[ → {next}[ ({next_grade})]]`: cada corchete mira solo sus etiquetas). Para un corchete de verdad, `\[` y `\]` (y `\\` para una barra); uno al que le falta su pareja se escribe tal cual y la página avisa. Los corchetes no cruzan líneas.
-- La plantilla de entrada es `{current}`: el cuadro de siempre. Bajo la caja hay ejemplos de un clic: **Nombre**, **Nombre y grado**, **Solo el grado** y **Con el siguiente**.
-- La fila con los acordes del compás usa la primera línea de la plantilla con los valores de cada acorde.
-- Es un ajuste de la superposición (el mismo para todas las canciones) y el vídeo exportado dibuja exactamente lo mismo que la pantalla.
+**Dónde va y con qué tamaño** puede ser propio de cada canción: se cambia (arrastrando o en los ajustes) y se guarda con ella, sin tocar las demás.
+«Restablecer» devuelve cada bloque (grupo, fila, tamaños) a la configuración general y «Usar como predeterminada» hace general lo de esta canción.
+Mientras está abierta esa página o arrastras, se ven los contornos de los huecos (con datos de muestra marcados «Ejemplo» si no hay canción). La página y
+el diálogo de exportar avisan si algo no cabe o se solapa con el metrónomo, la velocidad o la sección; «Ajustar al vídeo» reduce los tamaños lo justo.
+
+### El texto (plantillas)
+
+Cada elemento tiene su **plantilla**, con etiquetas entre llaves:
+
+| Elemento | Etiquetas | De entrada |
+|---|---|---|
+| Acorde actual | `{current}`, `{grade}` (su grado en la tonalidad) | `{current}` |
+| Acorde siguiente | `{next}`, `{next_grade}` | `{next}` |
+| Pulsos | `{in}` («2 pulsos», «1,3 s»), `{beats}` («2») | `en {beats}` |
+
+- Cada **línea** de la plantilla es una línea del elemento: la primera va grande y las demás, pequeñas y debajo. La fila del compás usa la primera línea de la del acorde actual.
+- Una línea cuyas etiquetas no tienen valor no se escribe. Las mayúsculas dan igual; una etiqueta que no existe en ese elemento se deja tal cual y la página avisa.
+- Lo que va entre **[corchetes]** es opcional: solo se escribe si todas sus etiquetas tienen valor (`{current}[ ({grade})]`). `\[` y `\]` escriben un corchete de verdad.
+- Las plantillas son comunes a todas las canciones. Si tenías una sola plantilla con `{current}` y `{next}` mezclados en una línea, se reparte sola y la original se enseña en la página.
+- El vídeo exportado dibuja exactamente lo mismo que la pantalla.
 
 ## Tonalidad y grados
 

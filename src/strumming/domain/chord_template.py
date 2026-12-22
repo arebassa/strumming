@@ -9,7 +9,9 @@ import re
 from functools import lru_cache
 from typing import Mapping, NamedTuple, Optional
 
-TAGS = ("current", "grade", "next", "next_grade", "in")
+TAGS = ("current", "grade", "next", "next_grade", "in", "beats")
+ELEMENT_TAGS = {"current": ("current", "grade"), "next": ("next", "next_grade"), "beats": ("in", "beats")}     # las de cada elemento (PRD 0021)
+DEFAULTS = {"current": "{current}", "next": "{next}", "beats": "en {beats}"}
 DEFAULT = "{current}"            # solo el nombre del acorde: lo que se ve si la persona no ha escrito otra
 _TAG = re.compile(r"\{(\w+)\}")
 _TOKEN = re.compile(r"\\([\[\]\\])|\{(\w+)\}|([\[\]])")        # una barra y un corchete (o otra barra) | una etiqueta | un corchete
@@ -85,12 +87,12 @@ def _write(nodes: tuple, values: Mapping[str, Optional[str]]) -> str:
     return "".join(out)
 
 
-def unknown_tags(template: Optional[str]) -> list[str]:
-    """Las etiquetas entre llaves que no existen, tal como se escribieron y sin repetir (para avisar de una errata)."""
+def unknown_tags(template: Optional[str], allowed: tuple = TAGS) -> list[str]:
+    """Las etiquetas entre llaves que no valen en esta plantilla, tal como se escribieron y sin repetir (para avisar de una errata)."""
     out: list[str] = []
     for m in _TAG.finditer(template or ""):
         name = m.group(1)
-        if name.lower() not in TAGS and name.lower() not in [o.lower() for o in out]:
+        if name.lower() not in allowed and name.lower() not in [o.lower() for o in out]:
             out.append(name)
     return out
 
@@ -122,3 +124,21 @@ def render_one(template: Optional[str], values: Mapping[str, Optional[str]]) -> 
 def unpaired_brackets(template: Optional[str]) -> int:
     """Cuántos corchetes de la plantilla se quedaron sin su pareja (cada línea por su cuenta): se escriben tal cual, así que casi seguro es una errata."""
     return sum(isinstance(node, _Stray) for raw in (template or "").splitlines() for node in _parse(raw))      # (solo hay sueltos al nivel de la línea)
+
+
+def split_legacy(template: str) -> tuple[str, str, str, bool]:
+    """La plantilla única de antes repartida en (actual, siguiente, pulsos, mezclada). Cada línea va al elemento de sus etiquetas; si alguna
+    mezcla elementos no se puede repartir: el actual queda con el nombre (y el grado si lo usaba) y los demás, por defecto."""
+    parts: dict[str, list[str]] = {"current": [], "next": [], "beats": []}
+    mixed = False
+    for raw in (template or "").splitlines():
+        used = {t.lower() for t in _tags(_parse(raw))}
+        where = [k for k, tags in ELEMENT_TAGS.items() if used & set(tags)] or ["current"]
+        if len(where) > 1:
+            mixed = True
+        else:
+            parts[where[0]].append(raw)
+    if mixed:
+        grade = "{grade}" in (template or "").lower()
+        return (DEFAULTS["current"] + ("[ {grade}]" if grade else ""), DEFAULTS["next"], DEFAULTS["beats"], True)
+    return tuple("\n".join(parts[k]) or DEFAULTS[k] for k in ("current", "next", "beats")) + (False,)

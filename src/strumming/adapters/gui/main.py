@@ -62,7 +62,7 @@ from .tasks import TaskProgress
 from .export_controller import ExportController
 from .settings_window import SettingsWindow
 from .key_page import KeyPage
-from .overlay import OverlayConfig, OverlayDialog, SpeedInfo, VideoView, speed_pct
+from .overlay import OverlayConfig, OverlayDialog, SpeedInfo, VideoView, other_boxes, speed_pct
 from .shortcuts import ShortcutsDialog, tip_with_key
 from .tables import RowItem, RowTable, SegTable
 from .timeline import Timeline
@@ -138,6 +138,8 @@ class MainWindow(QMainWindow):
         self.overlay_cfg = OverlayConfig.load(self.settings)
         self.vv = VideoView(self.overlay_cfg)
         self.vv.ghost_allowed = self._ghost_allowed
+        self.vv.song_hint = self._song_hint
+        self.vv.guides = self._configuring_overlay
         self.vv.overlayMoved.connect(lambda: self._overlay_changed())
         self.player.setVideoOutput(self.vv.video_item)
         self._overlay_dlg = None
@@ -831,6 +833,8 @@ class MainWindow(QMainWindow):
     def _set_overlay_flag(self, name: str, on: bool):
         """Cambia un ajuste de la superposición desde la barra superior y deja el diálogo (si está abierto) al día."""
         setattr(self.overlay_cfg, name, on)
+        if name == "chord_next":                      # el botón rápido manda en el siguiente y en sus pulsos; por separado, en los ajustes
+            self.overlay_cfg.chord_beats = on
         self._overlay_changed()
 
     def _chord_hud_toggled(self, on):
@@ -916,7 +920,51 @@ class MainWindow(QMainWindow):
     def _overlay_toggled(self, on):
         self._set_overlay_flag("enabled", on)
 
+    def _bind_overlay(self) -> None:
+        """La superposición efectiva es la global con lo propio de la canción abierta (ADR 0006)."""
+        self.overlay_cfg.bind(self.analysis.overlay if self.analysis else None)
+        self.vv.bar.sync(self.overlay_cfg)
+        if self._overlay_dlg is not None:
+            self._overlay_dlg._load_into_widgets()
+
+    def _save_song_overlay(self) -> None:
+        if self.analysis is not None and self.overlay_cfg.bound:
+            own = self.overlay_cfg.overrides()
+            if own != self.analysis.overlay:
+                self.analysis.overlay = own
+                self._save("colocar la superposición", key="overlay")
+
+    def _song_hint(self):
+        """Lo de la canción abierta, para dar su tamaño a los ejemplos y comprobar si todo cabe."""
+        if not (self.analysis and self.analysis.chords):
+            return None
+        from ...domain.chord_reading import song_chords
+        return song_chords(self.analysis, self.timeline.gt)
+
+    def _configuring_overlay(self) -> bool:
+        w = self._settings_win
+        return bool(w is not None and w.isVisible() and w.current_key() == "chords")
+
+    def overlay_warnings(self, cfg=None) -> list:
+        """Lo que no cabe o se pisa con esta configuración (por defecto, la de pantalla), en el vídeo abierto."""
+        cfg = cfg or self.overlay_cfg
+        size = self.vv.video_item.size()
+        song = self._song_hint()
+        if song is None or size.isEmpty() or not cfg.chord_enabled:
+            return []
+        from .chord_overlay import composition_warnings
+        return composition_warnings(cfg, song, size.width(), size.height(), other_boxes(cfg, size.width(), size.height(), self.analysis))
+
+    def _fit_overlay(self, dry: bool = False) -> dict:
+        size = self.vv.video_item.size()
+        song = self._song_hint()
+        if song is None or size.isEmpty():
+            return {}
+        from .chord_overlay import fit_to_video
+        return fit_to_video(self.overlay_cfg, song, size.width(), size.height())
+
     def _overlay_changed(self):
+        self._save_song_overlay()
         self.overlay_cfg.save(self.settings)
         self.vv.bar.sync(self.overlay_cfg)
         if self._overlay_dlg is not None:
@@ -935,6 +983,8 @@ class MainWindow(QMainWindow):
         if self._settings_win is None:
             a = self.analysis
             self._overlay_dlg = OverlayDialog(self.vv, self)
+            self._overlay_dlg.warnings, self._overlay_dlg.fit = self.overlay_warnings, self._fit_overlay
+            self._overlay_dlg.refresh_song_state()
             overlay_pages, bar_combo, overlay_reset = self._overlay_dlg.detach_pages()
             self._click_dlg = ClickDialog(self._click_settings() or ClickSettings.default(), has_grid=bool(a and a.grid), parent=self)
             self._overlay_dlg.chk_enabled.toggled.connect(self.chk_overlay.setChecked)
@@ -957,6 +1007,9 @@ class MainWindow(QMainWindow):
             self._sync_click_tab()
         elif key == "tonalidad":
             self._sync_key_page()
+        elif key == "chords" and self._overlay_dlg is not None:
+            self._overlay_dlg.refresh_song_state()
+        self.vv.viewport().update()                  # los contornos salen solo con los ajustes de Acordes abiertos
 
     def _sync_click_tab(self) -> None:
         """Los ajustes del clic son de la canción abierta: la pestaña se pone al día al abrirla y al cambiar de canción."""
@@ -1260,6 +1313,7 @@ class MainWindow(QMainWindow):
             self.set_analysis(a)
         else:
             self.analysis = None
+            self._bind_overlay()
             self.timeline.set_data(0, [], None)
             self._sync_timeline_duration()                          # el mismo vídeo otra vez: el reproductor no vuelve a avisar de su duración
             self.timeline.set_chords([])
@@ -1340,6 +1394,7 @@ class MainWindow(QMainWindow):
     def set_analysis(self, a: Analysis, keep_history: bool = False):
         self.analysis = a
         bootstrap.services().songs.complete_grid(a, self.video)
+        self._bind_overlay()                                        # la superposición propia de esta canción
         if self._settings_win is not None and self._settings_win.isVisible():
             self._sync_click_tab()                                  # otra canción: la pestaña del clic enseña la suya
         self._sync_key_page()                                       # y la de la tonalidad, también tras deshacer o rehacer

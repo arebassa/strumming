@@ -98,6 +98,26 @@ _Avoid_: Slot
 Lo que se dibuja encima del vídeo: el metrónomo visual (compás y pulso), el cuadro de acordes (con su destello y el acorde siguiente, o todos los acordes del compás con el actual destacado; lo que escribe lo dice su plantilla) y la etiqueta de velocidad (p. ej. «60 %», solo cuando no es la normal). Se ve en pantalla y en el vídeo exportado, con el mismo dibujo. Los tres elementos tienen los mismos ajustes (mostrar, posición, aspecto y detalles; el destello, salvo la velocidad), cada uno los suyos; se arrastran con el ratón sobre el vídeo.
 _Avoid_: Capa, overlay, HUD
 
+**Grupo de acordes**:
+En la superposición, el acorde actual, el acorde siguiente y los pulsos restantes, colocados juntos alrededor del punto de referencia.
+_Avoid_: Cuadro, caja
+
+**Punto de referencia**:
+El centro del nombre del acorde actual: lo que la persona coloca sobre el vídeo y no se mueve en toda la canción.
+_Avoid_: Ancla, posición del cuadro
+
+**Pulsos restantes**:
+Cuántos pulsos faltan para el siguiente cambio de acorde.
+_Avoid_: Cuenta atrás
+
+**Fila del compás**:
+Los acordes del compás que suena, una casilla por pulso, con la línea que marca cuánto dura cada uno. Puede ir unida al grupo de acordes o suelta.
+_Avoid_: Barra, tira de acordes
+
+**Espacio reservado**:
+El sitio que ocupa un elemento de la superposición durante toda la canción, el que pide su contenido más grande, se vea o no en ese instante.
+_Avoid_: Hueco (es el del compás), margen
+
 **Zoom del vídeo**:
 Ampliación de una zona del vídeo para verla mejor (la mano, el mástil): la zona, que siempre tiene la forma del vídeo, llena el área del vídeo y es también la que sale en el vídeo exportado con la superposición. El vídeo original y su análisis no cambian.
 _Avoid_: Recorte (quita tramos de tiempo, no una zona de la imagen), Crop, Encuadre

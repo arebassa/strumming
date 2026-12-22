@@ -174,7 +174,8 @@ class ExportDialog(QDialog):
                  has_grid: bool, has_chords: bool, settings, parent=None, spans: Optional[dict] = None,
                  current: float = 0.0, has_click: bool = False, stems_summary: Optional[str] = None, ramp_plan=None,
                  sections: Optional[list] = None, edit_plan: Optional[Callable[[], None]] = None,
-                 overlay_settings: Optional[Callable[[], None]] = None, zoom: Optional[Zoom] = None):
+                 overlay_settings: Optional[Callable[[], None]] = None, zoom: Optional[Zoom] = None,
+                 overlay_warnings: Optional[Callable] = None):
         """`spans`: compases con rasgueos {n.º−1: (inicio, fin)}; `current`: posición actual del vídeo (s); `sections`: secciones de la
         canción como (texto, inicio, fin, nombre para el archivo); `edit_plan` y `overlay_settings`: abren esos ajustes; `zoom`: la zona
         del vídeo que se está viendo (la opción «Con el zoom del vídeo» solo existe si la hay)."""
@@ -277,7 +278,7 @@ class ExportDialog(QDialog):
         # --- se dibuja sobre el vídeo
         self.chk_metro = chip("Metrónomo", cfg.enabled and has_grid, "Compás y pulso"); self.chk_metro.setEnabled(has_grid)
         self.chk_chords = chip("Acordes", cfg.chord_enabled and has_chords, "Acorde actual y su destello"); self.chk_chords.setEnabled(has_chords)
-        self.chk_next = chip("Acorde siguiente", cfg.chord_next, "«→ G en 2 pulsos»; solo si el tramo siguiente tiene nombre")
+        self.chk_next = chip("Acorde siguiente", cfg.chord_next or cfg.chord_beats, "El acorde siguiente y los pulsos que faltan")
         self.chk_chords.toggled.connect(self.chk_next.setEnabled); self.chk_next.setEnabled(self.chk_chords.isChecked())
         self.chk_speed = chip("Velocidad", cfg.speed_enabled, "Dibuja «60 %» (por ejemplo) sobre el vídeo. A velocidad normal solo sale si "
                               "en «Ajustes…» está activado «Mostrar también a velocidad normal».")
@@ -333,6 +334,12 @@ class ExportDialog(QDialog):
         r = QHBoxLayout(); r.addWidget(QLabel("Tamaño")); r.addWidget(self.cmb_h); r.addWidget(QLabel("Calidad")); r.addWidget(self.cmb_quality); r.addStretch(1)
         cl.addLayout(r)
         lay.addSpacing(6); lay.addWidget(card)
+        self.cfg, self.overlay_warnings = cfg, overlay_warnings
+        self.lbl_overlay_warnings = QLabel(); self.lbl_overlay_warnings.setWordWrap(True); self.lbl_overlay_warnings.setStyleSheet("color:#c60;")
+        lay.addWidget(self.lbl_overlay_warnings)
+        for c in (self.chk_metro, self.chk_chords, self.chk_next, self.chk_speed, self.chk_section):
+            c.toggled.connect(lambda _on: self._warn_about_overlay())
+        self._warn_about_overlay()
         btns = QHBoxLayout(); ok = QPushButton("Exportar…"); ok.setDefault(True); cancel = QPushButton("Cancelar")
         self.btn_ok = ok
         ok.clicked.connect(self.accept); cancel.clicked.connect(self.reject)
@@ -379,12 +386,26 @@ class ExportDialog(QDialog):
         """El alto que la persona eligió (o tenía guardado), aunque con la zona marcada no se ofrezca: es lo que se recuerda para la próxima vez."""
         return self._want_height
 
+    def _warn_about_overlay(self) -> None:
+        """Lo que no cabe o se pisa con lo que se va a exportar (no impide exportar)."""
+        messages = []
+        if self.overlay_warnings is not None:
+            from .export_controller import next_flags
+            cfg = dataclasses.replace(self.cfg, enabled=self.chk_metro.isChecked(), chord_enabled=self.chk_chords.isChecked(),
+                                      speed_enabled=self.chk_speed.isChecked(), show_section=self.chk_section.isChecked(),
+                                      **next_flags(self.cfg, self.chk_next.isChecked()))
+            messages = self.overlay_warnings(cfg)
+        self.lbl_overlay_warnings.setText("\n".join("⚠ " + m for m in messages))
+        self.lbl_overlay_warnings.setVisible(bool(messages))
+
     def sync_overlay(self, cfg: OverlayConfig) -> None:
         """Vuelve a leer las etiquetas de la superposición tras cambiarla en sus ajustes."""
-        for c, on in ((self.chk_metro, cfg.enabled), (self.chk_chords, cfg.chord_enabled), (self.chk_next, cfg.chord_next),
+        self.cfg = cfg
+        for c, on in ((self.chk_metro, cfg.enabled), (self.chk_chords, cfg.chord_enabled), (self.chk_next, cfg.chord_next or cfg.chord_beats),
                       (self.chk_speed, cfg.speed_enabled), (self.chk_section, cfg.show_section)):
             if c.isEnabled() or c is self.chk_next:
                 c.setChecked(on)
+        self._warn_about_overlay()
 
     @staticmethod
     def _row(a: str, wa, b: str, wb) -> QWidget:

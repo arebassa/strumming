@@ -69,6 +69,7 @@ class Analysis:
     sections: list[Section] = field(default_factory=list)  # secciones con nombre (intervalos de compases)
     lyrics: str = ""  # letra de la canción: texto libre en ChordPro (panel «Letra»)
     key: Optional[Key] = None  # tonalidad que la persona fijó (None = la que proponga la app; la propuesta no se guarda)
+    overlay: dict = field(default_factory=dict)  # lo que esta canción cambia de la superposición global (ADR 0006)
 
     @property
     def analyzed(self) -> bool:
@@ -90,6 +91,7 @@ class Analysis:
             "sections": [s.to_dict() for s in ordered(self.sections)],
             "lyrics": self.lyrics,
             "key": self.key.to_dict() if self.key else None,
+            "overlay": self.overlay,
         }
 
     @staticmethod
@@ -107,4 +109,4 @@ class Analysis:
             chords=[Chord(**c) for c in d.get("chords", [])], start=start,
             click=ClickSettings.from_dict(d["click"]) if d.get("click") else None,
             sections=[Section.from_dict(s) for s in d.get("sections", [])], lyrics=d.get("lyrics") or "",
-            key=Key.from_dict(d.get("key")))
+            key=Key.from_dict(d.get("key")), overlay=d.get("overlay") or {})

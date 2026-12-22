@@ -205,7 +205,7 @@ def test_chord_overlay_info_and_painting(tmp_path):
     def colors(widget):
         img = widget.grab().toImage()
         return {img.pixel(x, y) for x in range(0, img.width(), 5) for y in range(0, img.height(), 5)}
-    w.overlay_cfg.chord_next = True
+    w.overlay_cfg.chord_next, w.overlay_cfg.chord_anchor = True, "top-left"   # la ventana sin pantalla solo enseña la esquina de arriba a la izquierda
     w._update_overlay(2.05)
     on = colors(w.vv.viewport())
     w.chk_chords_hud.setChecked(False)
@@ -595,19 +595,17 @@ def test_chord_overlay_can_show_every_chord_of_the_bar(tmp_path):
     w = _window_with_chords(tmp_path)
     w.analysis.chords = [Chord(0.1, "C"), Chord(2.2, "G"), Chord(3.1, "Am"), Chord(4.6, "F"), Chord(7.1, "C")]
     info = w._chord_info(3.5)                                    # compás 2 (2,1–4,1): suenan G y luego Am
-    assert [(l, s) for l, _a, _b, s in info.bar] == [("G", "past"), ("Am", "now")]
-    assert abs(info.bar_progress - 0.7) < 0.01
-    one = w._chord_info(1.0)                                     # compás 1: un solo acorde
-    assert [(l, s) for l, _a, _b, s in one.bar] == [("C", "now")]
+    assert [(i.label, i.active, i.cell, i.late) for i in info.row.items] == [("C", False, 0, False), ("G", False, 0, True), ("Am", True, 2, False)]   # G entra 100 ms tarde
+    assert [(i.label, i.active) for i in w._chord_info(1.0).row.items] == [("C", True)]
 
-    def box(cfg, i):
+    def image(cfg, i):
         img = QImage(1280, 720, QImage.Format_ARGB32); img.fill(0)
-        p = QPainter(img); b = paint_chord_overlay(p, QRectF(0, 0, 1280, 720), cfg, i); p.end()
-        return b
-    off, on = OverlayConfig(), OverlayConfig(chord_bar=True)
-    assert off.chord_bar is False                                # por defecto sigue el cuadro de siempre
-    assert box(on, info).width() > box(off, info).width()        # la fila con los dos acordes es más ancha
-    assert box(on, one).width() == box(off, one).width()         # con un solo acorde en el compás se ve igual que siempre
+        p = QPainter(img); box = paint_chord_overlay(p, QRectF(0, 0, 1280, 720), cfg, i); p.end()
+        return img, box
+    off, on = OverlayConfig(chord_flash=False), OverlayConfig(chord_bar=True, chord_flash=False)
+    assert off.chord_bar is False                                # por defecto, sin fila
+    assert image(on, info)[0] != image(off, info)[0]
+    assert image(on, info)[1] == image(off, info)[1]             # la fila no mueve el grupo
 
 
 def test_bar_chords_option_is_in_the_overlay_settings_and_is_saved(tmp_path):
