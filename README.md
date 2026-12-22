@@ -205,9 +205,12 @@ Para ver de cerca la mano derecha o el mástil: eliges una zona y esa zona pasa 
 - **Acercar y alejar**: `+` (o `=`) y `−` un paso (×1,5) alrededor del centro de lo que ves; `0` o el botón **ver todo** vuelven al vídeo entero.
   Los cuatro botones (lupa, −, +, ver todo) están en la botonera flotante del vídeo, tras una raya, y se muestran y ocultan con ella según su
   ajuste; también están en Visualización. El zoom de la línea de tiempo es otro (⌘+, ⌘−, ⌘0).
-- **Moverte**: con zoom, la rueda del ratón o dos dedos en el trackpad desplazan la zona sin salir del vídeo.
+- **Moverte**: con zoom, **arrastra el vídeo con el ratón** (la imagen sigue al ratón y la zona no sale del vídeo; un clic sin mover sigue siendo un
+  clic). En «Marcar acordes», donde pulsar marca un acorde al instante, mantén **⌥** mientras arrastras; ⌥ + arrastrar vale en cualquier modo.
+  También desplazan la zona la rueda del ratón (arriba y abajo) y dos dedos en el trackpad.
 - La superposición (metrónomo, acordes, velocidad y sección) se dibuja sobre lo que ves y se sigue arrastrando igual. Mayús + arrastrar elige zona
-  aunque empiece encima de un recuadro; sin Mayús, lo mueve. En «Marcar acordes» el clic sigue marcando al pulsar, pero no mientras eliges una zona.
+  aunque empiece encima de un recuadro; sin Mayús, lo mueve (con ⌥ encima de un recuadro mueves la zona). En «Marcar acordes» el clic sigue marcando
+  al pulsar, pero no mientras eliges o mueves la zona.
 - El zoom **no cambia el vídeo ni su análisis** (la línea de tiempo, «Marcar la mano de rasgueo», «Guardar un segmento» y el vídeo recortado lo
   ignoran) y **no se guarda**: se conserva al cambiar la velocidad del mismo vídeo y vuelve a «ver todo» al abrir otro vídeo o cerrar la app.
 - Al **exportar** con zoom, ver «Exportar el vídeo con la superposición».

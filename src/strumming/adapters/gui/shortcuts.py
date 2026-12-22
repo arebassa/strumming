@@ -19,7 +19,7 @@ MOUSE = [("Ir a un punto", "clic en la línea de tiempo"), ("Bucle temporal", "�
          ("Zoom de la línea de tiempo", "⇧ + rueda"), ("Fijar el inicio de la canción", "doble clic en el vídeo (Rasgueos)"),
          ("Mover la superposición", "arrastrar sobre el vídeo"),
          ("Elegir la zona del zoom del vídeo", "⇧ + arrastrar sobre el vídeo (o la lupa y arrastrar)"),
-         ("Mover el zoom del vídeo", "rueda o dos dedos sobre el vídeo")]
+         ("Mover el zoom del vídeo", "arrastrar el vídeo ampliado (en «Marcar acordes», ⌥ + arrastrar), o la rueda")]
 
 
 def keycaps(seq: QKeySequence | str) -> list[str]:

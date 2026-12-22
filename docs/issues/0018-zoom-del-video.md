@@ -1,6 +1,7 @@
 # Fases (tracer bullets) del PRD 0018 — Zoom del vídeo
 
 Estado a 2026-12-19: implementadas y fusionadas en `main` (rama `zoom-del-video`), sin publicar en ninguna versión. Todo está probado sin pantalla (la vista con un fotograma de cuatro colores y eventos de ratón y teclado reales; la exportación con ffmpeg de verdad, también con un vídeo girado). Nada se ha visto en la app real.
+Fase 7 (2026-12-20): mover la zona arrastrando con el ratón; implementada y probada en la rama `zoom-mover-arrastrando`, sin fusionar.
 Padre: `docs/prd/0018-zoom-del-video.md`. Vocabulario: `CONTEXT.md` (Zoom del vídeo, Superposición, Recorte). Archivo local (`README.md`).
 HITL = necesita que una persona lo juzgue; se deja implementado pero **sin validar a ojo** hasta que lo vea.
 
@@ -12,6 +13,7 @@ HITL = necesita que una persona lo juzgue; se deja implementado pero **sin valid
 | 4 | El vídeo exportado lleva la zona ampliada | AFK | 1 | 34, 37, 39–41 | Hecha y probada |
 | 5 | La casilla «Con el zoom del vídeo» al exportar | HITL | 1, 4 | 35, 36, 38 | Hecha y probada. **Sin validar a ojo** |
 | 6 | Ayuda de atajos y documentación | AFK | 1–5 | 22 | Hecha |
+| 7 | Mover la zona arrastrando el vídeo con el ratón (⌥ en «Marcar acordes») | HITL | 1, 2 | 44–53 | Hecha y probada (rama `zoom-mover-arrastrando`). **Sin validar a ojo** (el tacto del arrastre y el cursor) |
 
 ---
 
@@ -144,3 +146,27 @@ La ayuda de atajos (⌘/) gana dos filas en «Ratón y línea de tiempo»: elegi
 - 3
 - 4
 - 5
+
+---
+
+## 7. Mover la zona arrastrando el vídeo con el ratón
+
+### Parent
+`docs/prd/0018-zoom-del-video.md` (ampliación del 2026-12-20)
+
+### What to build
+Con zoom, arrastrar con el botón izquierdo sobre el vídeo mueve la zona (la imagen sigue al ratón, sin salir del vídeo, medido desde donde se pulsó). En «Marcar acordes», donde pulsar marca un acorde al instante, un arrastre a secas no mueve nada y hace falta mantener ⌥; ⌥ + arrastrar mueve la zona en cualquier modo y gana al recuadro de la superposición. Un clic sin mover sigue siendo un clic. Cursor de mano abierta/cerrada. La ayuda de atajos, el README, el registro de cambios y el PRD lo recogen.
+
+### Acceptance criteria
+- [x] Con eventos de ratón reales, arrastrar mueve la zona lo contrario que el ratón (cantidad y colores de la captura), sin salir del vídeo y medido desde el punto pulsado (pasarse del borde y volver no deja error); sin zoom no hace nada.
+- [x] Un clic con temblor de pocos píxeles sigue siendo un clic (`clicked` al pulsar, doble clic de Rasgueos); ⌥ + clic y ⌥ + doble clic con zoom no emiten ni marcan ni fijan nada; sin zoom ⌥ no cambia nada.
+- [x] En «Marcar acordes» pulsar marca al pulsar y un arrastre a secas no mueve la zona; ⌥ + arrastrar la mueve sin marcar; en los demás modos arrastrar a secas la mueve sin marcar; la ventana enciende y apaga el interruptor de la vista con el modo.
+- [x] Arrastrar un recuadro de la superposición sigue moviendo el recuadro; ⌥ encima de uno mueve la zona; Mayús + arrastrar y la lupa siguen eligiendo zona.
+- [x] El cursor es una mano abierta sobre el vídeo ampliado (cerrada al arrastrar; en «Marcar acordes», solo con ⌥), cruz con la lupa y flecha sin zoom.
+- [x] Si se pierde el soltar o cambia el aumento a mitad de arrastre, la zona no se queda pegada al ratón.
+- [x] La ayuda de atajos dice cómo se mueve la zona (también al buscar «zoom»); README, `changes.log` y el PRD al día.
+- [ ] Se valida a mano, con el ratón real: el tacto del arrastre, el cursor y que ⌥ + arrastrar en «Marcar acordes» sea cómodo.
+
+### Blocked by
+- 1
+- 2
