@@ -141,3 +141,60 @@ def test_every_kind_of_text_field_keeps_shift_arrows_even_when_a_window_shortcut
     QTest.keyClick(field, Qt.Key_Right, SHIFT | MAC)
     assert selected(field) == "C" and fired == []
     host.close()
+
+
+# ───────── caracteres que se escriben con ⌥ (en el teclado español: [ ] { } @ # \ |) ─────────
+def section_action(w, name):
+    return next(a for a in all_actions(w) if a.text() == name)
+
+
+@pytest.mark.parametrize("key,char,name", [(Qt.Key_BracketLeft, "[", "Sección anterior"), (Qt.Key_BracketRight, "]", "Sección siguiente")], ids=["[", "]"])
+def test_brackets_typed_with_option_are_written_in_the_lyrics_and_do_not_jump_sections(win, key, char, name):
+    ed = lyrics(win, "")
+    fired = []
+    section_action(win, name).triggered.connect(lambda *_: fired.append(1))
+    QTest.keyClick(ed, key, ALT, -1)
+    assert ed.toPlainText() == char and fired == []
+
+
+@pytest.mark.parametrize("key,name", [(Qt.Key_BracketLeft, "Sección anterior"), (Qt.Key_BracketRight, "Sección siguiente")], ids=["[", "]"])
+def test_the_section_shortcuts_still_work_outside_text_fields(win, key, name):
+    target = focus(win, win.btn_play)
+    fired = []
+    section_action(win, name).triggered.connect(lambda *_: fired.append(1))
+    QTest.keyClick(target, key)
+    assert fired == [1]
+
+
+@pytest.mark.parametrize("kind", [QLineEdit, QPlainTextEdit, QTextEdit], ids=["una línea", "texto plano", "texto con formato"])
+@pytest.mark.parametrize("mods,char", [(ALT, "["), (ALT | SHIFT, "{"), (Qt.NoModifier, "[")], ids=["⌥", "⌥⇧", "sola"])
+def test_every_kind_of_text_field_writes_the_character_even_when_a_window_shortcut_uses_it(kind, mods, char):
+    QApplication.instance() or QApplication([])
+    text_keys.install()
+    host = QWidget(); lay = QVBoxLayout(host)
+    field = kind(); lay.addWidget(field)
+    fired = []
+    act = QAction("Sección", host); act.setShortcut(QKeySequence("[")); act.triggered.connect(lambda *_: fired.append(1))
+    host.addAction(act)
+    host.show(); QTest.qWaitForWindowActive(host)
+    field.setFocus(); QApplication.processEvents()
+    ev = QKeyEvent(QEvent.KeyPress, Qt.Key_BracketLeft, mods, char)
+    ov = QKeyEvent(QEvent.ShortcutOverride, Qt.Key_BracketLeft, mods, char)
+    QApplication.sendEvent(field, ov)
+    assert ov.isAccepted() and fired == []                                    # el campo se queda la tecla: en el Mac, ⌥ + tecla también casaba con el atajo
+    QApplication.sendEvent(field, ev)
+    text = field.text() if kind is QLineEdit else field.toPlainText()
+    assert text == char
+    host.close()
+
+
+@pytest.mark.parametrize("key,text,mods", [(Qt.Key_BracketLeft, "[", ALT), (Qt.Key_BracketLeft, "[", ALT | SHIFT), (Qt.Key_Backslash, "\\", ALT)], ids=["⌥[", "⌥⇧[", "⌥\\"])
+def test_the_filter_claims_printable_characters_typed_with_option_or_shift(key, text, mods):
+    assert text_keys.is_typed_char(QKeyEvent(QEvent.ShortcutOverride, key, mods, text))
+
+
+@pytest.mark.parametrize("key,text,mods", [(Qt.Key_BracketLeft, "[", Qt.ControlModifier), (Qt.Key_BracketLeft, "[", Qt.MetaModifier | ALT),
+                                           (Qt.Key_Left, "", ALT), (Qt.Key_Left, "\uf702", ALT), (Qt.Key_Escape, "\x1b", Qt.NoModifier), (Qt.Key_F5, "", Qt.NoModifier)],
+                         ids=["⌘[", "⌃⌥[", "⌥← sin texto", "⌥← texto del Mac", "esc", "F5"])
+def test_the_filter_does_not_claim_commands_arrows_or_function_keys_as_typed_characters(key, text, mods):
+    assert not text_keys.is_typed_char(QKeyEvent(QEvent.ShortcutOverride, key, mods, text))
