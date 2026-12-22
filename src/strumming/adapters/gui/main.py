@@ -45,6 +45,7 @@ from ...domain.click import ClickSettings
 from ...domain.metronome import Plan
 from ...domain.song_key import chord_grades, proposal as key_proposal
 from ...domain.models import DOWN, UP, Analysis, Chord, Grid, Strum
+from ...application import export_plan
 from ...application.edit_history import EditHistory
 from ...application.slow_video import SlowVideo
 from ...domain import quality as Q
@@ -1064,12 +1065,7 @@ class MainWindow(QMainWindow):
 
     def _click_events(self, t0: float, t1):
         """Disparos del clic de [t0, t1) del vídeo original, para mezclarlos al exportar."""
-        a = self.analysis
-        s = self._click_settings()
-        if not (a and a.grid and s and self.timeline.gt.ready):
-            return []
-        return clickmod.click_events(self.timeline.gt.ktimes, self.timeline.gt.kmin, s, anchored=a.grid.anchored,
-                                     song_start=self._song_start(), t0=t0, t1=a.duration if t1 is None else t1)
+        return export_plan.click_events(self.analysis, self.timeline.gt, self._click_settings(), t0, t1)
 
     def open_click_settings(self):
         self.open_settings_window("clic")
@@ -1109,13 +1105,8 @@ class MainWindow(QMainWindow):
 
     def _overlay_state(self, t: float):
         """(posición de la cuadrícula, información de acorde) en el instante t del vídeo original.
-        Lo usan la pantalla y la exportación, para que dibujen exactamente lo mismo."""
-        g = self.analysis.grid if self.analysis else None
-        started = t >= self._song_start() - 1e-6        # antes del inicio de la canción no se dibuja nada
-        pos = self.timeline.position_at(t) if (g and started) else None
-        if pos is not None and pos.bar >= 1:
-            pos = dataclasses.replace(pos, section=self.sections.name_at(t))
-        return pos, self._chord_info(t)
+        Lo usan la pantalla y la exportación (y «strumming export»), para que dibujen exactamente lo mismo."""
+        return export_plan.overlay_state(self.analysis, self.timeline.gt, t)
 
     def _real_speed(self) -> float:
         """Velocidad con la que suena ahora: la del archivo cargado (Calidad) o la de la casilla (Rápido, tiempo real)."""

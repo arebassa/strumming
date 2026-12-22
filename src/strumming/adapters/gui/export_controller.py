@@ -11,14 +11,7 @@ from ... import bootstrap
 from ...domain.timecodes import frame_times
 from ...domain.sections import describe
 from .exporter import ExportDialog, ExportWorker, PiecesExportWorker
-from .overlay import SpeedInfo
-
-
-def next_flags(cfg, nxt) -> dict:
-    """La casilla «Acorde siguiente» de exportar manda en el siguiente y en sus pulsos; si no se ha cambiado, cada uno como está en los ajustes."""
-    if nxt is None or nxt == (cfg.chord_next or cfg.chord_beats):
-        return {}
-    return {"chord_next": nxt, "chord_beats": nxt}
+from .overlay import SpeedInfo, export_config, next_flags
 
 
 class ExportController:
@@ -90,9 +83,7 @@ class ExportController:
         """Calcula la capa de cada fotograma en el hilo principal y lanza la exportación en segundo plano."""
         info = bootstrap.services().probe.info(self.win.video)
         times = frame_times(info, speed, start, end)
-        cfg = dataclasses.replace(self.win.overlay_cfg, enabled=metro, chord_enabled=chords, **next_flags(self.win.overlay_cfg, nxt),
-                                  speed_enabled=self.win.overlay_cfg.speed_enabled if speed_label is None else speed_label,
-                                  show_section=self.win.overlay_cfg.show_section if show_section is None else show_section)
+        cfg = export_config(self.win.overlay_cfg, metro=metro, chords=chords, nxt=nxt, speed_label=speed_label, section=show_section)
         states = [self.win._overlay_state(t) for t in times]
         if not chords:
             states = [(p, None) for p, _c in states]

@@ -18,7 +18,7 @@ from ...application.export_practice import Piece
 from ...domain.timecodes import (VideoInfo, bar_range_span, format_time, frame_times, parse_time, span_label, target_size)
 from ...domain.video_zoom import Zoom, crop_box, output_size
 from .widgets import chip, segmented
-from .overlay import OverlayConfig, paint_chord_overlay, paint_overlay, paint_section_overlay, paint_speed_overlay, speed_text
+from .overlay import OverlayConfig, export_config, paint_chord_overlay, paint_overlay, paint_section_overlay, paint_speed_overlay, speed_text
 
 
 def render_overlay_frame(size: tuple[int, int], cfg: OverlayConfig, pos, beats: int, subs: int, chord_info,
@@ -44,6 +44,18 @@ def render_overlay_frame(size: tuple[int, int], cfg: OverlayConfig, pos, beats: 
     finally:
         p.end()
     return bytes(img.constBits())
+
+
+def render_export(services, video, out, *, speed, start, end, max_height, cfg: OverlayConfig, states: list, beats: int, subs: int,
+                  click=None, speed_info=None, quality: str = Q.DEFAULT, stem_mix=None, zoom=None, progress=None, cancel=None):
+    """Compone el vídeo con la capa de cada fotograma (`states`). Lo usan la ventana y «strumming export»."""
+    size = output_size(services.probe.info(video), max_height, zoom)      # la capa se dibuja al tamaño de lo que sale (la zona, si hay zoom)
+
+    def render(i, _t):
+        pos, chord = states[min(i, len(states) - 1)]
+        return render_overlay_frame(size, cfg, pos, beats, subs, chord, speed_info)
+    return services.export_video.run(video, out, speed=speed, start=start, end=end, max_height=max_height, render=render, click=click,
+                                     progress=progress, cancel=cancel, quality=quality, stem_mix=stem_mix, zoom=zoom)
 
 
 class ExportWorker(QThread):
@@ -73,17 +85,10 @@ class ExportWorker(QThread):
 
     def run(self):
         try:
-            sv = self.services
-            info = sv.probe.info(self.video)
-            size = output_size(info, self.max_height, self.zoom)      # la capa se dibuja al tamaño de lo que sale (la zona, si hay zoom)
-
-            def render(i, t):
-                pos, chord = self.states[min(i, len(self.states) - 1)]
-                return render_overlay_frame(size, self.cfg, pos, self.beats, self.subs, chord, self.speed_info)
-            out = sv.export_video.run(self.video, self.out, speed=self.speed, start=self.start_s, end=self.end_s,
-                               max_height=self.max_height, render=render, click=self.click,
-                               progress=lambda f, m: self.progress.emit(f, m), cancel=self._cancel, quality=self.quality,
-                               stem_mix=self.stem_mix, zoom=self.zoom)
+            out = render_export(self.services, self.video, self.out, speed=self.speed, start=self.start_s, end=self.end_s,
+                                max_height=self.max_height, cfg=self.cfg, states=self.states, beats=self.beats, subs=self.subs,
+                                click=self.click, speed_info=self.speed_info, quality=self.quality, stem_mix=self.stem_mix, zoom=self.zoom,
+                                progress=lambda f, m: self.progress.emit(f, m), cancel=self._cancel)
             self.done.emit(str(out))
         except Cancelled:
             self.cancelled.emit()
@@ -390,10 +395,8 @@ class ExportDialog(QDialog):
         """Lo que no cabe o se pisa con lo que se va a exportar (no impide exportar)."""
         messages = []
         if self.overlay_warnings is not None:
-            from .export_controller import next_flags
-            cfg = dataclasses.replace(self.cfg, enabled=self.chk_metro.isChecked(), chord_enabled=self.chk_chords.isChecked(),
-                                      speed_enabled=self.chk_speed.isChecked(), show_section=self.chk_section.isChecked(),
-                                      **next_flags(self.cfg, self.chk_next.isChecked()))
+            cfg = export_config(self.cfg, metro=self.chk_metro.isChecked(), chords=self.chk_chords.isChecked(), nxt=self.chk_next.isChecked(),
+                                speed_label=self.chk_speed.isChecked(), section=self.chk_section.isChecked())
             messages = self.overlay_warnings(cfg)
         self.lbl_overlay_warnings.setText("\n".join("⚠ " + m for m in messages))
         self.lbl_overlay_warnings.setVisible(bool(messages))
