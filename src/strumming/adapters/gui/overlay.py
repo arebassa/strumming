@@ -1136,10 +1136,10 @@ class OverlayDialog(QDialog):
             if el.key == "chords":
                 block("Esta canción")
                 for key, title in (("group", "Posición y distribución del grupo"), ("row", "Posición de la fila"), ("sizes", "Tamaños")):
-                    lb = QLabel(); lb.setTextFormat(Qt.RichText); lb.linkActivated.connect(lambda _h, k=key: self._restore(k))
+                    lb = QLabel(); lb.setTextFormat(Qt.RichText); lb.setWordWrap(True); lb.linkActivated.connect(lambda _h, k=key: self._restore(k))
                     lb.setProperty("title", title); self.own[key] = lb; wide(lb)
                 self.btn_default = QLabel('<a href="#" style="color:#7fb0ff">Usar como predeterminada</a>')
-                self.btn_default.linkActivated.connect(lambda _h: self._make_default()); wide(self.btn_default)
+                self.btn_default.setWordWrap(True); self.btn_default.linkActivated.connect(lambda _h: self._make_default()); wide(self.btn_default)
                 self.lbl_warnings = QLabel(); self.lbl_warnings.setWordWrap(True); self.lbl_warnings.setStyleSheet("color:#e5894a;"); wide(self.lbl_warnings)
                 self.btn_fit = QLabel('<a href="#" style="color:#7fb0ff">Ajustar al vídeo</a>')
                 self.btn_fit.linkActivated.connect(lambda _h: self._fit_now()); wide(self.btn_fit); self.btn_fit.setVisible(False)
