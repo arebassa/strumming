@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import json
 import signal
 import sys
@@ -97,7 +98,10 @@ def run(args) -> int:
         record = {"result": "error", "error": None, "strumming": __version__, "commit": bootstrap.commit_id(), "video": str(video), "analysis": str(source),
                   "output": str(out), "warnings": []} if args.metadata else None
         try:
-            a = Analysis.from_dict(json.loads(source.read_text(encoding="utf-8")))
+            raw = source.read_bytes()                  # una sola lectura: la huella es la de lo que se usa
+            if record is not None:
+                record["analysis_sha256"] = hashlib.sha256(raw).hexdigest()
+            a = Analysis.from_dict(json.loads(raw.decode("utf-8")))
         except (OSError, ValueError, KeyError, TypeError) as e:
             raise ExportError(f"No se puede leer el análisis {source}: {e}")
 
@@ -113,7 +117,10 @@ def run(args) -> int:
         max_height = args.max_height or (int(saved) if saved not in (None, "", "None") else None)
 
         sv.songs.complete_grid(a, video)
-        gt = export_plan.open_in_memory(a, settings.value("snap_chords", True, type=bool))
+        snap = settings.value("snap_chords", True, type=bool)
+        gt = export_plan.open_in_memory(a, snap)
+        if record is not None:
+            record.update(export_plan.trace(a, gt, snap))
         cfg = OverlayConfig.load(settings)
         cfg.bind(a.overlay)
         with tempfile.TemporaryDirectory() as tmp:
