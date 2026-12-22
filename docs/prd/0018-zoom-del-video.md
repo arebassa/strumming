@@ -1,7 +1,7 @@
 # PRD: Zoom del vídeo: ampliar una zona para verla (y exportarla) mejor
 
 Estado: implementado y fusionado en `main` (2026-12-19; rama `zoom-del-video`), sin publicar en ninguna versión; probado sin pantalla (también exportando con ffmpeg de verdad); **no se ha visto en la app real**. Diseño cerrado en una sesión de preguntas con la persona que usa la app. Sin ADR: no cambia el formato de ningún archivo ni el análisis, y se puede quitar sin dejar rastro.
-Ampliación del 2026-12-20 (mover la zona arrastrando con el ratón, historias 44–53): implementada en la rama `zoom-mover-arrastrando`; sin fusionar, sin publicar y **sin verla en la app real**.
+Ampliación del 2026-12-20 (mover la zona arrastrando con el ratón, historias 44–53): implementada y fusionada en `main` (2026-12-22, merge `b64603e`, rama `zoom-mover-arrastrando`); sin publicar y **sin verla en la app real**.
 Vocabulario: `CONTEXT.md` (Zoom del vídeo, Superposición, Recorte, Práctica).
 
 ## Problem Statement
