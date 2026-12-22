@@ -1,6 +1,6 @@
 # Fases del PRD 0023 — exportar desde la línea de comandos
 
-Estado a 2026-12-22: implementadas en la rama `exportar-cli`, sin fusionar; falta dar por buenas las exportaciones de referencia (fase 4). Padre: `docs/prd/0023-exportar-desde-cli.md`. Archivo local (`README.md`).
+Estado a 2026-12-22: implementadas y fusionadas en `main` (2026-12-22); falta dar por buenas las exportaciones de referencia (fase 4). Padre: `docs/prd/0023-exportar-desde-cli.md`. Archivo local (`README.md`).
 
 | # | Fase | Tipo | Bloqueada por | Historias | Estado |
 |---|------|------|---------------|-----------|--------|

@@ -1,6 +1,6 @@
 # El desfase audio-vídeo se aplica con el signo contrario
 
-Estado a 2026-12-22: implementada en la rama `lectura-estable-acordes`, sin fusionar. Tipo: **AFK**. Independiente del PRD 0021. Archivo local (`README.md`).
+Estado a 2026-12-22: implementada y fusionada en `main` (2026-12-22). Tipo: **AFK**. Independiente del PRD 0021. Archivo local (`README.md`).
 
 ## Parent
 Auditoría `instructions/Strumming_auditoria_para_agente.md`, hallazgo A. Respeta el ADR 0001.

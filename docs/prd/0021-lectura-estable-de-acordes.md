@@ -1,6 +1,6 @@
 # PRD: Lectura estable de los acordes sobre el vídeo
 
-Estado: **implementado** en la rama `lectura-estable-acordes` (2026-12-22), sin fusionar y sin validar a ojo. Sale de la auditoría `instructions/Strumming_auditoria_para_agente.md` y de una sesión de preguntas con la persona que usa la app. Fases: `docs/issues/0021-lectura-estable-de-acordes.md`. Decisión de guardado: `docs/adr/0006-superposicion-por-cancion-como-diferencias.md`. Vocabulario: `CONTEXT.md`. El defecto del desfase audio-vídeo va aparte: `docs/issues/0022-signo-del-desfase-audio-video.md`.
+Estado: **implementado** y fusionado en `main` (2026-12-22) y sin validar a ojo. Sale de la auditoría `instructions/Strumming_auditoria_para_agente.md` y de una sesión de preguntas con la persona que usa la app. Fases: `docs/issues/0021-lectura-estable-de-acordes.md`. Decisión de guardado: `docs/adr/0006-superposicion-por-cancion-como-diferencias.md`. Vocabulario: `CONTEXT.md`. El defecto del desfase audio-vídeo va aparte: `docs/issues/0022-signo-del-desfase-audio-video.md`.
 
 ## Problem Statement
 

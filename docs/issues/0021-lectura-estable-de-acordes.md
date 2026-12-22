@@ -1,6 +1,6 @@
 # Fases (tracer bullets) del PRD 0021 — Lectura estable de los acordes
 
-Estado a 2026-12-22: implementadas las ocho en la rama `lectura-estable-acordes`, sin fusionar. Quedan las validaciones que solo se pueden hacer a ojo (pantalla real, el móvil en el atril) y por eso las casillas siguen sin marcar. Padre: `docs/prd/0021-lectura-estable-de-acordes.md`. Archivo local (`README.md`).
+Estado a 2026-12-22: implementadas las ocho y fusionadas en `main` (2026-12-22). Quedan las validaciones que solo se pueden hacer a ojo (pantalla real, el móvil en el atril) y por eso las casillas siguen sin marcar. Padre: `docs/prd/0021-lectura-estable-de-acordes.md`. Archivo local (`README.md`).
 HITL = necesita que una persona lo juzgue; se implementa y queda **sin validar a ojo** hasta que lo vea.
 
 | # | Fase | Tipo | Bloqueada por | Historias | Estado |
