@@ -1,5 +1,6 @@
 """«strumming export» (PRD 0023): desde fuera, con un vídeo sintético."""
 import dataclasses
+import hashlib
 import json
 import os
 import shutil
@@ -99,3 +100,21 @@ def test_bad_options_end_with_code_2(song):
     with pytest.raises(SystemExit) as e:
         main(["export", str(song)])
     assert e.value.code == 2
+
+
+def test_the_metadata_says_what_the_export_really_used(song, tmp_path):
+    original = sidecar(song).read_bytes()
+    assert export(song, tmp_path / "a.mp4", "--end", "1", "--metadata") == 0
+    data = json.loads((tmp_path / "a.export.json").read_text())
+    assert data["git_dirty"] in (True, False) and data["commit"]
+    assert data["analysis_sha256"] == hashlib.sha256(original).hexdigest() and data["snap_chords"] is True
+    assert data["chords"] == [{"time": 0.0, "name": "C"}, {"time": 2.0, "name": "G"}]      # con el imán, el de 2,02 va al pulso
+    g = data["grid"]
+    assert (g["bpm"], g["beats_per_bar"], g["subdivisions"], g["song_start"]) == (120.0, 4, 2, 0.0)
+    beats = [t for j, t in enumerate(g["times"]) if (g["kmin"] + j) % g["subdivisions"] == 0]
+    assert any(abs(t - 2.0) < 1e-6 for t in beats) and g["times"] == sorted(g["times"])
+    QSettings().setValue("snap_chords", False)
+    assert export(song, tmp_path / "b.mp4", "--end", "1", "--metadata") == 0
+    data = json.loads((tmp_path / "b.export.json").read_text())
+    assert data["snap_chords"] is False and data["chords"][1]["time"] == 2.02
+    assert sidecar(song).read_bytes() == original

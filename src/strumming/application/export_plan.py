@@ -29,6 +29,14 @@ def click_events(a: Optional[Analysis], gt: GridTime, settings: Optional[clickmo
                                  t0=t0, t1=a.duration if t1 is None else t1)
 
 
+def trace(a: Analysis, gt: GridTime, snap_chords: bool) -> dict:
+    """Lo que la exportación usa de verdad de la canción, para auditarlo (se llama después de `open_in_memory`)."""
+    grid = None
+    if gt.ready:
+        grid = {**a.grid.to_dict(), "song_start": song_start(a), "kmin": int(gt.kmin), "bar_base": int(gt.bar_base), "times": [float(t) for t in gt.ktimes]}
+    return {"snap_chords": bool(snap_chords), "chords": [c.to_dict() for c in chordlib.sorted_chords(a.chords)], "grid": grid}
+
+
 def open_in_memory(a: Analysis, snap_chords: bool) -> GridTime:
     """Lo que la app hace al abrir una canción y afecta a lo que se ve (pegar al pulso los cambios casi en él), sin guardar nada."""
     gt = GridTime(a.strums, a.grid, a.duration)
