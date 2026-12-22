@@ -1,6 +1,6 @@
 # PRD: Lectura estable de los acordes sobre el vídeo
 
-Estado: **listo para implementar** (2026-12-22), sin nada implementado. Sale de la auditoría `instructions/Strumming_auditoria_para_agente.md` y de una sesión de preguntas con la persona que usa la app. Fases: `docs/issues/0021-lectura-estable-de-acordes.md`. Decisión de guardado: `docs/adr/0006-superposicion-por-cancion-como-diferencias.md`. Vocabulario: `CONTEXT.md`. El defecto del desfase audio-vídeo va aparte: `docs/issues/0022-signo-del-desfase-audio-video.md`.
+Estado: **implementado** en la rama `lectura-estable-acordes` (2026-12-22), sin fusionar y sin validar a ojo. Sale de la auditoría `instructions/Strumming_auditoria_para_agente.md` y de una sesión de preguntas con la persona que usa la app. Fases: `docs/issues/0021-lectura-estable-de-acordes.md`. Decisión de guardado: `docs/adr/0006-superposicion-por-cancion-como-diferencias.md`. Vocabulario: `CONTEXT.md`. El defecto del desfase audio-vídeo va aparte: `docs/issues/0022-signo-del-desfase-audio-video.md`.
 
 ## Problem Statement
 
@@ -113,3 +113,11 @@ Flechas de dirección de rasgueo (habrá que distinguirlas de la flecha de acord
 - **Las marcas de esta canción:** la auditoría las ve desplazadas. La app no lo corrige: se hace a mano con «Imán» apagado y arrastrando. Recomendación de la auditoría para marcar: el primer rasgueo audible del acorde nuevo. La fila muestra lo marcado, no lo que suena.
 - Cambia la historia 11 del PRD 0019 (la fila ya no sustituye a la primera línea) y el reparto de etiquetas de su plantilla única. Compatible con los ADR 0002 (las marcas son segundos del vídeo y no se tocan) y 0003.
 - Trabajo futuro: destello en segundos de reproducción; extender la colocación por canción a otros elementos.
+
+### Decisiones tomadas al implementar
+
+- Un elemento apagado conserva su hueco: un siguiente apagado puede seguir empujando el grupo desde un borde.
+- Hasta 40 ms antes del primer pulso, la fila del compás que acaba no resalta ningún nombre: el acorde que entra ya cuenta como del compás siguiente.
+- Una plantilla antigua con `{current}` y `{next}` en la misma línea no se puede separar sola: el actual queda como `{current}` (más `[ {grade}]` si usaba el grado) y la original se conserva y se enseña.
+- Los avisos de la exportación se calculan con la canción entera, también al exportar un fragmento.
+
