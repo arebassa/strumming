@@ -1,4 +1,4 @@
-"""Teclas de edición con el cursor en un campo de texto: son del texto, no de los atajos de la ventana.
+r"""Teclas de edición con el cursor en un campo de texto: son del texto, no de los atajos de la ventana.
 
 Al pulsar un atajo, Qt pregunta antes al campo con el foco (evento `ShortcutOverride`) y, si lo acepta, la tecla es suya. Los campos de
 Qt solo la aceptan con ⇧+flecha si el modificador es *exactamente* «Mayús», y en el Mac las flechas llegan además con la bandera
