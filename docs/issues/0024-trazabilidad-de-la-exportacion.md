@@ -1,6 +1,6 @@
 # Fase única — trazabilidad de la exportación (`.export.json`)
 
-Estado a 2026-12-22: implementada en la rama `metadatos-trazabilidad`, sin fusionar. Tipo: **AFK**. Amplía el PRD 0023. Archivo local (`README.md`).
+Estado a 2026-12-22: implementada, validada por el auditor y fusionada en `main`. Tipo: **AFK**. Amplía el PRD 0023. Archivo local (`README.md`).
 
 ## Qué
 
