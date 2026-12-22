@@ -156,6 +156,14 @@ def effective(song: Optional[ClickSettings], global_: Optional[ClickSettings], b
     return base.fitted(beats, subs)
 
 
+def settings_for(beats: int, subs: int, own: Optional[ClickSettings], default: Optional[ClickSettings]) -> ClickSettings:
+    """Los ajustes que suenan en una canción con esa cuadrícula: los suyos o, si no tiene, la preferencia global."""
+    base = own or default
+    if base is not None and (base.beats, base.subs) == (beats, subs) and len(base.cells) == base.per_bar:
+        return base
+    return effective(own, default, beats, subs)
+
+
 def click_events(ktimes, kmin: int, settings: ClickSettings, *, anchored: bool = False, song_start: float = 0.0,
                  t0: float = 0.0, t1: float = float("inf")) -> list[tuple[float, str, int]]:
     """Disparos (instante del vídeo original, sonido, volumen) de los huecos que suenan.

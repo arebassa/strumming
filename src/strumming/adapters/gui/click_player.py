@@ -39,10 +39,7 @@ class ClickPlayer(QObject):
         g = a.grid if a else None
         if not g:
             return None
-        base = a.click or self.global_settings
-        if base is not None and (base.beats, base.subs) == (g.beats_per_bar, g.subdivisions) and len(base.cells) == base.per_bar:
-            return base
-        return clickmod.effective(a.click, self.global_settings, g.beats_per_bar, g.subdivisions)
+        return clickmod.settings_for(g.beats_per_bar, g.subdivisions, a.click, self.global_settings)
 
     def play(self, sound: str, volume: int) -> None:
         if sound == clickmod.SILENCE or volume <= 0:

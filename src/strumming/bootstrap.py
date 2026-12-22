@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from .adapters.git_info import commit_id  # noqa: F401  (lo usan las entradas)
 from .adapters.demucs_stems import DemucsStems
 from .adapters.ffmpeg import FFmpeg
 from .adapters.ffmpeg_atempo import FFmpegAtempo

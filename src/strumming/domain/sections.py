@@ -124,6 +124,12 @@ def section_at_time(sections: list[Section], t: float) -> Optional[Section]:
     return next((s for s in ordered(sections) if s.timed and s.start <= t < s.end), None)
 
 
+def name_at(sections: list[Section], bar: Optional[int], t: float) -> Optional[str]:
+    """Nombre de la sección del instante t (compás `bar`); una en segundos es más concreta que los compases que la rodean."""
+    s = section_at_time(sections, t) or section_at(sections, bar)
+    return s.name if s else None
+
+
 def next_start(sections: list[Section], t: float, start_of: Callable[[Section], float], eps: float = 0.05) -> Optional[Section]:
     """Primera sección que empieza después de t."""
     for s in in_order(sections, start_of):

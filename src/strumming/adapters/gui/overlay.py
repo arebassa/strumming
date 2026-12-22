@@ -381,6 +381,20 @@ def paint_speed_overlay(p: QPainter, video: QRectF, cfg: OverlayConfig, info: Op
 from ...domain.grid import BeatPosition  # noqa: E402
 
 
+def next_flags(cfg, nxt) -> dict:
+    """La casilla «Acorde siguiente» de exportar manda en el siguiente y en sus pulsos; si no se ha cambiado, cada uno como está en los ajustes."""
+    if nxt is None or nxt == (cfg.chord_next or cfg.chord_beats):
+        return {}
+    return {"chord_next": nxt, "chord_beats": nxt}
+
+
+def export_config(cfg: "OverlayConfig", *, metro: bool, chords: bool, nxt=None, speed_label=None, section=None) -> "OverlayConfig":
+    """La configuración con la que se exporta: la de pantalla con las casillas del diálogo (None = como esté)."""
+    return replace(cfg, enabled=metro, chord_enabled=chords, **next_flags(cfg, nxt),
+                   speed_enabled=cfg.speed_enabled if speed_label is None else speed_label,
+                   show_section=cfg.show_section if section is None else section)
+
+
 def other_boxes(cfg: OverlayConfig, width: float, height: float, analysis) -> dict:
     """El sitio que pueden llegar a ocupar el metrónomo, la velocidad y la sección, para avisar de solapes: {nombre: Rect}."""
     from ...domain.overlay_layout import Rect
