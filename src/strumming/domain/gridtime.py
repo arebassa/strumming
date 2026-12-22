@@ -90,6 +90,20 @@ class GridTime:
         bt = self.beat_times()
         return chordlib.snap_time(t, 0, bt) if bt is not None and len(bt) else t
 
+    def bar_times(self, t: float) -> Optional[tuple[list[float], list[tuple]]]:
+        """Del compás en el que está t: (instante de cada pulso y el del final; por pulso, dónde caen sus subdivisiones, 0 … 1). None si no se sabe."""
+        pos = self.position_at(t)
+        if self.bar_extent(t, pos) is None:
+            return None
+        subs = self.grid.subdivisions
+        spb = self.grid.beats_per_bar * subs
+        j = (pos.k // spb) * spb - self.kmin
+        kt = self.ktimes
+        times = [float(kt[j + b * subs]) for b in range(self.grid.beats_per_bar + 1)]
+        ticks = [tuple((float(kt[j + b * subs + q]) - times[b]) / (times[b + 1] - times[b]) for q in range(1, subs))
+                 for b in range(self.grid.beats_per_bar)]
+        return times, ticks
+
     def bar_extent(self, t: float, pos: Optional[BeatPosition] = None) -> Optional[tuple[float, float]]:
         """(inicio, fin) en segundos del compás en el que está t; None si no se sabe (sin cuadrícula, antes del compás 1 o fuera)."""
         pos = pos or self.position_at(t)

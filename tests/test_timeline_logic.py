@@ -53,8 +53,8 @@ def test_chord_info_reads_current_next_and_bar_chords():
     i = chord_info(a, gt, 2.5)
     assert i.label == "G" and i.next_label == "C" and i.next_in == "1 pulso"
     i = chord_info(a, gt, 3.2)
-    assert i.label == "C" and i.next_label == "Am" and [b[0] for b in i.bar] == ["G", "C"]
-    assert [b[3] for b in i.bar] == ["past", "now"] and 0 < i.bar_progress < 1 and i.bar_beats == 4
+    assert i.label == "C" and i.next_label == "Am" and [c.label for c in i.row.items] == ["G", "C"]
+    assert [c.active for c in i.row.items] == [False, True] and i.row.beats == 4 and i.next_beats and i.next_in.startswith(i.next_beats)
     assert song_start(a) == 2.0 and song_start(None) == 0.0
 
 

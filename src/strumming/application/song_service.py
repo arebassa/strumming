@@ -39,6 +39,7 @@ class SongService:
             new.sections = list(old.sections)
             new.lyrics = old.lyrics
             new.key = old.key
+            new.overlay = dict(old.overlay)
         if new.start is not None and new.grid is not None:
             new.grid.first_beat, new.grid.anchored = new.start, True
         self.repository.save(new, video)

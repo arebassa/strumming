@@ -1,6 +1,7 @@
 """El grado en el cuadro de acordes de la superposición (PRD 0019, fase 3): lo que la ventana le dice al cuadro con la tonalidad fijada, y que la
 pantalla y el vídeo exportado lo dibujan igual."""
 import os
+from dataclasses import replace
 
 import pytest
 
@@ -59,7 +60,7 @@ def test_the_chord_info_carries_the_degrees_of_the_current_next_and_bar_chords(t
     info = w._chord_info(3.5)                                         # compás 2: suenan G y luego Am; después viene F
     assert info.label == "Am" and info.degree == "vi"
     assert info.next_label == "F" and info.next_degree == "IV"
-    assert [lab for lab, *_ in info.bar] == ["G", "Am"] and info.bar_degrees == ["V", "vi"]
+    assert [c.label for c in info.row.items][-2:] == ["G", "Am"] and [c.degree for c in info.row.items][-2:] == ["V", "vi"]
 
 
 def test_a_chord_without_a_degree_has_none_and_the_others_keep_theirs(tmp_path):
@@ -78,7 +79,7 @@ def test_a_chord_without_a_degree_has_none_and_the_others_keep_theirs(tmp_path):
 def test_an_unnamed_or_unreadable_chord_in_the_bar_row_has_no_degree_and_the_others_do(tmp_path):
     w = _window(tmp_path, [Chord(0.1, "C"), Chord(2.2, "G"), Chord(3.1), Chord(4.6, "Hmm")], key=C_MAJOR)
     info = w._chord_info(3.6)                                          # compás 2: G y luego un tramo sin nombre
-    assert [lab for lab, *_ in info.bar] == ["G", "Acorde 3"] and info.bar_degrees == ["V", None]
+    assert [c.label for c in info.row.items][-2:] == ["G", "Acorde 3"] and [c.degree for c in info.row.items][-2:] == ["V", None]
     assert w._chord_info(5.0).label == "Hmm" and w._chord_info(5.0).degree is None
 
 
@@ -86,7 +87,7 @@ def test_with_no_key_and_nothing_to_propose_there_are_no_degrees_and_the_rest_of
     w = _window(tmp_path, [Chord(0.1, "Am"), Chord(2.2, "Am"), Chord(3.1, "Am"), Chord(4.6, "Am")])         # un solo acorde distinto: no hay propuesta
     info = w._chord_info(3.5)
     assert info.label == "Am" and info.degree is None and info.next_label == "Am" and info.next_degree is None
-    assert info.bar_degrees == [None, None] and len(info.bar) == 2
+    assert info.row.items and all(c.degree is None for c in info.row.items)
 
 
 def test_the_degrees_follow_the_key(tmp_path):
@@ -117,7 +118,7 @@ def test_without_a_fixed_key_the_degrees_are_those_of_the_proposal(tmp_path):
     w = _window(tmp_path, song())
     assert w.analysis.key is None
     info = w._chord_info(2.5)                                          # compás 2: suena F y luego G; después, Do
-    assert info.degree == "IV" and info.next_degree == "V" and info.bar_degrees == ["IV", "V"]
+    assert info.degree == "IV" and info.next_degree == "V" and [c.degree for c in info.row.items][-2:] == ["IV", "V"]
 
 
 def test_the_degrees_follow_the_chords_while_the_key_is_not_fixed(tmp_path):
@@ -188,11 +189,16 @@ def _frame(cfg, info):
     return render_overlay_frame((640, 360), cfg, pos, 4, 2, info)
 
 
+def _alone(info):
+    """El acorde sin nada más de la canción: el sitio reservado sale solo de él, como en el de referencia."""
+    return replace(info, song=None, row=None, next_label=None, next_degree=None, next_in=None, next_beats=None)
+
+
 def test_the_exported_frame_writes_the_degree_where_the_template_says(tmp_path):
     w = _window(tmp_path, chords(), key=C_MAJOR)
     info = w._overlay_state(3.5)[1]                                    # el estado que usa la exportación para cada fotograma
     assert info.degree == "vi"
-    grade_only = _frame(OverlayConfig(chord_template="{grade}", chord_flash=False), info)
+    grade_only = _frame(OverlayConfig(chord_template="{grade}", chord_flash=False), _alone(info))
     stand_in = _frame(OverlayConfig(chord_flash=False), ChordInfo(label="vi", since=info.since))      # lo mismo que un acorde que se llamase «vi»
     assert grade_only is not None and grade_only == stand_in
     name_only = _frame(OverlayConfig(chord_flash=False), info)
@@ -210,7 +216,7 @@ def test_the_exported_frame_does_not_change_with_a_key_unless_the_template_uses_
 
 
 def test_the_exported_frame_of_an_unnamed_chord_with_only_the_grade_writes_its_name(tmp_path):
-    info = _window(tmp_path, chords(), key=C_MAJOR)._overlay_state(6.5)[1]       # «Acorde 5»: no tiene grado
+    info = replace(_window(tmp_path, chords(), key=C_MAJOR)._overlay_state(6.5)[1], song=None, row=None)       # «Acorde 5»: no tiene grado
     assert info.degree is None
     only_grade = _frame(OverlayConfig(chord_template="{grade}", chord_flash=False), info)
     assert only_grade == _frame(OverlayConfig(chord_flash=False), info)                  # se escribe el nombre, no queda vacío
@@ -218,12 +224,10 @@ def test_the_exported_frame_of_an_unnamed_chord_with_only_the_grade_writes_its_n
 
 def test_the_exported_frame_leaves_out_the_parts_between_brackets_that_have_no_value(tmp_path):
     w = _window(tmp_path, song())
-    cfg = OverlayConfig(chord_template="{current}[->{next}][ // {grade}]", chord_flash=False)
-    middle = w._overlay_state(2.5)[1]                                              # F, con G detrás
-    assert (middle.label, middle.next_label, middle.degree) == ("F", "G", "IV")
-    assert _frame(cfg, middle) == _frame(OverlayConfig(chord_flash=False), ChordInfo(label="F->G // IV", since=middle.since))
-    last = w._overlay_state(5.0)[1]                                                # el último: tiene grado y no tiene siguiente
-    assert (last.label, last.next_label, last.degree) == ("C", None, "I")
-    assert _frame(cfg, last) == _frame(OverlayConfig(chord_flash=False), ChordInfo(label="C // I", since=last.since))      # sin «->» colgando
-    old = OverlayConfig(chord_template="{current}->{next} // {grade}", chord_flash=False)
-    assert _frame(old, last) == _frame(OverlayConfig(chord_flash=False), ChordInfo(label="C-> // I", since=last.since))     # sin corchetes, como antes
+    cfg = OverlayConfig(chord_template="{current}[ // {grade}]", chord_flash=False)
+    middle = _alone(w._overlay_state(2.5)[1])
+    assert (middle.label, middle.degree) == ("F", "IV")
+    plain = OverlayConfig(chord_template="{current} // {grade}", chord_flash=False)
+    assert _frame(cfg, middle) == _frame(plain, middle)                                  # con valor, como si no hubiera corchetes
+    no_degree = replace(middle, degree=None)
+    assert _frame(cfg, no_degree) == _frame(OverlayConfig(chord_flash=False), no_degree)      # sin grado no queda «//» colgando

@@ -14,6 +14,13 @@ from .exporter import ExportDialog, ExportWorker, PiecesExportWorker
 from .overlay import SpeedInfo
 
 
+def next_flags(cfg, nxt) -> dict:
+    """La casilla «Acorde siguiente» de exportar manda en el siguiente y en sus pulsos; si no se ha cambiado, cada uno como está en los ajustes."""
+    if nxt is None or nxt == (cfg.chord_next or cfg.chord_beats):
+        return {}
+    return {"chord_next": nxt, "chord_beats": nxt}
+
+
 class ExportController:
     """Se apoya en la ventana (`win`) para el vídeo, el análisis, los ajustes y el estado «ocupado»."""
 
@@ -35,6 +42,7 @@ class ExportController:
                            stems_summary=sel[1] if sel else None, ramp_plan=self.win.practice_panel.plan(),
                            sections=self._section_choices(), edit_plan=lambda: self.win.set_workmode("practica"),
                            overlay_settings=lambda: (self.win.open_overlay_settings_modal(), dlg.sync_overlay(self.win.overlay_cfg)),
+                           overlay_warnings=self.win.overlay_warnings,
                            zoom=self.win.vv.zoom)
         if dlg.exec() != QDialog.Accepted:
             return
@@ -82,7 +90,7 @@ class ExportController:
         """Calcula la capa de cada fotograma en el hilo principal y lanza la exportación en segundo plano."""
         info = bootstrap.services().probe.info(self.win.video)
         times = frame_times(info, speed, start, end)
-        cfg = dataclasses.replace(self.win.overlay_cfg, enabled=metro, chord_enabled=chords, chord_next=nxt if nxt is not None else self.win.overlay_cfg.chord_next,
+        cfg = dataclasses.replace(self.win.overlay_cfg, enabled=metro, chord_enabled=chords, **next_flags(self.win.overlay_cfg, nxt),
                                   speed_enabled=self.win.overlay_cfg.speed_enabled if speed_label is None else speed_label,
                                   show_section=self.win.overlay_cfg.show_section if show_section is None else show_section)
         states = [self.win._overlay_state(t) for t in times]
@@ -103,8 +111,7 @@ class ExportController:
         subida (con sus vueltas). La capa de cada parte se calcula aquí (hilo principal) y el resto, en segundo plano."""
         w = self.win
         info = bootstrap.services().probe.info(w.video)
-        cfg = dataclasses.replace(w.overlay_cfg, enabled=metro, chord_enabled=chords,
-                                  chord_next=nxt if nxt is not None else w.overlay_cfg.chord_next,
+        cfg = dataclasses.replace(w.overlay_cfg, enabled=metro, chord_enabled=chords, **next_flags(w.overlay_cfg, nxt),
                                   speed_enabled=True if plan else (w.overlay_cfg.speed_enabled if speed_label is None else speed_label),
                                   show_section=w.overlay_cfg.show_section if show_section is None else show_section)
         speeds = plan.steps() if plan else [int(round(speed * 100))]
