@@ -4,7 +4,11 @@ Al pulsar un atajo, Qt pregunta antes al campo con el foco (evento `ShortcutOver
 Qt solo la aceptan con ⇧+flecha si el modificador es *exactamente* «Mayús», y en el Mac las flechas llegan además con la bandera
 «teclado numérico»: ⇧← y ⇧→ no se aceptaban, se los llevaban «Retroceder 5 s» y «Avanzar 5 s» y no se podía seleccionar con el teclado
 (en la Letra, encima, el vídeo se movía). Aquí se aceptan las teclas de moverse y borrar, con o sin ⇧ o ⌥ y con o sin esa bandera,
-cuando las recibe un campo de texto. ⌘ y ⌃ los sigue resolviendo el propio campo (⌘C, ⌘←, ⌘Z…) y el resto de los atajos, como siempre."""
+cuando las recibe un campo de texto. ⌘ y ⌃ los sigue resolviendo el propio campo (⌘C, ⌘←, ⌘Z…) y el resto de los atajos, como siempre.
+
+Lo mismo con los caracteres que se escriben con ⌥: en el teclado español `[` `]` `{` `}` `@` `#` `\` `|` llevan ⌥ y Qt solo deja a un campo
+quedarse la tecla si va sola o con ⇧; con ⌥ se la llevaba el atajo de la ventana (`[` y `]` son «Sección anterior» y «Sección siguiente») y
+no se podía escribir un corchete en la Letra."""
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QObject, Qt
@@ -26,11 +30,17 @@ def is_edit_key(ev) -> bool:
     return ev.key() in EDIT_KEYS and not (ev.modifiers() & COMMAND)
 
 
+def is_typed_char(ev) -> bool:
+    """¿Es un carácter que se escribe (con ⇧ o ⌥), no un atajo con ⌘ o ⌃ ni una tecla de moverse o de función?"""
+    text = ev.text()
+    return bool(text) and text.isprintable() and not (ev.modifiers() & COMMAND)
+
+
 class _TextKeys(QObject):
-    """Filtro de la aplicación: acepta el `ShortcutOverride` de esas teclas cuando el receptor es un campo de texto."""
+    """Filtro de la aplicación: acepta el `ShortcutOverride` de esas teclas y de los caracteres que se escriben, cuando el receptor es un campo de texto."""
 
     def eventFilter(self, obj, ev):
-        if ev.type() == QEvent.ShortcutOverride and isinstance(obj, TEXT_FIELDS) and is_edit_key(ev):
+        if ev.type() == QEvent.ShortcutOverride and isinstance(obj, TEXT_FIELDS) and (is_edit_key(ev) or is_typed_char(ev)):
             ev.accept()
         return False
 
