@@ -8,7 +8,7 @@ from ...domain.chord_reading import ChordInfo  # noqa: F401  (se reexporta: ante
 from ...domain.chord_template import DEFAULT as DEFAULT_TEMPLATE, render, render_one, unknown_tags, unpaired_brackets
 from ...domain.video_zoom import WHOLE, Zoom, rubber_rect
 from PySide6.QtCore import QPointF, QRectF, QSettings, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QCursor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen, QTransform
+from PySide6.QtGui import QColor, QCursor, QFont, QFontMetricsF, QGuiApplication, QPainter, QPainterPath, QPen, QTransform
 from PySide6.QtMultimediaWidgets import QGraphicsVideoItem
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QColorDialog, QDialog, QFormLayout, QGraphicsItem, QGraphicsRectItem, QGraphicsScene,
                                QComboBox, QGraphicsView, QGridLayout, QHBoxLayout, QLabel, QPushButton, QPlainTextEdit, QSizePolicy, QSlider,
@@ -464,6 +464,8 @@ class VideoView(QGraphicsView):
     pickingChanged = Signal(bool)    # la lupa (esperar un arrastre para elegir la zona) se ha armado o desarmado
     GRAB = 10                        # px de margen alrededor del recuadro para cogerlo
     WHEEL_STEP = 0.1                 # una muesca de la rueda mueve la zona del zoom este tanto de lo que se ve
+    PAN_START = 4                    # px que hay que mover el ratón para que pulsar sobre el vídeo ampliado deje de ser un clic y mueva la zona
+    drag_moves_zone = True           # ¿mueve la zona un arrastre a secas? (la ventana lo apaga en «Marcar acordes»: ahí pulsar marca un acorde al instante y la zona se mueve con ⌥)
 
     def __init__(self, cfg: OverlayConfig, parent=None):
         super().__init__(parent)
@@ -479,6 +481,8 @@ class VideoView(QGraphicsView):
         self._zoom: Zoom = WHOLE      # la zona del vídeo que se ve (el vídeo entero, si no hay zoom)
         self._pick: Optional[list] = None   # [punto pulsado, punto actual] (viewport) mientras se elige una zona (con Mayús o con la lupa)
         self._picking = False         # lupa armada: el siguiente arrastre (sin Mayús) elige la zona
+        self._pan: Optional[tuple] = None   # (punto pulsado, zona entonces) mientras se puede estar moviendo la zona arrastrando (un clic, hasta que el ratón se mueve)
+        self._pan_moved = False
         self.ghost_allowed = lambda key: True      # ¿tiene sentido enseñar el ejemplo tenue de este elemento? (lo decide la ventana)
         self.setScene(QGraphicsScene(self))
         self.video_item = QGraphicsVideoItem()
@@ -556,7 +560,49 @@ class VideoView(QGraphicsView):
             return
         self._picking = on
         self.viewport().setCursor(Qt.CrossCursor if on else Qt.ArrowCursor)
+        self._refresh_cursor()
         self.pickingChanged.emit(on)
+
+    @property
+    def _zoomed(self) -> bool:
+        return self.has_picture and not self._zoom.is_whole
+
+    def _alt_moves(self, mods) -> bool:
+        """⌥ + arrastrar mueve la zona en cualquier modo; solo cuando hay zoom (sin él no hay nada que mover y ⌥ no cambia nada)."""
+        return self._zoomed and bool(mods & Qt.AltModifier)
+
+    def _moves_zone(self, mods) -> bool:
+        """¿Un arrastre con estos modificadores mueve la zona? Con zoom: a secas, si la ventana lo permite en este modo, y con ⌥ siempre."""
+        return self._zoomed and (self.drag_moves_zone or bool(mods & Qt.AltModifier))
+
+    def _cursor_at(self, pt: QPointF, mods):
+        """La mano abierta dice «aquí se puede coger algo»: un recuadro de la superposición o, con zoom, la propia imagen."""
+        if self._picking:
+            return Qt.CrossCursor
+        return Qt.OpenHandCursor if self._grab_at(pt) is not None or self._moves_zone(mods) else Qt.ArrowCursor
+
+    def _refresh_cursor(self) -> None:
+        """Pone el cursor que toca cuando cambia el zoom o la lupa aunque el ratón no se mueva (solo si está encima y no hay un arrastre en curso)."""
+        if self._pan is None and self._drag is None and self._pick is None and self.viewport().underMouse():
+            pt = QPointF(self.viewport().mapFromGlobal(QCursor.pos()))
+            self.viewport().setCursor(self._cursor_at(pt, QGuiApplication.keyboardModifiers()))
+
+    def _pan_to(self, pt: QPointF) -> None:
+        """La imagen sigue al ratón: la zona se mueve lo contrario de lo que se ha movido el ratón desde que se pulsó (siempre medido desde ahí:
+        pasarse del borde y volver deja la imagen donde el ratón la dejó)."""
+        origin, start = self._pan
+        if self._zoom.f != start.f:                                    # cambió el aumento a mitad de arrastre (con una tecla): se deja de arrastrar
+            self._pan = None
+            return
+        d = pt - origin
+        if not self._pan_moved:
+            if d.manhattanLength() < self.PAN_START:                   # un clic con algún temblor no es un arrastre
+                return
+            self._pan_moved = True
+            self.viewport().setCursor(Qt.ClosedHandCursor)
+        v = self.video_rect()
+        if v.width() > 0 and v.height() > 0:
+            self.set_zoom(start.pan(-d.x() / v.width() * start.f, -d.y() / v.height() * start.f))     # d son fracciones de lo que se ve; la zona, del vídeo entero
 
     def _bar_pick(self, on: bool) -> None:
         self.set_picking(on)
@@ -596,6 +642,7 @@ class VideoView(QGraphicsView):
             t.translate(-z.x * size.width(), -z.y * size.height())
             self.video_item.setTransform(t)
         self.viewport().update()
+        self._refresh_cursor()
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -651,10 +698,15 @@ class VideoView(QGraphicsView):
             self._pick[1] = QPointF(pt)
             self.viewport().update(); e.accept()
             return
+        if self._pan is not None and not e.buttons() & Qt.LeftButton:
+            self._pan = None                               # se perdió el soltar (otra aplicación, un diálogo…): ya no se arrastra
+        if self._pan is not None:                          # moviendo la zona: la imagen sigue al ratón
+            self._pan_to(pt); e.accept()
+            return
         if self._drag is not None:
             self._drag_to(pt); e.accept()
             return
-        self.viewport().setCursor(Qt.CrossCursor if self._picking else Qt.OpenHandCursor if self._grab_at(pt) else Qt.ArrowCursor)
+        self.viewport().setCursor(self._cursor_at(pt, e.modifiers()))
         super().mouseMoveEvent(e)
         if self.cfg.toolbar == "hover" and not self.scene().sceneRect().isEmpty():
             self._place_bar(); self.bar.show(); self.bar.raise_()
@@ -674,7 +726,8 @@ class VideoView(QGraphicsView):
                 self.bar.hide()
 
     def mouseDoubleClickEvent(self, e):
-        if e.button() == Qt.LeftButton and not e.modifiers() & Qt.ShiftModifier and self._grab_at(e.position()) is None:
+        if (e.button() == Qt.LeftButton and not e.modifiers() & Qt.ShiftModifier and not self._alt_moves(e.modifiers())
+                and self._grab_at(e.position()) is None):
             self.doubleClicked.emit()
         e.accept()
 
@@ -695,7 +748,15 @@ class VideoView(QGraphicsView):
             self._pick = [QPointF(e.position()), QPointF(e.position())]       # Mayús + arrastrar (o con la lupa armada): elegir la zona del zoom (gana al recuadro)
             self.viewport().update(); e.accept()
             return
-        which = self._grab_at(e.position()) if e.button() == Qt.LeftButton else None
+        left = e.button() == Qt.LeftButton
+        alt = left and self._alt_moves(e.modifiers())                          # ⌥ + arrastrar mueve la zona (gana al recuadro, como Mayús), no es un clic
+        which = self._grab_at(e.position()) if left and not alt else None
+        if which is None and left and self._moves_zone(e.modifiers()):        # arrastrar mueve la zona; sin moverse, esto sigue siendo un clic
+            self._pan = (QPointF(e.position()), self._zoom)
+            self._pan_moved = False
+            if alt:
+                e.accept()
+                return
         if which is not None:                              # coger el recuadro: no cuenta como clic sobre el vídeo
             b = self._boxes[which]
             self._drag = (which, e.position() - b.topLeft(), QPointF(e.position()))
@@ -711,6 +772,12 @@ class VideoView(QGraphicsView):
         if self._pick is not None and e.button() == Qt.LeftButton:
             self._pick[1] = QPointF(e.position())
             self._finish_pick(); e.accept()
+            return
+        if self._pan is not None and e.button() == Qt.LeftButton:
+            self._pan_to(e.position())
+            self._pan = None
+            self.viewport().setCursor(self._cursor_at(e.position(), e.modifiers()))
+            e.accept()
             return
         if self._drag is not None and e.button() == Qt.LeftButton:
             self._drag_to(e.position())

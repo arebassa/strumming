@@ -348,9 +348,9 @@ def test_the_rubber_band_keeps_the_pressed_point_as_a_corner_when_the_pointer_is
     QTest.mouseRelease(view.viewport(), Qt.LeftButton, Qt.ShiftModifier, pb)
 
 
-def hover(view, pt: QPoint) -> None:
+def hover(view, pt: QPoint, mods=Qt.NoModifier) -> None:
     """Un movimiento del ratón sin botones sobre el vídeo, entregado directamente (QTest.mouseMove depende de lo que hicieran las pruebas anteriores)."""
-    ev = QMouseEvent(QEvent.MouseMove, QPointF(pt), QPointF(view.viewport().mapToGlobal(pt)), Qt.NoButton, Qt.NoButton, Qt.NoModifier)
+    ev = QMouseEvent(QEvent.MouseMove, QPointF(pt), QPointF(view.viewport().mapToGlobal(pt)), Qt.NoButton, Qt.NoButton, mods)
     QApplication.sendEvent(view.viewport(), ev)
 
 
@@ -380,3 +380,170 @@ def test_escape_is_taken_only_when_there_is_something_to_cancel(view):
     assert esc() is True and view.pick_rect() is None                               # a medio arrastre
     QTest.mouseRelease(view.viewport(), Qt.LeftButton, Qt.ShiftModifier, inside(view, .6, .6))
     assert view.zoom == WHOLE
+
+
+# ───────────────────────────── arrastrar para mover la zona ─────────────────────────────
+PLAIN, ALT = Qt.NoModifier, Qt.AltModifier
+
+
+def test_dragging_the_video_moves_the_zone_and_the_picture_follows_the_mouse(view):
+    view.set_zoom(Zoom(.25, .25, .5))
+    drag(view, inside(view, .5, .5), inside(view, .7, .4), mods=PLAIN)                # un 20 % a la derecha y un 10 % arriba de lo que se ve
+    assert (view.zoom.x, view.zoom.y, view.zoom.f) == pytest.approx((.25 - .2 * .5, .25 + .1 * .5, .5), abs=.01)
+
+
+def test_dragging_shows_other_parts_of_the_video(view):
+    view.set_zoom(Zoom(0, 0, .5))
+    assert color_in(view, .5, .5) == RED
+    drag(view, inside(view, .75, .5), inside(view, .25, .5), mods=PLAIN)               # medio vídeo visto hacia la izquierda: la imagen va a la izquierda
+    img = shot(view)
+    assert view.zoom.x == pytest.approx(.25, abs=.01) and view.zoom.y == pytest.approx(0)
+    assert color_in(view, .1, .5, img) == RED and color_in(view, .9, .5, img) == GREEN
+
+
+def test_the_zone_never_leaves_the_video_when_dragging(view):
+    view.set_zoom(Zoom(.25, .25, .5))
+    drag(view, inside(view, .1, .1), inside(view, .9, .9), mods=PLAIN)                # la imagen va hacia abajo y a la derecha: la zona pide salirse por arriba y la izquierda
+    assert (view.zoom.x, view.zoom.y, view.zoom.f) == pytest.approx((0, 0, .5))
+    view.set_zoom(Zoom(.25, .25, .5))
+    drag(view, inside(view, .9, .9), inside(view, .1, .1), mods=PLAIN)                # y al revés: se queda en la esquina de abajo a la derecha
+    assert (view.zoom.x, view.zoom.y, view.zoom.f) == pytest.approx((.5, .5, .5))
+
+
+def test_the_picture_stays_under_the_pointer_when_it_comes_back_from_the_edge(view):
+    """Se mide desde donde se pulsó: pasarse del borde y volver deja la imagen donde el ratón la dejó, sin arrastrar el error de lo que no se pudo mover."""
+    view.set_zoom(Zoom(.25, .25, .5))
+    a = inside(view, .2, .5)
+    drag(view, a, inside(view, .9, .5), mods=PLAIN, release=False)
+    assert view.zoom.x == pytest.approx(0)                                             # tope del vídeo (+70 % de lo que se ve pedía salirse)
+    for fx in (.8, .6, .4):
+        QTest.mouseMove(view.viewport(), inside(view, fx, .5))
+    QTest.mouseRelease(view.viewport(), Qt.LeftButton, PLAIN, inside(view, .4, .5))
+    assert view.zoom.x == pytest.approx(.25 - .2 * .5, abs=.01)                        # +20 % desde donde se pulsó, no desde el tope
+
+
+def test_a_press_without_moving_is_still_a_click_and_does_not_move_the_zone(view):
+    clicks = []
+    view.clicked.connect(lambda: clicks.append(1))
+    view.set_zoom(Zoom(.25, .25, .5))
+    QTest.mouseClick(view.viewport(), Qt.LeftButton, PLAIN, inside(view, .5, .5))
+    drag(view, inside(view, .5, .5), inside(view, .503, .5), mods=PLAIN)               # un temblor de pocos píxeles
+    assert view.zoom == Zoom(.25, .25, .5) and clicks == [1, 1]
+
+
+def test_without_zoom_dragging_moves_nothing_and_even_alt_is_just_a_click(view):
+    clicks, seen = [], []
+    view.clicked.connect(lambda: clicks.append(1)); view.zoomChanged.connect(lambda: seen.append(1))
+    drag(view, inside(view, .7, .5), inside(view, .3, .5), mods=PLAIN)
+    drag(view, inside(view, .7, .5), inside(view, .3, .5), mods=ALT)                   # ⌥ solo significa algo cuando hay una zona que mover
+    assert view.zoom == WHOLE and seen == [] and clicks == [1, 1]
+
+
+@pytest.mark.parametrize("plain_moves", [True, False], ids=["modo normal", "«Marcar acordes»"])
+def test_alt_drag_moves_the_zone_in_any_mode_and_is_never_a_click(view, plain_moves):
+    clicks = []
+    view.clicked.connect(lambda: clicks.append(1))
+    view.drag_moves_zone = plain_moves
+    view.set_zoom(Zoom(.25, .25, .5))
+    drag(view, inside(view, .5, .5), inside(view, .7, .5), mods=ALT)
+    assert view.zoom.x == pytest.approx(.15, abs=.01)
+    QTest.mouseClick(view.viewport(), Qt.LeftButton, ALT, inside(view, .5, .5))        # ⌥ + clic sin arrastrar: ni mueve ni cuenta como clic
+    assert view.zoom.x == pytest.approx(.15, abs=.01) and clicks == []
+
+
+def test_when_a_plain_drag_does_not_move_the_zone_the_press_is_a_click_and_the_zone_stays(view):
+    clicks = []
+    view.clicked.connect(lambda: clicks.append(1))
+    view.drag_moves_zone = False                                                       # lo que hace la ventana en «Marcar acordes»
+    view.set_zoom(Zoom(.25, .25, .5))
+    drag(view, inside(view, .5, .5), inside(view, .7, .5), mods=PLAIN)
+    assert view.zoom == Zoom(.25, .25, .5) and clicks == [1]                           # marca al pulsar, como siempre
+
+
+def test_a_box_of_the_overlay_is_dragged_without_alt_and_alt_moves_the_zone_instead(overlay_view):
+    v = overlay_view
+    v.set_zoom(Zoom(.25, .25, .5))
+    moved = []
+    v.overlayMoved.connect(lambda: moved.append(1))
+    start = v._boxes["metro"].center().toPoint()
+    drag(v, start, start - QPoint(80, 0), mods=ALT)
+    assert moved == [] and v.zoom.x > .25 and v.zoom.f == .5                           # con ⌥ la zona se mueve (la imagen va a la izquierda) y el recuadro no
+    v.set_zoom(Zoom(.25, .25, .5)); v.grab()
+    start = v._boxes["metro"].center().toPoint()
+    drag(v, start, start + QPoint(60, 40), mods=PLAIN)
+    assert moved == [1] and v.zoom == Zoom(.25, .25, .5)                               # sin ⌥ se coge el recuadro, como siempre
+    v.grab()
+    empty = QPoint(round(v.video_rect().left() + 12), round(v.video_rect().bottom() - 12))
+    assert v._grab_at(QPointF(empty)) is None
+    drag(v, empty, empty + QPoint(50, 0), mods=PLAIN)
+    assert moved == [1] and v.zoom.x < .25                                             # y en un hueco sin recuadros, arrastrar mueve la zona
+
+
+def test_with_the_magnifier_armed_a_plain_drag_picks_a_zone_instead_of_moving_it(view):
+    view.set_zoom(Zoom(.25, .25, .5))
+    view.set_picking(True)
+    drag(view, inside(view, .2, .2), inside(view, .6, .6), mods=PLAIN)
+    assert view.zoom.f == pytest.approx(.5 * .4, abs=.01) and not view.picking
+
+
+def test_shift_drag_still_picks_a_zone_and_does_not_move_it(view):
+    view.set_zoom(Zoom(.25, .25, .5))
+    drag(view, inside(view, .2, .2), inside(view, .6, .6), mods=Qt.ShiftModifier)
+    assert view.zoom.f == pytest.approx(.5 * .4, abs=.01)
+
+
+def test_a_double_click_works_as_before_with_zoom_but_not_with_alt(view):
+    dbl = []
+    view.doubleClicked.connect(lambda: dbl.append(1))
+    view.set_zoom(Zoom(.25, .25, .5))
+    QTest.mouseDClick(view.viewport(), Qt.LeftButton, PLAIN, inside(view, .5, .5))
+    assert dbl == [1]
+    QTest.mouseDClick(view.viewport(), Qt.LeftButton, ALT, inside(view, .5, .5))
+    assert dbl == [1] and view.zoom == Zoom(.25, .25, .5)
+
+
+def test_the_cursor_is_an_open_hand_over_a_zoomed_video_and_a_closed_one_while_dragging(view):
+    hover(view, inside(view, .5, .5))
+    assert view.viewport().cursor().shape() == Qt.ArrowCursor                         # sin zoom no hay nada que mover
+    view.set_zoom(Zoom(.25, .25, .5))
+    hover(view, inside(view, .5, .5))
+    assert view.viewport().cursor().shape() == Qt.OpenHandCursor
+    drag(view, inside(view, .5, .5), inside(view, .7, .5), mods=PLAIN, release=False)
+    assert view.viewport().cursor().shape() == Qt.ClosedHandCursor
+    QTest.mouseRelease(view.viewport(), Qt.LeftButton, PLAIN, inside(view, .7, .5))
+    assert view.viewport().cursor().shape() == Qt.OpenHandCursor
+    view.set_picking(True)
+    hover(view, inside(view, .5, .5))
+    assert view.viewport().cursor().shape() == Qt.CrossCursor                         # la lupa manda
+
+
+def test_when_a_plain_drag_does_not_move_the_zone_the_open_hand_shows_only_with_alt(view):
+    view.drag_moves_zone = False
+    view.set_zoom(Zoom(.25, .25, .5))
+    hover(view, inside(view, .5, .5))
+    assert view.viewport().cursor().shape() == Qt.ArrowCursor
+    hover(view, inside(view, .5, .5), mods=ALT)
+    assert view.viewport().cursor().shape() == Qt.OpenHandCursor
+    hover(view, inside(view, .5, .5))
+    assert view.viewport().cursor().shape() == Qt.ArrowCursor
+
+
+def test_a_lost_release_does_not_leave_the_zone_stuck_to_the_mouse(view):
+    view.set_zoom(Zoom(.25, .25, .5))
+    drag(view, inside(view, .5, .5), inside(view, .6, .5), mods=PLAIN, release=False)
+    x = view.zoom.x
+    assert x < .25
+    hover(view, inside(view, .9, .5))                                                  # el ratón se mueve sin botones: el soltar se perdió (otra app, un diálogo…)
+    hover(view, inside(view, .2, .5))
+    assert view.zoom.x == x
+    QTest.mouseRelease(view.viewport(), Qt.LeftButton, PLAIN, inside(view, .2, .5))
+
+
+def test_changing_the_magnification_in_the_middle_of_a_drag_stops_the_drag(view):
+    view.set_zoom(Zoom(.25, .25, .5))
+    drag(view, inside(view, .5, .5), inside(view, .6, .5), mods=PLAIN, release=False)
+    view.zoom_in()                                                                     # una tecla a mitad de arrastre
+    z = view.zoom
+    QTest.mouseMove(view.viewport(), inside(view, .8, .5))
+    QTest.mouseRelease(view.viewport(), Qt.LeftButton, PLAIN, inside(view, .8, .5))
+    assert view.zoom == z                                                              # la zona nueva ni se mueve ni vuelve al aumento de antes

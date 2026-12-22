@@ -471,6 +471,7 @@ class MainWindow(QMainWindow):
         for w, modes in self._panels.items():
             w.setVisible(key in modes)
         self.vv.bar.set_mark_visible(key == "rasgueos")             # «la canción empieza aquí» solo tiene sentido al ajustar la cuadrícula
+        self.vv.drag_moves_zone = key != "marcar"                   # en «Marcar acordes» pulsar marca un acorde al instante: ahí la zona del zoom se mueve con ⌥ + arrastrar
         self.btn_insert.setVisible(key == "nombrar")                 # en Marcar, el botón ● ya hace lo mismo
         if key == "letra" and hasattr(self, "lyrics"):
             self.lyrics.refresh()                                    # al entrar: secciones y acordes tal como están ahora

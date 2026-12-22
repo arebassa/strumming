@@ -81,8 +81,8 @@ def test_the_magnifier_arms_the_next_plain_drag_and_switches_itself_off(view):
     drag(view, inside(view, .1, .2), inside(view, .5, .6), mods=Qt.NoModifier)               # sin Mayús
     assert approx_zoom(view.zoom, .1, .2, .4)
     assert not view.picking and not b.isChecked() and view.viewport().cursor().shape() != Qt.CrossCursor and clicks == []
-    drag(view, inside(view, .1, .1), inside(view, .6, .6), mods=Qt.NoModifier)               # ya sin la lupa, un arrastre normal no elige nada
-    assert approx_zoom(view.zoom, .1, .2, .4)
+    drag(view, inside(view, .1, .1), inside(view, .6, .6), mods=Qt.NoModifier)               # ya sin la lupa, un arrastre normal no elige nada: mueve la zona, con el mismo aumento
+    assert abs(view.zoom.f - .4) < .012 and (view.zoom.x, view.zoom.y) == pytest.approx((0, 0))
 
 
 def test_with_the_magnifier_a_click_or_a_tiny_drag_keeps_it_armed_and_marks_nothing(view):

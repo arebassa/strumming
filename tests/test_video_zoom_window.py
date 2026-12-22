@@ -11,7 +11,7 @@ from strumming.domain.video_zoom import MAX_ZOOM, STEP, WHOLE, Zoom
 
 from test_menus_layout import all_actions, make_window, menus
 from test_text_keys import focus, lyrics
-from test_video_zoom_view import feed
+from test_video_zoom_view import drag, feed, inside
 
 ZONE = Zoom(0.25, 0.5, 0.25)
 
@@ -222,7 +222,9 @@ def test_the_shortcut_help_explains_the_mouse_gestures_of_the_video_zoom(win):
     rows = _rows(d)
     assert "Elegir la zona del zoom del vídeo" in rows and "Mover el zoom del vídeo" in rows
     assert "⇧" in rows["Elegir la zona del zoom del vídeo"] and "lupa" in rows["Elegir la zona del zoom del vídeo"]
-    assert "rueda" in rows["Mover el zoom del vídeo"] and "Zoom de la línea de tiempo" in rows             # el de la línea de tiempo sigue ahí
+    move = rows["Mover el zoom del vídeo"]
+    assert "arrastrar" in move and "⌥" in move and "Marcar acordes" in move and "rueda" in move            # arrastrar (con ⌥ en «Marcar acordes») o la rueda
+    assert "Zoom de la línea de tiempo" in rows                                                             # el de la línea de tiempo sigue ahí
     for q in ("zoom", "lupa"):
         d.search.setText(q)
         found = _rows(d)
@@ -237,3 +239,52 @@ def test_the_diagnostic_report_says_how_the_video_is_zoomed(win):
     win.vv.set_zoom(Zoom(.25, .5, .25))
     ui = diagnostics._ui(win)
     assert ui["vídeo"]["zoom"] == {"x": .25, "y": .5, "lado": .25, "aumento": 4.0, "lupa_armada": False}
+
+
+# ───────────────────────────── arrastrar para mover la zona ─────────────────────────────
+BIG = Zoom(.25, .25, .5)
+
+
+def test_the_view_is_told_in_which_modes_a_plain_drag_moves_the_zone(win):
+    for mode, expected in (("marcar", False), ("rasgueos", True), ("marcar", False), ("nombrar", True), ("ver", True), ("ralentizar", True)):
+        win.set_workmode(mode)
+        assert win.vv.drag_moves_zone is expected, mode
+
+
+def test_in_mark_chords_pressing_still_marks_at_once_and_only_alt_moves_the_zone(win):
+    feed(win.vv)
+    win.set_workmode("marcar")
+    win.vv.set_zoom(BIG)
+    marks = lambda: len(win.analysis.chords)
+    n = marks()
+    drag(win.vv, inside(win.vv, .5, .5), inside(win.vv, .7, .5), mods=Qt.NoModifier)
+    assert win.vv.zoom == BIG and marks() == n + 1                                  # pulsar marcó el acorde, al pulsar, y arrastrar no movió nada
+    win.orig_pos = lambda: 6.0                                                      # otro instante: si volviera a marcar, se vería
+    drag(win.vv, inside(win.vv, .5, .5), inside(win.vv, .7, .5), mods=Qt.AltModifier)
+    assert win.vv.zoom.x == pytest.approx(.15, abs=.01) and marks() == n + 1        # ⌥ + arrastrar mueve la zona y no marca
+    QTest.mouseClick(win.vv.viewport(), Qt.LeftButton, Qt.AltModifier, inside(win.vv, .5, .5))
+    assert marks() == n + 1                                                         # ni ⌥ + clic sin arrastrar
+    QTest.mouseClick(win.vv.viewport(), Qt.LeftButton, Qt.NoModifier, inside(win.vv, .5, .5))
+    assert marks() == n + 2                                                         # y pulsar a secas sigue marcando
+
+
+@pytest.mark.parametrize("mode", ["ver", "ralentizar", "rasgueos", "nombrar"])
+def test_in_the_other_modes_a_plain_drag_moves_the_zone_and_marks_nothing(win, mode):
+    feed(win.vv)
+    win.set_workmode(mode)
+    win.vv.set_zoom(BIG)
+    chords = [(c.time, c.name) for c in win.analysis.chords]
+    drag(win.vv, inside(win.vv, .5, .5), inside(win.vv, .7, .4), mods=Qt.NoModifier)
+    assert win.vv.zoom.x == pytest.approx(.15, abs=.01) and win.vv.zoom.y == pytest.approx(.30, abs=.01)
+    assert [(c.time, c.name) for c in win.analysis.chords] == chords
+    drag(win.vv, inside(win.vv, .5, .5), inside(win.vv, .6, .5), mods=Qt.AltModifier)           # ⌥ también vale
+    assert win.vv.zoom.x == pytest.approx(.10, abs=.01)
+
+
+def test_in_rasgueos_a_double_click_still_sets_the_start_of_the_song_with_zoom(win):
+    feed(win.vv)
+    win.set_workmode("rasgueos")
+    win.vv.set_zoom(BIG)
+    win.analysis.grid.anchored = False
+    QTest.mouseDClick(win.vv.viewport(), Qt.LeftButton, Qt.NoModifier, inside(win.vv, .5, .5))
+    assert win.analysis.grid.anchored and win.vv.zoom == BIG
