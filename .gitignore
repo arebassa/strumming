@@ -12,3 +12,5 @@ packaging/build/
 *.m4v
 *.strum.json
 *.strum.json.*
+# vídeos generados con «./strumming export» (pesados y personales)
+exports/

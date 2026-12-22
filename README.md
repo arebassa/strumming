@@ -16,6 +16,7 @@ venv/bin/pip install PySide6 opencv-python numpy scipy librosa soundfile pytest
 ./strumming gui "mi video.MOV"            # reproductor
 ./strumming analyze "mi video.MOV"        # crea «mi video.strum.json» e imprime el patrón
 ./strumming slow "mi video.MOV" 0.6       # vídeo al 60 % con el tono conservado (modo calidad)
+./strumming export "mi video.MOV" -o practica.mp4 --speed 0.6   # el vídeo con la superposición (más abajo)
 ./strumming clear-cache
 venv/bin/pytest
 ```
@@ -143,6 +144,33 @@ simplemente un hueco con otro sonido o más volumen; las subdivisiones están en
   siendo la «y» si pasas de corcheas a semicorcheas); lo nuevo toma los valores por defecto.
 - El volumen del clic **no depende del volumen general ni del silencio** del vídeo, y no suena antes del inicio de la canción.
 - El clic también se puede incluir en el vídeo exportado (ver más arriba).
+
+## Exportar desde la línea de comandos
+
+`./strumming export` genera el mismo vídeo que «Exportar» en la app, sin abrir ventanas ni preguntar nada: con tus ajustes y los de la canción, sin modificarlos. Usa el análisis guardado (no analiza).
+
+```bash
+./strumming export "cancion.MOV" -o practica-60.mp4 --speed 0.60                      # entera, al 60 %
+./strumming export "cancion.MOV" -o fragmento.mp4 --speed 0.60 --start 15 --end 22    # un fragmento
+./strumming export "cancion.MOV" -o prueba.mp4 --config prueba.json --metadata        # otra configuración, con metadatos
+```
+
+| Opción | Qué hace |
+|---|---|
+| `--output`, `-o` | el `.mp4` que se escribe (obligatorio) |
+| `--speed` | 0.1 a 4; el audio conserva el tono. Por defecto 1 |
+| `--start`, `--end` | tramo, en segundos del vídeo **original** |
+| `--analysis` | otro fichero de análisis (por defecto `<vídeo>.strum.json`) |
+| `--max-height`, `--quality max\|balanced\|fast` | por defecto, los que recuerda la app |
+| `--no-metronome`, `--no-chords`, `--no-next`, `--no-speed-label`, `--no-section` | apaga ese elemento solo en esta exportación |
+| `--click` | mezcla el clic del metrónomo |
+| `--config` | JSON con campos de la superposición que cambiar solo en esta exportación, p. ej. `{"chord_size": 130, "chord_bar": true}`. Vale un `.export.json` anterior |
+| `--metadata` | escribe `<salida>.export.json`: versión, commit, entradas, parámetros, configuración efectiva, fotogramas, duración, avisos y resultado (**incluye las rutas completas**) |
+| `--force` | sobrescribe la salida si existe |
+
+El progreso y los avisos van a la salida de error; al terminar bien, la ruta del vídeo sale por la salida estándar. **Códigos de salida:** 0 bien; 1 fallo (sin análisis, tramo vacío, configuración no válida, la salida ya existe…, con el motivo); 2 opciones mal escritas; 130 interrumpida. Un fallo no deja ningún vídeo a medias.
+
+Todavía no hace stems, subida progresiva, varias secciones en un vídeo ni zoom.
 
 ## Colocar el metrónomo y los acordes
 

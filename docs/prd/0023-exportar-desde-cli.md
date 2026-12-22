@@ -1,6 +1,6 @@
 # PRD 0023 — Exportar vídeos de práctica desde la línea de comandos
 
-Estado: **listo para implementar** (2026-12-22), sin nada implementado. Fases: `docs/issues/0023-exportar-desde-cli.md`. Depende del PRD 0021 (la superposición que se exporta).
+Estado: **implementado** en la rama `exportar-cli` (2026-12-22), sin fusionar. Fases: `docs/issues/0023-exportar-desde-cli.md`. Depende del PRD 0021 (la superposición que se exporta).
 
 ## Problem Statement
 
