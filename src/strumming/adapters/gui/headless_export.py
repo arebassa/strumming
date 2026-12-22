@@ -95,7 +95,7 @@ def run(args) -> int:
             raise ExportError("La salida no puede ser el vídeo ni el análisis de entrada.")
         if out.exists() and not args.force:
             raise ExportError(f"Ya existe {out} (usa --force para sobrescribirlo).")
-        record = {"result": "error", "error": None, "strumming": __version__, "commit": bootstrap.commit_id(), "video": str(video), "analysis": str(source),
+        record = {"result": "error", "error": None, "strumming": __version__, "commit": bootstrap.commit_id(), "git_dirty": bootstrap.is_dirty(), "video": str(video), "analysis": str(source),
                   "output": str(out), "warnings": []} if args.metadata else None
         try:
             raw = source.read_bytes()                  # una sola lectura: la huella es la de lo que se usa

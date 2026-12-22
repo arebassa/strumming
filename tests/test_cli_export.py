@@ -106,6 +106,7 @@ def test_the_metadata_says_what_the_export_really_used(song, tmp_path):
     original = sidecar(song).read_bytes()
     assert export(song, tmp_path / "a.mp4", "--end", "1", "--metadata") == 0
     data = json.loads((tmp_path / "a.export.json").read_text())
+    assert data["git_dirty"] in (True, False) and data["commit"]
     assert data["analysis_sha256"] == hashlib.sha256(original).hexdigest() and data["snap_chords"] is True
     assert data["chords"] == [{"time": 0.0, "name": "C"}, {"time": 2.0, "name": "G"}]      # con el imán, el de 2,02 va al pulso
     g = data["grid"]

@@ -165,7 +165,7 @@ simplemente un hueco con otro sonido o más volumen; las subdivisiones están en
 | `--no-metronome`, `--no-chords`, `--no-next`, `--no-speed-label`, `--no-section` | apaga ese elemento solo en esta exportación |
 | `--click` | mezcla el clic del metrónomo |
 | `--config` | JSON con campos de la superposición que cambiar solo en esta exportación, p. ej. `{"chord_size": 130, "chord_bar": true}`. Vale un `.export.json` anterior |
-| `--metadata` | escribe `<salida>.export.json`: versión, commit, entradas, parámetros, configuración efectiva, fotogramas, duración, avisos y resultado; además, lo que se usó de verdad: huella SHA-256 del análisis, imán, marcas de acordes tras ajustarlas y la cuadrícula con el instante de cada subdivisión (**incluye las rutas completas**) |
+| `--metadata` | escribe `<salida>.export.json`: versión, commit y si había cambios sin commitear (`git_dirty`; `null` si no se puede saber), entradas, parámetros, configuración efectiva, fotogramas, duración, avisos y resultado; además, lo que se usó de verdad: huella SHA-256 del análisis, imán, marcas de acordes tras ajustarlas y la cuadrícula con el instante de cada subdivisión (**incluye las rutas completas**) |
 | `--force` | sobrescribe la salida si existe |
 
 El progreso y los avisos van a la salida de error; al terminar bien, la ruta del vídeo sale por la salida estándar. **Códigos de salida:** 0 bien; 1 fallo (sin análisis, tramo vacío, configuración no válida, la salida ya existe…, con el motivo); 2 opciones mal escritas; 130 interrumpida. Un fallo no deja ningún vídeo a medias.

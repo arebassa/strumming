@@ -8,6 +8,7 @@ Un auditor tiene que poder saber qué usó de verdad el exportador, para disting
 
 | Campo | Qué es |
 |---|---|
+| `git_dirty` | si el código tenía cambios sin commitear, contando archivos nuevos no ignorados; `null` si no se puede saber. `commit` sigue igual |
 | `analysis_sha256` | huella del fichero de análisis tal como se leyó |
 | `snap_chords` | si el imán estaba activo |
 | `chords` | las marcas usadas, después de los ajustes en memoria (mismo formato que en el análisis) |
@@ -19,3 +20,4 @@ Un auditor tiene que poder saber qué usó de verdad el exportador, para disting
 - [x] Con el imán, `chords` lleva los instantes pegados al pulso; sin él, los originales.
 - [x] Los campos anteriores no cambian y `--config` sigue aceptando un `.export.json`.
 - [x] El proyecto no se modifica.
+- [x] `git_dirty` distingue limpio, modificado y desconocido.
