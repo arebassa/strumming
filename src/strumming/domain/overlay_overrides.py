@@ -5,7 +5,7 @@ from __future__ import annotations
 # Lo que puede ser propio de una canción, agrupado como se restablece en la interfaz. Cada campo es «elemento_atributo».
 BLOCKS = {
     "group": ("chord_x", "chord_y", "chord_anchor", "chord_next_side", "chord_beats_with"),
-    "row": ("chord_row_x", "chord_row_y", "chord_row_joined"),
+    "row": ("chord_row_x", "chord_row_y", "chord_row_joined", "chord_bars"),
     "sizes": ("chord_size", "chord_row_size", "chord_next_scale", "chord_beats_scale"),
 }
 PER_SONG = tuple(f for fields in BLOCKS.values() for f in fields)

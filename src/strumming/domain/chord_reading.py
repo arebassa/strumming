@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from . import chords as chordlib
+from . import playback_sequence as playback
 from .chord_row import Row, build_row
 from .gridtime import GridTime
 from .models import Analysis
@@ -33,6 +34,7 @@ class ChordInfo:
     next_beats: Optional[str] = None    # "2": los pulsos que faltan, solo el número
     row: Optional[Row] = None           # la fila del compás
     song: Optional[SongChords] = None   # lo de toda la canción, para reservar sitio
+    upcoming: tuple = ()                # las filas de los compases que vienen (None: ya no hay nada)
     degree: Optional[str] = None    # grado del acorde actual en la tonalidad ("vi"); None si no hay tonalidad o el acorde no tiene grado
     next_degree: Optional[str] = None
 
@@ -69,6 +71,24 @@ def bar_row(a: Analysis, gt: GridTime, t: float, segs, active: Optional[int], gr
     if bar is None:
         return None
     return build_row(segs, bar[0], a.grid.subdivisions, t, active, grade, tuple(bar[1]))
+
+
+def _rows(a: Analysis, gt: GridTime, t: float, segs, active: Optional[int], grade, sequence, at: int, count: int) -> list:
+    """La fila del compás que suena y las de los `count - 1` que vienen en la secuencia de reproducción."""
+    bars = {n: v for n, v in gt.bar_beats().items() if v[0][0] < a.duration - playback.MIN_PIECE_S} if a.grid else {}    # la cuadrícula sigue más allá del vídeo
+    wanted = playback.window(playback.pieces(sequence, bars), sequence.circular, at, t, count)
+    out = []
+    for i, piece in enumerate(wanted):
+        if piece is None:
+            out.append(None)
+            continue
+        times, ticks = gt.bar_times(piece.start + 1e-4) or (None, None)
+        if times is None:
+            out.append(None)
+            continue
+        out.append(build_row(segs, times, a.grid.subdivisions, t if i == 0 else piece.start, active if i == 0 else None, grade,
+                             tuple(ticks), heard=(piece.start, piece.end), keep_empty=count > 1))
+    return out
 
 
 _SONG_CACHE: dict = {}
@@ -119,8 +139,8 @@ def song_chords(a: Analysis, gt: GridTime) -> SongChords:
     return out
 
 
-def chord_info(a: Optional[Analysis], gt: GridTime, t: float) -> Optional[ChordInfo]:
-    """El acorde en el instante t (None si no hay acordes o la canción aún no ha empezado)."""
+def chord_info(a: Optional[Analysis], gt: GridTime, t: float, bars: int = 1) -> Optional[ChordInfo]:
+    """El acorde en el instante t (None si no hay acordes o la canción aún no ha empezado). `bars` = cuántos compases se enseñan."""
     if not (a and a.chords):
         return None
     if t < song_start(a) - 1e-6:
@@ -138,6 +158,10 @@ def chord_info(a: Optional[Analysis], gt: GridTime, t: float) -> Optional[ChordI
             info.next_in = f"{nx.start - t:.1f} s".replace(".", ",")
         else:
             info.next_in, info.next_beats = _pulses(n), str(n)
-    info.row = bar_row(a, gt, t, segs, sg.index if sg else None, grade)
+    if bars > 1:
+        rows = _rows(a, gt, t, segs, sg.index if sg else None, grade, playback.SONG, 0, bars)
+        info.row, info.upcoming = rows[0], tuple(rows[1:])
+    else:
+        info.row = bar_row(a, gt, t, segs, sg.index if sg else None, grade)
     info.song = song_chords(a, gt)
     return info

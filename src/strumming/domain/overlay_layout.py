@@ -104,11 +104,12 @@ def place_group(rects: dict, width: float, height: float, margin: float, point: 
 
 
 def place_row(size: tuple, anchor_group: Rect, width: float, height: float, margin: float, gap: float,
-              point: Optional[tuple] = None) -> Rect:
-    """La fila: con `point` (centro, 0–1) va suelta ahí; si no, unida debajo del grupo, o encima si debajo no cabe. Nunca mueve el grupo."""
+              point: Optional[tuple] = None, first: Optional[float] = None) -> Rect:
+    """La fila (o las filas): con `point` (0–1) va suelta, con el centro de la **primera** fila (de alto `first`) ahí y las demás debajo;
+    si no, unida debajo del grupo, o encima si debajo no cabe. Nunca mueve el grupo."""
     w, h = size
     if point is not None:
-        r = centred(point[0] * width, point[1] * height, w, h)
+        r = Rect(point[0] * width - w / 2, point[1] * height - (first or h) / 2, w, h)
     else:
         y = anchor_group.bottom + gap
         if y + h > height - margin and anchor_group.y - gap - h >= margin:

@@ -974,6 +974,8 @@ class MainWindow(QMainWindow):
         self.vv.bar.sync(self.overlay_cfg)
         if self._overlay_dlg is not None:
             self._overlay_dlg._load_into_widgets()
+        if self.analysis is not None:
+            self._update_overlay()                       # los compases visibles cambian lo que hay que enseñar
         self.vv.viewport().update()
 
     def _bar_flag(self, name: str, on: bool):
@@ -1110,7 +1112,11 @@ class MainWindow(QMainWindow):
     def _overlay_state(self, t: float):
         """(posición de la cuadrícula, información de acorde) en el instante t del vídeo original.
         Lo usan la pantalla y la exportación (y «strumming export»), para que dibujen exactamente lo mismo."""
-        return export_plan.overlay_state(self.analysis, self.timeline.gt, t)
+        return export_plan.overlay_state(self.analysis, self.timeline.gt, t, self._visible_bars(self.overlay_cfg))
+
+    @staticmethod
+    def _visible_bars(cfg) -> int:
+        return cfg.chord_bars if cfg.chord_bar else 1
 
     def _real_speed(self) -> float:
         """Velocidad con la que suena ahora: la del archivo cargado (Calidad) o la de la casilla (Rápido, tiempo real)."""
