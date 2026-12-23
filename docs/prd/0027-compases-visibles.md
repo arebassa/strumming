@@ -1,6 +1,6 @@
 # PRD: Ver los compases que vienen
 
-Estado: implementado en la rama `compases-visibles`, sin validar a ojo. Sale de una sesión de preguntas con la persona que usa la app. Amplía el PRD 0021. Vocabulario: `CONTEXT.md` («Fila del compás», «Secuencia de reproducción»). Guardado por canción: ADR 0006.
+Estado: implementado y fusionado en `main`, sin publicar. Sale de una sesión de preguntas con la persona que usa la app. Amplía el PRD 0021. Vocabulario: `CONTEXT.md` («Fila del compás», «Secuencia de reproducción»). Guardado por canción: ADR 0006.
 
 ## Problem Statement
 
