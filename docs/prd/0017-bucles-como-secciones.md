@@ -123,7 +123,7 @@ El **modo de los bucles** decide dónde caen los extremos de un bucle nuevo y se
 
 ## Out of Scope
 
-- Mover o alargar un bucle con botones o con el teclado, y gestos de ratón nuevos (arrastrar en la franja para crear, arrastrar los bordes de un bloque): quedan para cuando se pruebe esta versión.
+- Mover o alargar un bucle con botones o con el teclado, y gestos de ratón nuevos (arrastrar en la franja para crear, arrastrar los bordes de un bloque): quedan para cuando se pruebe esta versión. (Arrastrar los bordes: hecho después, ver issue 0025.)
 - Bucles que se cruzan (varias filas en la franja): los bloques no se solapan.
 - Mover o ajustar los extremos de un bucle en segundos (hoy se borra y se marca otra vez), y convertir los bucles en segundos a compases cuando luego se analiza el vídeo: se quedan en segundos.
 - Que los bucles en segundos salgan en la Letra: va por compases.

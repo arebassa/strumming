@@ -37,6 +37,9 @@ class Timeline(QWidget):
     sectionClicked = Signal(int)        # clic en la franja de las secciones: índice de la sección pulsada (-1: un hueco)
     sectionActivated = Signal(int)      # doble clic en una sección de la franja
     sectionMenuRequested = Signal(int, object)     # clic derecho en una sección: su índice y el QPoint global
+    edgeDragStarted = Signal(int, int)  # se empieza a arrastrar un borde de un bloque de la franja: índice y extremo (0 inicio, 1 final)
+    edgeDragged = Signal(float)         # el instante por el que va el ratón
+    edgeDragEnded = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -169,6 +172,24 @@ class Timeline(QWidget):
 
     def _on_flag(self, x, y) -> bool:
         return y - self._top() < 22 and abs(self._x(self._flag_t()) - x) <= 14
+
+    EDGE_PX = 6                             # a cuánto de un borde de bloque se agarra
+
+    def _edge_at(self, x) -> Optional[tuple[int, int]]:
+        """El borde de bloque que hay bajo `x`: (índice, 0 inicio / 1 final). En un bloque estrecho la zona encoge por dentro para que
+        quede sitio donde hacer clic; entre dos bloques pegados, el lado del ratón dice cuál de los dos."""
+        best = None
+        for i, (t0, t1, *_rest) in enumerate(self.sections):
+            x0, x1 = self._x(t0), self._x(t1)
+            if t1 <= t0:
+                continue
+            inner = min(self.EDGE_PX, (x1 - x0) / 3)
+            for side, xe, a, b in ((0, x0, x0 - self.EDGE_PX, x0 + inner), (1, x1, x1 - inner, x1 + self.EDGE_PX)):
+                if a <= x <= b:
+                    key = (not (x0 <= x <= x1), abs(x - xe))          # primero el bloque que tiene el ratón dentro
+                    if best is None or key < best[0]:
+                        best = (key, (i, side))
+        return best[1] if best else None
 
     def snap(self, t: float) -> float:
         return self.gt.snap(t) if self.snap_chords else t
@@ -586,6 +607,11 @@ class Timeline(QWidget):
             return
         if self._in_sec_strip(y) and not (e.modifiers() & Qt.ShiftModifier):         # franja de las secciones: elegir una, o pedir su menú
             i = self._section_at(e.position().x())
+            edge = self._edge_at(e.position().x())
+            if e.button() == Qt.LeftButton and edge is not None:       # un borde: arrastrarlo alarga o acorta; sin moverse, es un clic
+                self._press_pos = e.position()
+                self._drag = ("edge", [edge, False, i])
+                return
             if e.button() == Qt.RightButton:
                 if i >= 0:
                     self.sectionMenuRequested.emit(i, e.globalPosition().toPoint())
@@ -648,7 +674,7 @@ class Timeline(QWidget):
 
     MANUAL_TIP = "✎ Rasgueo corregido o añadido a mano. Se conserva al reanalizar con «Reanalizar»."
     EMPTY_STRIP_HINT = "Aquí aparecerán tus bucles: márcalos con el botón «Marcar bucle» de abajo o con la tecla B"
-    SECTION_TIP = "Clic: elegirla (en Práctica, repetirla) · doble clic: repetirla · clic derecho: renombrar, ajustar o borrar"
+    SECTION_TIP = "Clic: elegirla (en Práctica, repetirla) · doble clic: repetirla · arrastrar un borde: alargarla o acortarla · clic derecho: renombrar, ajustar o borrar"
     UNKNOWN_TIP = ("• Rasgueo de dirección desconocida\n"
                    "Se oyó en el audio, pero no se vio moverse la mano en el vídeo,\n"
                    "así que no se sabe si fue hacia abajo o hacia arriba.")
@@ -688,13 +714,30 @@ class Timeline(QWidget):
             return True
         return super().event(e)
 
+    def leaveEvent(self, e):
+        self.unsetCursor()
+        super().leaveEvent(e)
+
     def mouseMoveEvent(self, e):
         if not self._drag:
+            over = self._in_sec_strip(e.position().y()) and self._edge_at(e.position().x()) is not None
+            if over and not (e.modifiers() & Qt.ShiftModifier):
+                self.setCursor(Qt.SizeHorCursor)
+            else:
+                self.unsetCursor()
             return
         t = max(0.0, min(self._t(e.position().x()), self.duration))
         kind, v = self._drag
         if kind == "seek":
             self.seekRequested.emit(t)
+            return
+        if kind == "edge":
+            if not v[1]:
+                if (e.position() - self._press_pos).manhattanLength() < self.DRAG_MIN_PX:
+                    return
+                v[1] = True
+                self.edgeDragStarted.emit(*v[0])
+            self.edgeDragged.emit(t)
             return
         if kind == "loop":
             self._loop_drag = (min(v, t), max(v, t))
@@ -723,6 +766,15 @@ class Timeline(QWidget):
         kind, v = self._drag
         self._drag = None
         if kind == "seek":
+            return
+        if kind == "edge":
+            _edge, moved, under = v
+            if moved:
+                self.edgeDragEnded.emit()
+            else:                                      # no se movió: el clic de siempre
+                self.sectionClicked.emit(under)
+                if under < 0:
+                    self.seekRequested.emit(max(0.0, min(self._t(e.position().x()), self.duration)))
             return
         if kind == "loop":
             a, b = self._loop_drag                             # lo arrastrado, sin pegar: un clic con temblor no es un bucle aunque se pegue a un pulso

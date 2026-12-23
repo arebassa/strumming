@@ -9,6 +9,9 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+### Añadido
+- **Alargar o acortar un bucle arrastrando los bordes de su bloque** en la franja de la línea de tiempo (issue 0025).
+
 ### Corregido
 - **El desfase entre audio y vídeo se corregía al revés** al analizar, desplazando los rasgueos el doble. Al **reanalizar** un vídeo antiguo, la cuadrícula puede moverse respecto a la de antes (en «Les dotze van tocant», unos 0,3 s).
 
