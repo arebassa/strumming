@@ -9,6 +9,9 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+
+## [0.11.0] - 2026-12-24
+
 ### Cambiado
 - El **acorde siguiente y los pulsos restantes siguen el bucle** activo, y el final de un fragmento exportado ya no anuncia el acorde que viene después (PRD 0027).
 
@@ -52,7 +55,6 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 - **Cuadrícula: un golpe sin dirección desplazaba los huecos siguientes.** Cuando el vídeo no veía un golpe que sí se oía (queda sin ↑↓) entre dos golpes con la misma dirección, la cuenta de abajo/arriba se perdía y, desde ahí, los golpes caían uno o dos huecos (una o dos semicorcheas) fuera de sitio hasta que otro fallo igual lo compensaba: el patrón del compás mostraba dos ↑ seguidos y los pulsos y los compases quedaban movidos. Ahora la paridad se cuenta desde el último golpe con dirección. **Cambia lo que se ve en los análisis guardados que tenían el fallo** (con los diez de prueba, dos): sus pulsos y compases se mueven y los acordes que estaban pegados a los pulsos antiguos quedan fuera de los nuevos (el imán solo recoge los que están a unos milisegundos); los demás dan exactamente los mismos huecos. Al reanalizar el vídeo, la cuadrícula nueva también puede elegir otro «1» del compás en esas canciones.
 - **Letra y campos de texto: ⇧← y ⇧→ no seleccionaban el texto.** Con el cursor en la Letra, ⇧← y ⇧→ no seleccionaban nada y el vídeo saltaba 5 s: en el Mac las flechas llegan con la bandera de «teclado numérico» y Qt no reconocía ⇧+flecha como tecla del texto, así que se la llevaban «Retroceder 5 s» y «Avanzar 5 s». Ahora, con el cursor en un campo de texto, las flechas, Inicio, Fin, Re Pág, Av Pág y borrar, con o sin ⇧ o ⌥, son del texto (en los campos de una línea, como el nombre de un acorde, ⇧←/⇧→ tampoco seleccionaban) y las acciones de salto del menú no actúan con el foco en la Letra. Fuera de los campos de texto los saltos funcionan igual y ⌘ sigue valiendo para los atajos.
 - **Recortar: abrir otro vídeo con una tarea en curso dejaba los iconos desactivados.** Si, mientras Recortar exportaba el recortado, se aceptaba abrir otro vídeo, dividir y eliminar quedaban desactivados con el vídeo nuevo hasta reiniciar la app.
-
 
 ## [0.10.0] - 2026-12-18
 
