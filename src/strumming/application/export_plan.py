@@ -12,13 +12,13 @@ from ..domain.models import Analysis
 from ..domain.sections import name_at
 
 
-def overlay_state(a: Optional[Analysis], gt: GridTime, t: float, bars: int = 1):
+def overlay_state(a: Optional[Analysis], gt: GridTime, t: float, bars: int = 1, sequence=None, at: int = 0):
     """(posición de la cuadrícula, información de acorde) en el instante t del vídeo original: lo mismo que dibuja la pantalla."""
     started = t >= song_start(a) - 1e-6                      # antes del inicio de la canción no se dibuja nada
     pos = gt.position_at(t) if (a and a.grid and started) else None
     if pos is not None and pos.bar >= 1:
         pos = dataclasses.replace(pos, section=name_at(a.sections, pos.bar, t))
-    return pos, chord_info(a, gt, t, bars)
+    return pos, chord_info(a, gt, t, bars, sequence, at)
 
 
 def click_events(a: Optional[Analysis], gt: GridTime, settings: Optional[clickmod.ClickSettings], t0: float, t1: Optional[float]) -> list:

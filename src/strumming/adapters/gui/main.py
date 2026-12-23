@@ -36,6 +36,7 @@ from .speed_menu import SpeedMenu
 from .widgets import section
 from ...domain import chords as chordlib
 from ...domain.chord_reading import chord_info, song_start
+from ...domain.playback_sequence import Sequence
 from ... import __version__, bootstrap
 from ... import app as boot
 from ...domain.grid import (bar_at, bar_pattern, bar_spans, dominant_pattern,
@@ -1112,7 +1113,18 @@ class MainWindow(QMainWindow):
     def _overlay_state(self, t: float):
         """(posición de la cuadrícula, información de acorde) en el instante t del vídeo original.
         Lo usan la pantalla y la exportación (y «strumming export»), para que dibujen exactamente lo mismo."""
-        return export_plan.overlay_state(self.analysis, self.timeline.gt, t, self._visible_bars(self.overlay_cfg))
+        return export_plan.overlay_state(self.analysis, self.timeline.gt, t, self._visible_bars(self.overlay_cfg), self._playback_sequence(t))
+
+    def _playback_sequence(self, t: float) -> Optional[Sequence]:
+        """Lo que va a sonar desde `t` (PRD 0027): el bucle (o la canción entera repetida) dando vueltas; None = la canción, sin más."""
+        loop = self.timeline.loop
+        if self.practice.active and self.practice.session:
+            loop = self.practice.session.effective_loop(loop)
+        if not loop and self.repeat_all and self.analysis:
+            loop = (song_start(self.analysis), self.duration)
+        if not loop or not loop[0] - 0.05 <= t < loop[1] + 0.05:
+            return None
+        return Sequence(((float(loop[0]), float(loop[1])),), True)
 
     @staticmethod
     def _visible_bars(cfg) -> int:
@@ -1808,6 +1820,8 @@ class MainWindow(QMainWindow):
         self.repeat_dots.setText(" ".join(f"<span style='color:{color[k] if k == m else '#44474f'};font-size:14px;'>●</span>"
                                           for k in ("off", "all", "loop")))
         self.repeat_dots.setToolTip("Modo de repetición: sin repetir · repetir todo · bucle")
+        if getattr(self, "analysis", None) is not None and hasattr(self, "vv"):
+            self._update_overlay()                       # el bucle cambia lo que viene
 
     def _media_status(self, st):
         if self._seek_when_loaded is not None and self.player.mediaStatus() == st:

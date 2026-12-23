@@ -11,6 +11,8 @@ from strumming.adapters.gui.overlay import OverlayConfig
 from strumming.domain.chord_reading import chord_info
 from strumming.domain.gridtime import GridTime
 from strumming.domain.models import Analysis, Chord, Grid
+from strumming.domain.playback_sequence import Sequence
+from tests.test_practice_ui import make
 
 SIZE = (1280, 720)
 
@@ -93,3 +95,68 @@ def test_the_setting_is_global_and_per_song():
     assert c.chord_bars == 3 and c.own_blocks() == ("row",)
     c.restore_block("row")
     assert c.chord_bars == 1
+
+
+# ───────────────────────── la secuencia de reproducción
+
+def seq(*spans, circular=False):
+    return Sequence(tuple(spans), circular)
+
+
+def see(t, sequence, at=0, bars=3, **kw):
+    a, gt = song(**kw)
+    info = chord_info(a, gt, t, bars, sequence, at)
+    return [names(r) for r in (info.row, *info.upcoming)], info
+
+
+def test_in_a_loop_the_rows_the_next_chord_and_the_beats_go_round():
+    loop = seq((2.0, 6.0), circular=True)                       # compases 2 y 3: F D | G
+    rows, info = see(4.5, loop)
+    assert rows == [["G"], ["F", "D"], ["G"]]
+    assert (info.next_label, info.next_beats) == ("F", "3")     # y no «Am», que es lo que sigue en la canción
+
+
+def test_a_loop_shorter_than_the_visible_bars_repeats_it():
+    rows, info = see(2.5, seq((2.0, 4.0), circular=True), bars=4)
+    assert rows == [["F", "D"]] * 4
+
+
+def test_one_chord_in_the_loop_announces_nothing():
+    _rows, info = see(4.5, seq((4.0, 6.0), circular=True))
+    assert info.next_label is None and info.next_in is None
+
+
+def test_a_loop_that_cuts_bars_only_shows_what_is_heard():
+    rows, info = see(3.2, seq((3.0, 5.0), circular=True), bars=2)       # de la mitad del compás 2 a la mitad del 3
+    assert info.row.audible == (2, 4) and names(info.row) == ["D"]
+    assert info.upcoming[0].audible == (0, 2) and names(info.upcoming[0]) == ["G"]
+    cells = {i.label: i.cell for i in info.row.items if i.cell >= 0}
+    assert cells == {"D": 2}                                             # en su sitio, no en el pulso 1
+
+
+def test_entering_the_loop_again_flashes_only_if_the_chord_changes():
+    _r, info = see(2.1, seq((2.0, 6.0), circular=True))                  # de G a F
+    assert info.changed and info.since == pytest.approx(0.1)
+    _r, info = see(5.1, seq((5.0, 6.0), circular=True))                  # una vuelta dentro del G: de G a G
+    assert info.since == pytest.approx(1.1)                              # cuenta desde su marca, no desde la vuelta: sin destello
+
+
+def test_the_room_for_the_beats_left_covers_what_the_loop_can_count():
+    a, gt = song(marks=((0.0, "C"), (0.5, "G"), (1.0, "C")))
+    info = chord_info(a, gt, 1.5, 1, seq((0.0, 10.0), circular=True))
+    assert info.next_beats in {n for _t, n in info.song.beats}
+
+
+def test_playing_and_looping_in_the_window(tmp_path):
+    w, _ = make(tmp_path)
+    w.analysis.chords = [Chord(1.0, "C"), Chord(3.0, "F"), Chord(5.0, "G"), Chord(7.0, "Am")]
+    w.overlay_cfg.chord_bar, w.overlay_cfg.chord_bars = True, 3
+    assert w._playback_sequence(3.5) is None
+    w.timeline.loop = (3.0, 7.0)
+    assert w._playback_sequence(3.5) == Sequence(((3.0, 7.0),), True) and w._playback_sequence(8.0) is None
+    assert w._overlay_state(5.5)[1].next_label == "F"
+    w.timeline.loop = None
+    assert w._overlay_state(5.5)[1].next_label == "Am"
+    w.repeat_all = True
+    assert w._overlay_state(7.5)[1].next_label == "C"
+    w.close()
