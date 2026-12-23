@@ -1,6 +1,6 @@
 # PRD: Ver los compases que vienen
 
-Estado: listo para implementar (`ready-for-agent`). Sale de una sesión de preguntas con la persona que usa la app. Amplía el PRD 0021. Vocabulario: `CONTEXT.md` («Fila del compás», «Secuencia de reproducción»). Guardado por canción: ADR 0006.
+Estado: implementado en la rama `compases-visibles`, sin validar a ojo. Sale de una sesión de preguntas con la persona que usa la app. Amplía el PRD 0021. Vocabulario: `CONTEXT.md` («Fila del compás», «Secuencia de reproducción»). Guardado por canción: ADR 0006.
 
 ## Problem Statement
 
@@ -81,5 +81,6 @@ Animaciones; disposición horizontal de varios compases; atenuación configurabl
 
 ## Further Notes
 
+- Otro cambio deliberado: un fragmento exportado que empieza o acaba a mitad de compás solo dibuja la parte de ese compás que contiene.
 - Cambio deliberado respecto a hoy, también con 1 compás: el final de un fragmento exportado ya no anuncia el acorde que viene después.
 - Falta juzgar a ojo (solo la persona): legibilidad con 3–4 filas en el móvil, grado de atenuación y que no tapen las manos.

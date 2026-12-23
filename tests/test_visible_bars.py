@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QApplication
 
 from strumming.adapters.gui import chord_overlay as co
 from strumming.adapters.gui.overlay import OverlayConfig
+from strumming.application import export_plan
 from strumming.domain.chord_reading import chord_info
 from strumming.domain.gridtime import GridTime
 from strumming.domain.models import Analysis, Chord, Grid
@@ -160,3 +161,31 @@ def test_playing_and_looping_in_the_window(tmp_path):
     w.repeat_all = True
     assert w._overlay_state(7.5)[1].next_label == "C"
     w.close()
+
+
+# ───────────────────────── la exportación
+
+def test_a_fragment_announces_nothing_after_its_end():
+    a, gt = song()
+    fragment = export_plan.export_sequence([(2.0, 6.0)], 10.0)
+    info = chord_info(a, gt, 4.5, 3, fragment)
+    assert info.next_label is None and [names(r) for r in (info.row, *info.upcoming)] == [["G"], None, None]
+    assert export_plan.export_sequence([(0.0, None)], 10.0) is None                   # el vídeo entero es la canción, como en pantalla
+
+
+def test_chosen_sections_follow_each_other():
+    a, gt = song()
+    two = export_plan.export_sequence([(0.0, 2.0), (6.0, 8.0)], 10.0)
+    info = chord_info(a, gt, 0.5, 2, two)
+    assert info.next_label == "Am" and names(info.upcoming[0]) == ["Am"]
+
+
+def test_each_lap_announces_the_next_and_only_the_last_one_ends():
+    a, gt = song()
+
+    def states_of(pct, sequence, at):
+        return [chord_info(a, gt, t, 2, sequence, at) for t in (4.5, 5.5)]           # G | (vuelta)
+
+    parts = export_plan.lap_parts([(60, 2.0, 6.0, 3), (80, 2.0, 6.0, 2)], states_of)
+    assert [(p[0], p[3]) for p in parts] == [(60, 3), (80, 1), (80, 1)]              # las del primer escalón son iguales: se juntan
+    assert parts[0][4][1].next_label == "F" and parts[-1][4][1].next_label is None

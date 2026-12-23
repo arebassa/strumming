@@ -73,10 +73,25 @@ def bar_row(a: Analysis, gt: GridTime, t: float, segs, active: Optional[int], gr
     return build_row(segs, bar[0], a.grid.subdivisions, t, active, grade, tuple(bar[1]))
 
 
+_PIECES_CACHE: dict = {}
+
+
+def _pieces(a: Analysis, gt: GridTime, sequence) -> list:
+    """Los trozos de compás de la secuencia (se recuerdan: una exportación pregunta por cada fotograma)."""
+    g = a.grid
+    key = (sequence, id(gt), a.duration, (g.bpm, g.beats_per_bar, g.first_beat, g.subdivisions) if g else None)
+    got = _PIECES_CACHE.get(key)
+    if got is None:
+        bars = {n: v for n, v in gt.bar_beats().items() if v[0][0] < a.duration - playback.MIN_PIECE_S} if g else {}    # la cuadrícula sigue más allá del vídeo
+        if len(_PIECES_CACHE) > 16:
+            _PIECES_CACHE.clear()
+        got = _PIECES_CACHE[key] = playback.pieces(sequence, bars)
+    return got
+
+
 def _rows(a: Analysis, gt: GridTime, t: float, segs, active: Optional[int], grade, sequence, at: int, count: int) -> list:
     """La fila del compás que suena y las de los `count - 1` que vienen en la secuencia de reproducción."""
-    bars = {n: v for n, v in gt.bar_beats().items() if v[0][0] < a.duration - playback.MIN_PIECE_S} if a.grid else {}    # la cuadrícula sigue más allá del vídeo
-    wanted = playback.window(playback.pieces(sequence, bars), sequence.circular, at, t, count)
+    wanted = playback.window(_pieces(a, gt, sequence), sequence.circular, at, t, count)
     out = []
     for i, piece in enumerate(wanted):
         if piece is None:

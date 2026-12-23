@@ -314,6 +314,8 @@ descargar PyTorch y el modelo, unos 700 MB; la app te lo pregunta antes) y despu
 cualquier velocidad en vivo y con la calidad del estirado fino. Requiere `rubberband` (`brew install rubberband`, ya necesario).
 Detalles y decisiones: `docs/prd/0008-practica-con-stems.md`, `docs/adr/0004-practica-con-stems-y-audio-propio.md`.
 
+**Compases visibles.** Con la fila del compás encendida, «Número de compases visibles» (ajustes de Acordes, 1–4; también por canción) añade debajo, atenuados, los compases que vienen, con los pulsos alineados. «Los que vienen» son los que de verdad van a sonar: con un bucle activo dan la vuelta (igual que el acorde siguiente y los pulsos restantes), y un vídeo exportado no anuncia nada de después de su final. Detalles: `docs/prd/0027-compases-visibles.md`.
+
 **Ventana de la letra.** El botón de la hoja, junto al engranaje, abre la Letra en una ventana aparte (o la trae al frente si quedó detrás), para leerla o corregirla desde cualquier modo —también mientras se practica, sin que la práctica se detenga—. Es el mismo texto que el del modo «Letra», con «Pegar acordes» y «Exportar letra…». No controla la reproducción: para eso se usa la ventana principal.
 
 **Bucles en la Práctica.** El botón **Marcar bucle** (fila del zoom, bajo la línea de tiempo; tecla **B**) se usa con dos clics: el primero marca el inicio y el

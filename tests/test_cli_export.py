@@ -118,3 +118,11 @@ def test_the_metadata_says_what_the_export_really_used(song, tmp_path):
     data = json.loads((tmp_path / "b.export.json").read_text())
     assert data["snap_chords"] is False and data["chords"][1]["time"] == 2.02
     assert sidecar(song).read_bytes() == original
+
+
+def test_the_metadata_says_how_many_bars_were_visible(song, tmp_path):
+    out, cfg = tmp_path / "tres.mp4", tmp_path / "tres.json"
+    cfg.write_text('{"chord_bar": true, "chord_bars": 3}')
+    assert export(song, out, "--config", str(cfg), "--metadata", "--start", "1", "--end", "3") == 0
+    record = json.loads((tmp_path / "tres.export.json").read_text())
+    assert record["overlay"]["chord_bars"] == 3 and record["overlay"]["chord_bar"] is True
