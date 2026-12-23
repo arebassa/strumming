@@ -209,9 +209,9 @@ def test_export_can_include_next_chord_independently_of_screen_setting(tone_vide
     w.analysis.chords = [Chord(0.2, "Am"), Chord(1.0, "G"), Chord(2.0, "C")]
     assert not w.overlay_cfg.chord_next
     a, b = tmp_path / "con.mp4", tmp_path / "sin.mp4"
-    w.start_export(a, 1.0, 0.0, 1.0, None, False, True, True)
+    w.start_export(a, 1.0, 0.0, 1.5, None, False, True, True)          # el G (en 1,0 s) queda dentro de lo exportado
     assert wait_idle(app, w)
-    w.start_export(b, 1.0, 0.0, 1.0, None, False, True, False)
+    w.start_export(b, 1.0, 0.0, 1.5, None, False, True, False)
     assert wait_idle(app, w)
     assert not w.overlay_cfg.chord_next                      # la exportación no toca el ajuste de pantalla
     fa, fb = frames_of(a)[15].astype(int), frames_of(b)[15].astype(int)

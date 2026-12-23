@@ -131,7 +131,8 @@ def run(args) -> int:
                             section=False if args.no_section else None)
 
         times = frame_times(info, speed, start, end)
-        states = [export_plan.overlay_state(a, gt, t) for t in times]
+        sequence = export_plan.export_sequence([(start, end)], info.duration)
+        states = [export_plan.overlay_state(a, gt, t, cfg.chord_bars if cfg.chord_bar else 1, sequence) for t in times]
         if not cfg.chord_enabled:
             states = [(p, None) for p, _c in states]
         width, height = output_size(info, max_height)

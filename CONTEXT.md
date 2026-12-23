@@ -114,8 +114,12 @@ _Avoid_: Ancla, posición del cuadro
 Cuántos pulsos faltan para el siguiente cambio de acorde.
 _Avoid_: Cuenta atrás
 
+**Secuencia de reproducción**:
+Lo que de verdad va a sonar a partir de ahora: la canción de principio a fin; con un bucle activo, el bucle dando vueltas; en un vídeo exportado, los tramos que ese vídeo contiene. De ella salen el acorde siguiente, los pulsos restantes y los compases que vienen.
+_Avoid_: Orden de la canción (no es lo mismo cuando hay un bucle)
+
 **Fila del compás**:
-Los acordes del compás que suena, una casilla por pulso, con la línea que marca cuánto dura cada uno. Puede ir unida al grupo de acordes o suelta.
+Los acordes del compás que suena, una casilla por pulso, con la línea que marca cuánto dura cada uno. Se pueden ver además los compases que vienen (de 1 a 4 en total), uno debajo de otro con los pulsos alineados y el que suena arriba. «Los que vienen» son los de la **secuencia de reproducción**. Puede ir unida al grupo de acordes o suelta.
 _Avoid_: Barra, tira de acordes
 
 **Espacio reservado**:

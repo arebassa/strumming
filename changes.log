@@ -9,6 +9,12 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 
 ## [Sin publicar]
 
+### Cambiado
+- El **acorde siguiente y los pulsos restantes siguen el bucle** activo, y el final de un fragmento exportado ya no anuncia el acorde que viene después (PRD 0027).
+
+### Añadido
+- **Ver de 1 a 4 compases** en la fila del compás, uno debajo de otro (PRD 0027).
+
 ### Añadido
 - **Ventana de la letra**: un botón en la barra superior abre la Letra en una ventana aparte, utilizable desde cualquier modo (issue 0026).
 - **Alargar o acortar un bucle arrastrando los bordes de su bloque** en la franja de la línea de tiempo (issue 0025).

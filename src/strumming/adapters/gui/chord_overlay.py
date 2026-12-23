@@ -15,6 +15,7 @@ from ...domain.chord_template import render, render_one
 from ...domain.overlay_layout import Rect
 
 FLASH_S = 0.40                  # destello del acorde actual, en segundos del vídeo original
+FUTURE = 0.55                   # los compases que vienen, atenuados
 CELLS_NONE, CELLS_ALL, CELLS_CHANGES = "none", "all", "changes"
 SUBDIVISION_MODES = {CELLS_NONE: "Ninguna", CELLS_ALL: "Todas", CELLS_CHANGES: "Solo en pulsos con cambios"}
 _MARK = "\x01"                  # envuelve el nombre para saber dónde ha quedado dentro del texto de la plantilla
@@ -137,8 +138,10 @@ class _RowMetrics(NamedTuple):
     names: float            # alto de la zona de los nombres
     thin: float             # grosor de un tramo de la línea; el activo, el doble
     w: float
-    h: float
+    h: float                # alto del conjunto (todas las filas)
     cause: Optional[tuple]  # (texto, compás, pulso) de la casilla más ancha
+    first: float            # alto con una sola fila
+    step: float             # de una fila a la siguiente
 
 
 def _label(cfg, name: str, grade: Optional[str], late: bool) -> str:
@@ -158,8 +161,9 @@ def _row_metrics(cfg, song: SongChords, vh: float) -> _RowMetrics:
             cell, cause = width, (" ".join(labels), bar, beat)
     names = fm.height() + inner
     thin = max(2.0, fs * 0.09)
-    h = pad + names + thin * 7 + pad * 0.5
-    return _RowMetrics(px, cell, pad, names, thin, song.bar_beats * cell + 2 * pad, h, cause)
+    first = pad + names + thin * 7 + pad * 0.5
+    step = names + thin * 7 + pad
+    return _RowMetrics(px, cell, pad, names, thin, song.bar_beats * cell + 2 * pad, first + (cfg.chord_bars - 1) * step, cause, first, step)
 
 
 # ───────────────────────── colocar
@@ -172,7 +176,7 @@ class Layout(NamedTuple):
 
 
 _KEY = ("chord_template", "chord_next_template", "chord_beats_template", "chord_size", "chord_row_size", "chord_next_scale", "chord_beats_scale",
-        "chord_next_side", "chord_beats_with", "chord_x", "chord_y", "chord_anchor", "chord_margin", "chord_row_x", "chord_row_y", "chord_row_joined")
+        "chord_next_side", "chord_beats_with", "chord_x", "chord_y", "chord_anchor", "chord_margin", "chord_row_x", "chord_row_y", "chord_row_joined", "chord_bars")
 _CACHE: dict = {}
 
 
@@ -193,7 +197,7 @@ def layout(cfg, song: SongChords, width: float, height: float) -> Layout:
     free = None
     if not cfg.chord_row_joined and cfg.chord_row_x >= 0 and cfg.chord_row_y >= 0:
         free = (cfg.chord_row_x, cfg.chord_row_y)
-    rects["row"] = geo.place_row((row.w, row.h), geo.union(rects.values()), width, height, margin, fs * 0.5, free)
+    rects["row"] = geo.place_row((row.w, row.h), geo.union(rects.values()), width, height, margin, fs * 0.5, free, row.first)
     causes = {k: v[2] for k, v in holes.items()}
     causes["row"] = row.cause
     out = Layout(rects, anchor, causes, row)
@@ -284,14 +288,25 @@ def _draw_arrow(p: QPainter, cfg, a: Rect, b: Rect, video: QRectF, fs: float, op
 
 
 def _draw_row(p: QPainter, cfg, video: QRectF, lay: Layout, info: ChordInfo, op: float) -> None:
-    row, m = info.row, lay.row
+    """El compás que suena y, debajo y atenuados, los que vienen; las casillas de todos, alineadas."""
+    m = lay.row
     box = _place(video, lay.rects["row"])
     _background(p, cfg, box, m.pad, op)
-    x0, y0 = box.x() + m.pad, box.y() + m.pad
+    for i, row in enumerate((info.row, *info.upcoming)[:cfg.chord_bars]):
+        y = box.y() + m.pad + i * m.step
+        if i:
+            p.setPen(Qt.NoPen); p.setBrush(_col(cfg.chord_text_color, 0.3 * op))
+            p.drawRect(QRectF(box.x() + m.pad, y - m.pad * 0.55, box.width() - 2 * m.pad, max(1.0, m.thin * 0.4)))
+        if row is not None:
+            _draw_bar(p, cfg, video, m, row, box.x() + m.pad, y, op * (FUTURE if i else 1.0), playing=i == 0)
+
+
+def _draw_bar(p: QPainter, cfg, video: QRectF, m: _RowMetrics, row, x0: float, y0: float, op: float, playing: bool) -> None:
     fm = QFontMetricsF(_font(m.px))
     p.setFont(_font(m.px))
     inner = _fs(cfg, video.height(), cfg.chord_row_size) * 0.22
-    for c in range(row.beats):
+    first, last = row.audible or (0, row.beats)                          # de un compás cortado por un bucle solo se ve lo que suena
+    for c in range(first, last):
         items = [i for i in row.items if i.cell == c]
         if not items:
             p.setPen(QPen(_col(cfg.chord_text_color, 0.45 * op)))
@@ -317,15 +332,15 @@ def _draw_row(p: QPainter, cfg, video: QRectF, lay: Layout, info: ChordInfo, op:
         p.setBrush(_col(cfg.chord_color if item.active else _GREYS[n % 2], op))
         p.drawRect(QRectF(a + t * 0.5, mid - th / 2, max(1.0, b - a - t), th))
     p.setBrush(_col(cfg.chord_text_color, 0.8 * op))
-    for c in range(row.beats + 1):                                        # marcas de pulso
+    for c in range(first, last + 1):                                      # marcas de pulso
         p.drawRect(QRectF(x0 + c * m.cell - t * 0.4, mid - t * 2.5, t * 0.8, t * 5))
     mode = cfg.chord_subdivisions
-    beats = range(row.beats) if mode == CELLS_ALL else (row.changing if mode == CELLS_CHANGES else ())
+    beats = range(first, last) if mode == CELLS_ALL else (row.changing if mode == CELLS_CHANGES else ())
     p.setBrush(_col(cfg.chord_text_color, 0.65 * op))
     for c in beats:                                                       # y de subdivisión, más pequeñas
         for f in row.ticks[c]:
             p.drawRect(QRectF(x0 + (c + f) * m.cell - t * 0.3, mid - t * 1.3, t * 0.6, t * 2.6))
-    if cfg.chord_beat_mark:
+    if playing and cfg.chord_beat_mark:
         p.setBrush(_col(cfg.chord_text_color, op))
         p.drawRect(QRectF(x0 + row.beat * m.cell + t, mid + t * 3, m.cell - 2 * t, t))
 

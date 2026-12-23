@@ -8,6 +8,7 @@ from typing import Optional
 from PySide6.QtWidgets import QDialog, QFileDialog, QMessageBox
 
 from ... import bootstrap
+from ...application import export_plan
 from ...domain.timecodes import frame_times
 from ...domain.sections import describe
 from .exporter import ExportDialog, ExportWorker, PiecesExportWorker
@@ -84,7 +85,8 @@ class ExportController:
         info = bootstrap.services().probe.info(self.win.video)
         times = frame_times(info, speed, start, end)
         cfg = export_config(self.win.overlay_cfg, metro=metro, chords=chords, nxt=nxt, speed_label=speed_label, section=show_section)
-        states = [self.win._overlay_state(t) for t in times]
+        sequence = export_plan.export_sequence([(start, end)], info.duration)
+        states = [self._state(cfg, t, sequence) for t in times]
         if not chords:
             states = [(p, None) for p, _c in states]
         g = self.win.analysis.grid if self.win.analysis else None
@@ -107,21 +109,28 @@ class ExportController:
                                   show_section=w.overlay_cfg.show_section if show_section is None else show_section)
         speeds = plan.steps() if plan else [int(round(speed * 100))]
         laps = plan.laps if plan else 1
+        def states_of(key, sequence, at):
+            a, b, _name, _i, pct = key
+            states = [self._state(cfg, t, sequence, at) for t in frame_times(info, pct / 100, a, b)]
+            return states if chords else [(p, None) for p, _c in states]
+
+        spans = [((a, b, name, i, pct), a, b, laps) for a, b, name in pieces for i, pct in enumerate(speeds)]
         parts = []
-        for a, b, name in pieces:
-            for i, pct in enumerate(speeds):
-                states = [w._overlay_state(t) for t in frame_times(info, pct / 100, a, b)]
-                if not chords:
-                    states = [(p, None) for p, _c in states]
-                note = f"escalón {i + 1}/{len(speeds)}" if plan else None
-                label = " · ".join(x for x in (name if len(pieces) > 1 else "", f"Escalón {i + 1} de {len(speeds)} ({pct} %)" if plan else "") if x)
-                parts.append((a, b, pct, laps, states, SpeedInfo(pct / 100, None, note), label))
+        for (a, b, name, i, pct), _a, _b, times_, states in export_plan.lap_parts(spans, states_of):
+            note = f"escalón {i + 1}/{len(speeds)}" if plan else None
+            label = " · ".join(x for x in (name if len(pieces) > 1 else "", f"Escalón {i + 1} de {len(speeds)} ({pct} %)" if plan else "") if x)
+            parts.append((a, b, pct, times_, states, SpeedInfo(pct / 100, None, note), label))
         g = w.analysis.grid if w.analysis else None
         w._busy("Exportando…", "Exportando el vídeo", cancel=self.cancel)
         events = w._click_events(min(p[0] for p in pieces), max(p[1] for p in pieces)) if click else None
         worker = PiecesExportWorker(w.video, out, parts, max_height, cfg, g.beats_per_bar if g else 4, g.subdivisions if g else 1,
                                     bootstrap.services(), click=events, stem_mix=stem_mix, quality=w.quality, zoom=zoom)
         self._launch(worker)
+
+    def _state(self, cfg, t: float, sequence, at: int = 0):
+        """Lo que se dibuja en `t` de un vídeo exportado: como en pantalla, pero siguiendo lo que ese vídeo contiene."""
+        w = self.win
+        return export_plan.overlay_state(w.analysis, w.timeline.gt, t, cfg.chord_bars if cfg.chord_bar else 1, sequence, at)
 
     def _launch(self, w):
         w.progress.connect(lambda f, m: (self.win.status.setText("Exportando: " + m), self.win.tasks.progress(m, f)))

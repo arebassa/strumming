@@ -67,6 +67,7 @@ class OverlayConfig:
     chord_row_x: float = -1.0       # centro de la fila cuando va suelta (0–1 del vídeo)
     chord_row_y: float = -1.0
     chord_row_joined: bool = True   # unida al grupo (debajo, o encima si no cabe)
+    chord_bars: int = 1             # compases visibles en la fila: el que suena y los que vienen (1–4)
     chord_subdivisions: str = "changes"         # marcas de subdivisión en la línea: none | all | changes
     chord_beat_mark: bool = True    # subrayado del pulso que suena
     chord_color: str = "#b05cff"
@@ -169,6 +170,7 @@ class OverlayConfig:
         c.chord_size = min(max(c.chord_size, 30), 400); c.chord_opacity = min(max(c.chord_opacity, 10), 100)
         c.chord_margin = min(max(c.chord_margin, 0), 15)
         c.chord_row_size = min(max(c.chord_row_size, 30), 400)
+        c.chord_bars = min(max(c.chord_bars, 1), 4)
         c.chord_next_scale = min(max(c.chord_next_scale, 30), 200); c.chord_beats_scale = min(max(c.chord_beats_scale, 30), 200)
         if c.chord_next_side not in SIDES:
             c.chord_next_side = "right"
@@ -817,7 +819,8 @@ class VideoView(QGraphicsView):
             if which in ("chord", "chordrow"):
                 v = self.video_rect()
                 lay = chord_layout(self.cfg, song_of(self._chord_shown), v.width(), v.height())
-                point = QPointF(*lay.anchor) if which == "chord" else QPointF(lay.rects["row"].cx, lay.rects["row"].cy)
+                row = lay.rects["row"]
+                point = QPointF(*lay.anchor) if which == "chord" else QPointF(row.cx, row.y + lay.row.first / 2)        # la primera fila
                 start = v.topLeft() + point                 # lo que se arrastra: el punto de referencia, o el centro de la fila
             self._drag = (which, e.position() - b.topLeft(), QPointF(e.position()), start)
             self._moved = False
@@ -1102,6 +1105,7 @@ class OverlayDialog(QDialog):
                 combo("chord_beats_with", "Los pulsos van con", (("next", "el siguiente"), ("current", "el actual")))
                 joined = checkbox("chord_row_joined", "Fila unida al grupo"); self.chk["chord_row_joined"] = joined; wide(joined)
                 combo("chord_subdivisions", "Subdivisiones en la fila", tuple(SUBDIVISION_MODES.items()))
+                combo("chord_bars", "Número de compases visibles", tuple((n, str(n)) for n in range(1, 5)))
                 self.btn_advanced = QLabel('<a href="#" style="color:#7fb0ff">Avanzados: proporciones…</a>'); wide(self.btn_advanced)
                 advanced = QWidget(); av = QFormLayout(advanced); av.setContentsMargins(0, 0, 0, 0)
                 for field, text in (("chord_next_scale", "Siguiente respecto al actual"), ("chord_beats_scale", "Pulsos respecto al actual")):
@@ -1135,7 +1139,7 @@ class OverlayDialog(QDialog):
                 self.original_template.setTextInteractionFlags(Qt.TextSelectableByMouse); wide(self.original_template)
             if el.key == "chords":
                 block("Esta canción")
-                for key, title in (("group", "Posición y distribución del grupo"), ("row", "Posición de la fila"), ("sizes", "Tamaños")):
+                for key, title in (("group", "Posición y distribución del grupo"), ("row", "Posición de la fila y compases"), ("sizes", "Tamaños")):
                     lb = QLabel(); lb.setTextFormat(Qt.RichText); lb.setWordWrap(True); lb.linkActivated.connect(lambda _h, k=key: self._restore(k))
                     lb.setProperty("title", title); self.own[key] = lb; wide(lb)
                 self.btn_default = QLabel('<a href="#" style="color:#7fb0ff">Usar como predeterminada</a>')
