@@ -10,6 +10,7 @@ Tipos de cambio: Añadido · Cambiado · Corregido · Eliminado.
 ## [Sin publicar]
 
 ### Añadido
+- **Ventana de la letra**: un botón en la barra superior abre la Letra en una ventana aparte, utilizable desde cualquier modo (issue 0026).
 - **Alargar o acortar un bucle arrastrando los bordes de su bloque** en la franja de la línea de tiempo (issue 0025).
 
 ### Corregido

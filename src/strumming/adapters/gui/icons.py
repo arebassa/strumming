@@ -10,7 +10,7 @@ FG = "#d7d9de"
 KINDS = {"play", "pause", "undo", "redo", "open", "export", "gear", "metro", "note", "next", "volume", "mute", "eye", "slow",
          "strum", "pin", "tag", "pulse", "loop", "cancel", "panel", "flag", "grid", "back", "hit", "dot", "resnap", "plus", "trash",
          "repeat", "repeat_off", "repeat_loop", "panel_bottom", "zoom_fit", "zoom_loop", "scissors", "to_start", "rewind", "forward", "sliders", "click",
-         "save", "loop_in", "loop_out", "loop_free", "loop_beats", "loop_bars", "lupa", "minus", "zoom_all"}
+         "save", "loop_in", "loop_out", "loop_free", "loop_beats", "loop_bars", "lupa", "minus", "zoom_all", "lyrics"}
 
 
 # ───────────────────────────── iconos dibujados (un único estilo de trazo) ─────────────────────────────
@@ -51,6 +51,10 @@ def icon(kind: str, color: str = FG, size: int = 22, on_color=None) -> QIcon:
         elif kind == "save":            # una flecha que baja a una bandeja (guardar; «export» es la misma bandeja con la flecha hacia arriba)
             p.drawLine(QPointF(cx, T), QPointF(cx, B - 5)); p.drawLine(QPointF(cx, B - 5), QPointF(cx - 3.5, B - 8.5)); p.drawLine(QPointF(cx, B - 5), QPointF(cx + 3.5, B - 8.5))
             path.moveTo(L, cy + 1); path.lineTo(L, B); path.lineTo(R, B); path.lineTo(R, cy + 1); p.drawPath(path)
+        elif kind == "lyrics":          # una hoja con renglones
+            path.addRoundedRect(QRectF(L + 1.5, T, R - L - 3, B - T), 2, 2); p.drawPath(path)
+            for y, short in ((T + 4, 0), (cy, 0), (B - 4, 3)):
+                p.drawLine(QPointF(L + 5, y), QPointF(R - 5 - short, y))
         elif kind == "gear":
             p.drawEllipse(QPointF(cx, cy), 3.0, 3.0)
             for i in range(8):

@@ -421,7 +421,7 @@ class TopBar(QFrame):
     """Barra superior: abrir, deshacer/rehacer, modos de trabajo, superposición, exportar y mostrar el panel."""
     modeSelected = Signal(str)
     EXPOSED = ("btn_open", "btn_undo_icon", "btn_redo_icon", "mode_group", "mode_buttons", "chk_overlay", "chk_chords_hud",
-               "chk_next", "chk_metro", "btn_settings", "btn_export", "btn_panel")
+               "chk_next", "chk_metro", "btn_lyrics", "btn_settings", "btn_export", "btn_panel")
 
     def __init__(self, modes, overlay_cfg):
         super().__init__()
@@ -435,6 +435,8 @@ class TopBar(QFrame):
         self.chk_next.setChecked(overlay_cfg.chord_next)
         self.chk_metro = icon_button("click", "Clic: metrónomo sonoro al reproducir", True)
         self.btn_settings = icon_button("gear", "Ajustes: superposición y clic")
+        self.btn_lyrics = icon_button("lyrics", "Ventana de la letra: tenerla delante desde cualquier modo")
+        self.btn_lyrics.setEnabled(False)                      # se enciende al abrir un vídeo (lyrics.py)
         self.btn_export = icon_button("export", "Exporta un vídeo con el metrónomo y los acordes dibujados, para practicar en el móvil o el iPad (⌘E)")
         self.btn_panel = icon_button("panel", "Mostrar u ocultar el panel de opciones (⌥⌘P)", True)
         from PySide6.QtWidgets import QButtonGroup
@@ -452,7 +454,7 @@ class TopBar(QFrame):
         self.mode_group.buttonClicked.connect(lambda b: self.modeSelected.emit(b.property("workmode")))
         top.addStretch(1)
         top.addWidget(self.chk_overlay); top.addWidget(self.chk_chords_hud); top.addWidget(self.chk_next)
-        for w in (self.chk_metro, self.btn_settings):               # sobre el vídeo | lo que se oye | ajustes
+        for w in (self.chk_metro, self.btn_lyrics, self.btn_settings):               # sobre el vídeo | lo que se oye | ventanas | ajustes
             top.addSpacing(8); top.addWidget(self._vsep()); top.addSpacing(8); top.addWidget(w)
         sep = QFrame(); sep.setObjectName("vsep"); sep.setFixedHeight(22)
         top.addSpacing(6); top.addWidget(sep); top.addSpacing(6)

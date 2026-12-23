@@ -69,7 +69,7 @@ class LyricsExportController:
         v = self.win.video
         return v.with_name(f"{v.stem} - acordes.cho")
 
-    def open(self) -> None:
+    def open(self, parent=None) -> None:
         w = self.win
         if w.video is None or w.analysis is None:
             w.status.setText("Abre un vídeo primero.")
@@ -83,4 +83,4 @@ class LyricsExportController:
             out = sheet.save(Path(path if path.lower().endswith(".cho") else path + ".cho"), text)
             w.status.setText(f"Letra guardada en {out.name}")
             return out.name
-        LyricsExportDialog(w.video.name, lambda: sheet.text(a, w.video.stem), save, w).exec()
+        LyricsExportDialog(w.video.name, lambda: sheet.text(a, w.video.stem), save, parent or w).exec()

@@ -1,6 +1,6 @@
 # 0025 — Alargar o acortar una sección arrastrando sus bordes
 
-Estado: implementada en la rama `ajustar-bordes-bucle`, sin probar en la app real. Amplía el PRD 0017, que lo dejaba fuera.
+Estado: implementada y fusionada en `main`, sin publicar. Amplía el PRD 0017, que lo dejaba fuera.
 
 ## Qué hace
 
