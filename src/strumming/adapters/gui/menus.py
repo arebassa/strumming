@@ -42,7 +42,7 @@ def build_menu(win) -> None:
     m.addSeparator()
     add(m, "Exportar vídeo con la superposición…", win.export_dialog, "Ctrl+E")
     m.setToolTipsVisible(True)
-    add(m, "Exportar letra…", win.lyrics_export.open)
+    add(m, "Exportar letra…", lambda *_: win.lyrics_export.open())
     m.aboutToShow.connect(win.lyrics_export.refresh_action)
     m.addSeparator()
     add(m, "Versiones anteriores…", win.projects.open_versions)

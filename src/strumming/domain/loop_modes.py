@@ -70,3 +70,49 @@ def snap_loop(mode: str, a: float, b: float, edges: dict[int, float], beats: Seq
         r = S.round_loop((lo, hi), edges)
         return (edges[r[0]], edges[r[1] + 1]) if r else (lo, hi)
     return lo, hi
+
+
+START, END = 0, 1          # los dos extremos de una sección
+
+
+def resize_limits(span: tuple[float, float], others: Sequence[tuple[float, float]], duration: float, eps: float = 1e-3) -> tuple[float, float]:
+    """Hasta dónde puede crecer una sección que ocupa `span`: el final de la anterior y el inicio de la siguiente (o los del vídeo).
+    Una que ya se solapara con ella (cambió la cuadrícula) no la frena."""
+    a, b = span
+    lo = max([0.0] + [y for x, y in others if y > x and y <= a + eps])
+    hi = min([duration] + [x for x, y in others if y > x and x >= b - eps])
+    return lo, hi
+
+
+def resize_bars(first: int, last: int, side: int, t: float, edges: dict[int, float], limits: tuple[float, float],
+                eps: float = 1e-3) -> tuple[int, int]:
+    """Compases de una sección de compases al llevar uno de sus extremos a `t`: la raya más cercana que no pase de los límites,
+    con un compás como mínimo. Sin ninguna, se queda como está."""
+    lo, hi = limits
+    if side == START:
+        opts = [n for n in edges if n + 1 in edges and n <= last and edges[n] >= lo - eps]
+        return (min(opts, key=lambda n: (abs(edges[n] - t), n)) if opts else first), last
+    opts = [n for n in edges if n + 1 in edges and n >= first and edges[n + 1] <= hi + eps]
+    return first, (min(opts, key=lambda n: (abs(edges[n + 1] - t), n)) if opts else last)
+
+
+def resize_seconds(start: float, end: float, side: int, t: float, mode: str, points: Sequence[float], limits: tuple[float, float],
+                   min_free: float, eps: float = 1e-3) -> tuple[float, float]:
+    """Extremos de una sección en segundos al llevar uno a `t`. En Libre cae donde se suelta (dejando `min_free` de sección); en Pulsos y
+    Compases, en el punto de `points` (pulsos o rayas) más cercano. En el límite (el vecino o el borde del vídeo) se frena."""
+    lo, hi = limits
+    a, b = (lo, end - (min_free if mode == FREE else eps)) if side == START else (start + (min_free if mode == FREE else eps), hi)
+    if a > b:
+        return start, end
+    if mode != FREE:
+        if (side == START and t <= lo) or (side == END and t >= hi):
+            v = lo if side == START else hi                 # frenado contra el vecino, aunque ahí no haya pulso
+        else:
+            opts = sorted(p for p in points if lo - eps <= p <= hi + eps and (p < end - eps if side == START else p > start + eps))
+            if not opts:
+                return start, end
+            v = opts[_nearest(opts, t)]
+    else:
+        v = min(max(t, a), b)
+    v = round(v, 3)
+    return (v, end) if side == START else (start, v)

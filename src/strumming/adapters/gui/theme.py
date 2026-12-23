@@ -14,7 +14,7 @@ _ICON_CSS = ("QToolButton{font-size:17px;padding:3px 7px;border-radius:6px;borde
 
 APP_QSS = """
 * { color: #d7d9de; }
-QMainWindow, QDialog { background: #1b1c1f; }
+QMainWindow, QDialog, QWidget#lyricsWindow { background: #1b1c1f; }
 QToolTip { background: #2e3036; color: #eceef2; border: 1px solid #44474f; padding: 4px 6px; }
 QMenu { background: #2e3036; color: #eceef2; border: 1px solid #44474f; border-radius: 6px; padding: 4px; }
 QMenu::item { padding: 6px 18px; border-radius: 4px; }

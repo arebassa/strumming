@@ -5,9 +5,11 @@ bucles (libre, pulsos o compases) en `domain/loop_modes.py`; aquí solo se conec
 las pruebas."""
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Optional
 
 from PySide6.QtCore import QObject
+from PySide6.QtMultimedia import QMediaPlayer
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QLabel, QMenu, QMessageBox, QSpinBox, QVBoxLayout)
 
 from ...domain import loop_modes as M
@@ -43,6 +45,7 @@ class SectionsController(QObject):
         self.choice = M.parse(win.settings.value("loop_mode", M.DEFAULT))     # el modo de los bucles que eligió la persona: se recuerda entre vídeos y sesiones
         self._current: Optional[Section] = None
         self.chosen: Optional[Section] = None      # la sección elegida (borde amarillo en la franja): la que borra la papelera
+        self._resize: Optional[dict] = None        # el arrastre de un borde en la franja, mientras dura
         self._mark: Optional[float] = None         # instante en que se marcó el inicio de un bucle con «Marcar bucle» (None: no hay ninguno a medias)
 
     # ------------------------------------------------------------------ datos
@@ -265,7 +268,7 @@ class SectionsController(QObject):
             return
         s = secs[i]
         if s.timed:
-            self.win.status.setText(f"«{s.name}» va en segundos, no en compases: para cambiarla, bórrala y márcala otra vez.")
+            self.win.status.setText(f"«{s.name}» va en segundos, no en compases: para cambiarla, arrastra los bordes de su bloque en la franja.")
             return
         if n < 1:
             return
@@ -324,6 +327,70 @@ class SectionsController(QObject):
         self.cancel_mark()
         self.chosen = None
         self._show_chosen()
+
+    # ------------------------------------------------------------------ alargar o acortar arrastrando un borde
+    def _playing(self) -> bool:
+        w = self.win
+        return w.practice.playing if w.practice.active else w.player.playbackState() == QMediaPlayer.PlayingState
+
+    def begin_resize(self, i: int, side: int) -> None:
+        w = self.win
+        secs = self.sections
+        if not (0 <= i < len(secs)):
+            return
+        s = secs[i]
+        others = [self.span_of(o) for o in secs if o is not s]
+        self._resize = {"section": s, "index": i, "side": side, "new": replace(s), "was_loop": self._is_loop(s), "at": w.orig_pos(),
+                        "limits": M.resize_limits(self.span_of(s), others, w.duration),
+                        "preview": not self._playing()}                  # en pausa, el vídeo enseña por dónde va el borde
+
+    def drag_resize(self, t: float) -> None:
+        r = self._resize
+        if r is None:
+            return
+        s, side = r["section"], r["side"]
+        if s.timed:
+            mode = self.mode
+            points = self._beats() if mode == M.BEATS else list(self.edges().values()) if mode == M.BARS else []
+            start, end = M.resize_seconds(s.start, s.end, side, t, mode, points, r["limits"], MIN_LOOP_S)
+            r["new"] = replace(s, start=start, end=end)
+        else:
+            first, last = M.resize_bars(s.first, s.last, side, t, self.edges(), r["limits"])
+            r["new"] = replace(s, first=first, last=last)
+        span = self.span_of(r["new"])
+        tl = self.win.timeline
+        blocks = list(tl.sections)
+        blocks[r["index"]] = (*span, *blocks[r["index"]][2:])
+        tl.set_sections(blocks)
+        self.win.status.setText(f"«{s.name}»: {S.describe(r['new'])}")
+        if r["preview"]:
+            self.win.seek_orig(span[side])
+
+    def end_resize(self) -> None:
+        r, self._resize = self._resize, None
+        if r is None:
+            return
+        w = self.win
+        s, new = r["section"], r["new"]
+        changed = new != s
+        if changed:
+            s.first, s.last, s.start, s.end = new.first, new.last, new.start, new.end
+        at = r["at"]
+        if changed and r["was_loop"]:                        # la que se está repitiendo: el bucle adopta los extremos nuevos
+            a, b = self.span_of(s)
+            w.timeline.loop = (a, b)
+            w.timeline.update(); w._update_repeat_ui(); w.practice.loop_changed()
+            now = w.orig_pos() if not r["preview"] else at
+            if not a <= now < b:
+                at = a
+                if not r["preview"]:
+                    w.seek_orig(a)
+        if r["preview"]:
+            w.seek_orig(at)
+        if changed:
+            self._changed(f"ajustar la sección «{s.name}»")
+        else:
+            self.refresh()
 
     # ------------------------------------------------------------------ el modo de los bucles (PRD 0017, fase 5)
     def has_grid(self) -> bool:

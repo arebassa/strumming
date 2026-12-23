@@ -223,6 +223,9 @@ class MainWindow(QMainWindow):
         self.timeline.loop_snap = self.sections.place            # Mayús+arrastrar se pega a los pulsos o a los compases según el modo de los bucles
         self.timeline.sectionClicked.connect(self.sections.strip_clicked)       # la franja de las secciones: elegir, repetir y menú
         self.timeline.sectionActivated.connect(self.sections.practice)
+        self.timeline.edgeDragStarted.connect(self.sections.begin_resize)
+        self.timeline.edgeDragged.connect(self.sections.drag_resize)
+        self.timeline.edgeDragEnded.connect(self.sections.end_resize)
         self.timeline.sectionMenuRequested.connect(self.sections.show_menu)
         self.timeline.loopSet.connect(lambda on: self._update_repeat_ui())
         self.timeline.strumsEdited.connect(self._edited)
@@ -336,6 +339,7 @@ class MainWindow(QMainWindow):
         self.chk_overlay.toggled.connect(self._overlay_toggled)
         self.chk_chords_hud.toggled.connect(self._chord_hud_toggled)
         self.chk_next.toggled.connect(self._chord_next_toggled)
+        self.btn_lyrics.clicked.connect(lambda: self.lyrics.window.bring_up())
         self.btn_settings.clicked.connect(lambda: self.open_settings_window())
         self.btn_export.clicked.connect(self.export_dialog)
         self.btn_panel.toggled.connect(self._set_inspector)
@@ -1238,6 +1242,7 @@ class MainWindow(QMainWindow):
         for w in ws:
             if not w.wait(10000):                  # sin «cancel» (p. ej. ralentizar) o atascada: último recurso
                 w.terminate(); w.wait(2000)
+        self.lyrics.window.close()
         super().closeEvent(e)
 
     def _abandon_worker(self) -> bool:

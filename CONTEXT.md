@@ -58,7 +58,7 @@ Lo que va entre `[corchetes]` en una plantilla del cuadro: solo se escribe si to
 _Avoid_: Condicional, Bloque opcional
 
 **Sección**:
-Tramo de la canción con un nombre que pone la persona (Intro, Verso, Estribillo…). Se crea a mano a partir de un bucle y es **de compases** (un intervalo de compases consecutivos, anclada a ellos: si cambia la cuadrícula, se mueve con ella) o **en segundos** (entre dos instantes, sin depender de ninguna cuadrícula; no tiene compases, así que la Letra no la ofrece). Lo decide el Modo de los bucles con el que se marcó: *Compases* da una sección de compases; *Libre* y *Pulsos*, una en segundos. Un bucle marcado en la Práctica con «Marcar bucle» ya nace como sección, con el nombre provisional «Bucle 1», «Bucle 2»… que la persona cambia cuando quiere. Cada aparición es una sección distinta: el nombre se puede repetir (varios «Estribillo»), no puede cruzarse con otra y puede haber huecos sin sección. Se puede ir a su inicio, saltar a la anterior o la siguiente y convertirla en bucle.
+Tramo de la canción con un nombre que pone la persona (Intro, Verso, Estribillo…). Se crea a mano a partir de un bucle y es **de compases** (un intervalo de compases consecutivos, anclada a ellos: si cambia la cuadrícula, se mueve con ella) o **en segundos** (entre dos instantes, sin depender de ninguna cuadrícula; no tiene compases, así que la Letra no la ofrece). Lo decide el Modo de los bucles con el que se marcó: *Compases* da una sección de compases; *Libre* y *Pulsos*, una en segundos. Un bucle marcado en la Práctica con «Marcar bucle» ya nace como sección, con el nombre provisional «Bucle 1», «Bucle 2»… que la persona cambia cuando quiere. Cada aparición es una sección distinta: el nombre se puede repetir (varios «Estribillo»), no puede cruzarse con otra y puede haber huecos sin sección. Sus extremos se pueden mover arrastrándolos en la franja; al hacerlo **no cambia de tipo**: la de compases sigue saltando de raya en raya, esté el Modo de los bucles que esté, y la de segundos coloca el extremo según el modo en vigor. Se puede ir a su inicio, saltar a la anterior o la siguiente y convertirla en bucle.
 _Avoid_: Parte, segmento, bloque, tramo de acorde
 
 **Proyecto**:
@@ -77,6 +77,10 @@ _Avoid_: Edición, cortar, montaje, clip, trozo (un «segmento» no es una Secci
 **Letra**:
 Texto libre de la canción que se escribe en el panel «Letra» y se guarda con ella. Es una sola área para toda la canción y es ChordPro tal cual: lo que hay escrito es lo que se exporta. Lleva su cabecera (`{title}`, `{time}`, `{tempo}`) como texto normal, creada una vez al abrir el área y que la app nunca reescribe. Los acordes de una sección se añaden con «Pegar acordes» (en línea o como rejilla), que solo inserta y nunca sustituye lo escrito. Esos acordes se calculan por compás: cada cambio se redondea al pulso más cercano (uno que cae en el primer medio pulso del compás cuenta como en el pulso 1), un acorde que dura menos de un pulso no aparece y, si dos cambios caen en el mismo pulso, gana el último; `N.C.` es un compás sin acorde y `?` uno cuyo acorde aún no tiene nombre. Exige cuadrícula.
 _Avoid_: Cifrado, karaoke, subtítulos
+
+**Ventana de la letra**:
+Ventana aparte que enseña y deja editar la misma Letra que el modo «Letra», para tenerla delante desde cualquier otro modo (p. ej. mientras se practica). Lo escrito en una aparece en la otra al momento. No controla la reproducción.
+_Avoid_: Panel flotante, popup, diálogo
 
 **Repetición**:
 Qué pasa al llegar al final: *sin repetir* (se para), *repetir todo* (el vídeo vuelve a empezar) o **bucle** (se repite un tramo: uno **temporal**, que se crea con Mayús+arrastrar en la línea de tiempo y no se guarda, o una Sección elegida, que en la Práctica se crea con «Marcar bucle»; elegir un compás o un tramo de acorde solo salta a él, y el bucle manda sobre los otros dos). Quitar el bucle devuelve al modo de antes.

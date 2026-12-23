@@ -4,6 +4,8 @@ from __future__ import annotations
 from PySide6.QtCore import QObject, QTimer
 
 from ... import bootstrap
+from .letra_panel import LetraPanel
+from .lyrics_window import LyricsWindow
 
 
 class LyricsController(QObject):
@@ -12,12 +14,19 @@ class LyricsController(QObject):
     def __init__(self, win):
         super().__init__(win)
         self.win, self.panel = win, win.letra_panel
-        p = self.panel
-        p.pasteRequested.connect(self.paste)
-        p.textEdited.connect(self.edited)
-        p.exportRequested.connect(win.lyrics_export.open)
-        p.spin_per_line.valueChanged.connect(lambda v: win.settings.setValue("letra/per_line", v))
-        p.cmb_paste_mode.currentTextChanged.connect(lambda m: win.settings.setValue("letra/mode", m))
+        # la «Ventana de la letra» es otra vista: mismo texto (el mismo documento, así que no hay nada que sincronizar) y los mismos ajustes
+        other = LetraPanel(self.panel.spin_per_line.value(), self.panel.cmb_paste_mode.currentText())
+        document = self.panel.lyrics_text.document()
+        document.setParent(self)                                     # que no dependa de cuál de los dos editores se destruya antes
+        other.lyrics_text.setDocument(document)
+        self.window = LyricsWindow(other, win.settings)
+        self.panels = (self.panel, other)
+        self.panel.textEdited.connect(self.edited)                   # solo uno: el documento es común y avisaría dos veces
+        for p, mate, parent in ((self.panel, other, win), (other, self.panel, self.window)):
+            p.pasteRequested.connect(lambda i, mode, n, p=p: self.paste(i, mode, n, p))
+            p.exportRequested.connect(lambda parent=parent: win.lyrics_export.open(parent))
+            p.spin_per_line.valueChanged.connect(lambda v, mate=mate: (win.settings.setValue("letra/per_line", v), mate.spin_per_line.setValue(v)))
+            p.cmb_paste_mode.currentTextChanged.connect(lambda m, mate=mate: (win.settings.setValue("letra/mode", m), mate.cmb_paste_mode.setCurrentText(m)))
         self._timer = QTimer(self); self._timer.setSingleShot(True); self._timer.setInterval(self.SAVE_DELAY_MS)
         self._timer.timeout.connect(self._flush)
 
@@ -41,21 +50,27 @@ class LyricsController(QObject):
         """Vuelve a leer las secciones y si se pueden pegar acordes; no toca el texto que hay escrito."""
         w = self.win
         a = w.analysis if w.video else None
+        w.btn_lyrics.setEnabled(w.video is not None)
+        self.window.setWindowTitle(f"Letra — {self.title()}" if w.video else "Letra")
+        for p in self.panels:
+            p.lyrics_text.setReadOnly(a is None)                     # sin análisis no hay dónde guardarlo
         if a is None:
-            self.panel.set_sections([])
-            self.panel.set_paste_enabled(False, "Analiza el vídeo primero." if w.video else "Abre un vídeo primero.")      # con vídeo abierto, lo que falta es el análisis
+            for p in self.panels:
+                p.set_sections([])
+                p.set_paste_enabled(False, "Analiza el vídeo primero." if w.video else "Abre un vídeo primero.")      # con vídeo abierto, lo que falta es el análisis
             return
         labels = [f"{s.name} · {s.first}-{s.last}" if s.first != s.last else f"{s.name} · {s.first}"
                   for s in self.sheet.ordered_sections(a)]
-        self.panel.set_sections(labels or ["Toda la canción"])         # sin secciones, se pegan los acordes de toda la canción
         ok, why = self.sheet.can_paste(a)
-        self.panel.set_paste_enabled(ok, why)
+        for p in self.panels:
+            p.set_sections(labels or ["Toda la canción"])              # sin secciones, se pegan los acordes de toda la canción
+            p.set_paste_enabled(ok, why)
 
-    def paste(self, index: int, mode: str, per_line: int) -> None:
+    def paste(self, index: int, mode: str, per_line: int, panel: LetraPanel) -> None:
         a = self.win.analysis
         if a is None:
             return
-        self.panel.insert_block(self.sheet.block(a, index, per_line, mode))
+        panel.insert_block(self.sheet.block(a, index, per_line, mode))
 
     def edited(self, text: str) -> None:
         a = self.win.analysis
